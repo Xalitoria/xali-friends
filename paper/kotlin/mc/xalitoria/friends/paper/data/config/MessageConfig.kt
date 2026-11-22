@@ -23,23 +23,31 @@ data class MessageConfig(
         val playerCommandOnly: String = "You must be a player to use this command.",
         @SerialName("unexpected-error")
         val unexpectedError: String = "An unexpected error occurred. Please try again.",
+        @SerialName("unknown-setting")
+        private val unknownSetting: String = "Unknown setting '{0}'. Use: invites, notifies, msgs, lastseen, jump, or server.",
         private val help: String = """
             $HEAD &dHELP
-            &d/{0} &r- open the friend menu
+            &d/{0} &7- open the friend menu
             &d/{0} &radd|remove|accept|deny|favorite <player> &7- accept and deny take 'all' too
             &d/{0} &rlist [page] &7- your friends
             &d/{0} &rrequests [page] &7- requests waiting for you
             &d/{0} &rstatus <text> &7- say what you are up to (&rremovestatus&7 clears it)
             &d/{0} &rjump <friend> &7- go to the server a friend is on
             &d/{0} &rtoggle <invites|notifies|msgs|lastseen|jump|server> &7- change a setting
-            &d/{0} &rpack update &7- install the menus' resource pack into Nexo or ItemsAdder
-            &d/{0} &rmenus reset [vanilla|nexo] &7- rewrite the default friend menus in XaliMenu
+        """.trimIndent(),
+        @SerialName("admin-help")
+        private val adminHelp: String = """
+            &d/xalifriends &rreload &7- reload configuration and messages
+            &d/xalifriends &rpack update &7- install the menus' resource pack into Nexo or ItemsAdder
+            &d/xalifriends &rmenus reset [auto|vanilla|nexo] &7- rewrite the default friend menus in XaliMenu
         """.trimIndent(),
         val reload: Reload = Reload(),
         val pack: Pack = Pack(),
         val menus: Menus = Menus(),
     ) {
-        fun help(label: String): String = help.formatArgs(label)
+        fun unknownSetting(setting: String): String = unknownSetting.formatArgs(setting)
+        fun help(label: String, admin: Boolean = false): String =
+            help.formatArgs(label) + if (admin) "\n" + adminHelp else ""
 
         @Serializable
         data class Pack(
@@ -80,9 +88,9 @@ data class MessageConfig(
     data class Friend(
         @SerialName("target-invalid")
         private val targetInvalid: String = "No player called {0} has joined.",
-        val self: String = "You can't do that with yourself!",
+        val self: String = "You can't do that with yourself.",
         private val sent: String = "Friend request sent to {0}.",
-        private val received: String = "{0} wants to be your friend. &d/friend accept {0}&r or &d/friend deny {0}",
+        private val received: String = "{0} wants to be your friend. &d/friend accept {0} &aor &d/friend deny {0}",
         @SerialName("already-friends")
         private val alreadyFriends: String = "You are already friends with {0}.",
         @SerialName("already-received")
@@ -98,9 +106,9 @@ data class MessageConfig(
         private val acceptedOther: String = "{0} accepted your friend request.",
         @SerialName("no-request")
         private val noRequest: String = "{0} has not asked you to be friends.",
-        private val denied: String = "Turned down {0}'s request.",
+        private val denied: String = "Denied {0}'s friend request.",
         @SerialName("denied-other")
-        private val deniedOther: String = "{0} turned down your friend request.",
+        private val deniedOther: String = "{0} denied your friend request.",
         private val removed: String = "{0} is no longer your friend.",
         @SerialName("removed-other")
         private val removedOther: String = "{0} ended your friendship.",
@@ -115,13 +123,13 @@ data class MessageConfig(
         @SerialName("toggle-notifies")
         private val toggleNotifies: String = "Friend notifications: {0}",
         @SerialName("toggle-msgs")
-        private val toggleMsgs: String = "Private messages from: {0}",
+        private val toggleMsgs: String = "Private messages: {0}",
         @SerialName("toggle-last-seen")
-        private val toggleLastSeen: String = "Showing when you were last online: {0}",
+        private val toggleLastSeen: String = "Show last seen: {0}",
         @SerialName("toggle-jump")
-        private val toggleJump: String = "Friends may jump to you: {0}",
+        private val toggleJump: String = "Allow friend jumping: {0}",
         @SerialName("toggle-server")
-        private val toggleServer: String = "Friends see which server you are on: {0}",
+        private val toggleServer: String = "Show current server: {0}",
         @SerialName("jump-unavailable")
         val jumpUnavailable: String = "Jumping to a friend isn't available here.",
         @SerialName("jump-offline")
@@ -143,19 +151,19 @@ data class MessageConfig(
         @SerialName("status-too-long")
         private val statusTooLong: String = "A status can be {0} characters at most.",
         @SerialName("list-header")
-        private val listHeader: String = "&dFriends &7(page {0}/{1})",
+        private val listHeader: String = "$HEAD &dFriends &7(page {0}/{1})",
         @SerialName("list-entry")
         private val listEntry: String = "{0} &f{1} &7- {2}",
         @SerialName("requests-header")
-        private val requestsHeader: String = "&dRequests &7(page {0}/{1})",
+        private val requestsHeader: String = "$HEAD &dRequests &7(page {0}/{1})",
         @SerialName("requests-entry")
         private val requestsEntry: String = "&7- &f{0} &7- {1}",
         @SerialName("page-footer")
         private val pageFooter: String = "&7/{0} {1} to see more",
         @SerialName("no-friends")
-        val noFriends: String = "&7You have no friends yet.",
+        val noFriends: String = "You have no friends yet.",
         @SerialName("no-requests")
-        val noRequests: String = "&7No requests are waiting.",
+        val noRequests: String = "No requests are waiting.",
         @SerialName("no-menu")
         val noMenu: String = "The friend menu isn't available here; use /friend help.",
     ) {
@@ -202,15 +210,19 @@ data class MessageConfig(
     data class Notify(
         private val join: String = "&a{0} &7joined.",
         private val leave: String = "&c{0} &7left.",
+        @SerialName("online-friends-one")
+        val onlineFriendsOne: String = "&7You have &f1 &7friend online.",
         @SerialName("online-friends")
         private val onlineFriends: String = "&7You have &f{0} &7friends online.",
+        @SerialName("waiting-requests-one")
+        val waitingRequestsOne: String = "&7You have &f1 &7friend request waiting. &d/friend requests",
         @SerialName("waiting-requests")
         private val waitingRequests: String = "&7You have &f{0} &7friend requests waiting. &d/friend requests",
     ) {
         fun join(name: String) = join.formatArgs(name)
         fun leave(name: String) = leave.formatArgs(name)
-        fun onlineFriends(count: Int) = onlineFriends.formatArgs(count)
-        fun waitingRequests(count: Int) = waitingRequests.formatArgs(count)
+        fun onlineFriends(count: Int) = if (count == 1) onlineFriendsOne else onlineFriends.formatArgs(count)
+        fun waitingRequests(count: Int) = if (count == 1) waitingRequestsOne else waitingRequests.formatArgs(count)
     }
 
     /** Short words that go into the messages and the menus' placeholders. */
@@ -220,17 +232,18 @@ data class MessageConfig(
         val off: String = "&cOff",
         val everyone: String = "&aEveryone",
         @SerialName("friends-only")
-        val friendsOnly: String = "&eFriends only",
-        val nobody: String = "&cNobody",
+        val friendsOnly: String = "&eFriends Only",
+        val nobody: String = "&cNo One",
         val online: String = "&aOnline",
         val offline: String = "&7Offline",
         @SerialName("last-seen")
-        private val lastSeen: String = "last seen {0}",
+        private val lastSeen: String = "Last seen: &f{0}",
         @SerialName("on-server")
         private val onServer: String = "on {0}",
         @SerialName("last-seen-hidden")
-        val lastSeenHidden: String = "last seen hidden",
-        val never: String = "never",
+        val lastSeenHidden: String = "Last seen: &fHidden",
+        val hidden: String = "Hidden",
+        val never: String = "Never",
         @SerialName("no-status")
         val noStatus: String = "-",
         @SerialName("favorite-marker")

@@ -30,7 +30,11 @@ object FriendCommand : XCommand(XaliFriends.INSTANCE) {
         .literal(mainCommand)
         .executes { ctx -> run(ctx) { player -> openMenu(player) } }
         .then(menu())
-        .then(Commands.literal("help").executes { ctx -> ctx.source.sender send cmdMsg.help(mainCommand); Command.SINGLE_SUCCESS })
+        .then(Commands.literal("help").executes { ctx ->
+            val sender = ctx.source.sender
+            sender send cmdMsg.help("friend", admin = sender.hasPermission(Permissions.RELOAD) || sender.hasPermission(Permissions.PACK))
+            Command.SINGLE_SUCCESS
+        })
         .then(withPlayer("add", online = true) { player, name -> plugin.service.add(player, name) })
         .then(withPlayer("remove", friends = true) { player, name -> plugin.service.remove(player, name) })
         .then(withPlayer("favorite", friends = true) { player, name -> plugin.service.favorite(player, name) })
@@ -55,9 +59,10 @@ object FriendCommand : XCommand(XaliFriends.INSTANCE) {
             Commands.argument("setting", StringArgumentType.word())
                 .suggests { _, builder -> SettingKey.entries.map { it.key }.filter { it.startsWith(builder.remainingLowerCase) }.forEach(builder::suggest); builder.buildFuture() }
                 .executes { ctx ->
-                    val key = SettingKey.of(StringArgumentType.getString(ctx, "setting"))
+                    val name = StringArgumentType.getString(ctx, "setting")
+                    val key = SettingKey.of(name)
                     if (key == null) {
-                        ctx.source.sender fail cmdMsg.help(mainCommand)
+                        ctx.source.sender fail cmdMsg.unknownSetting(name)
                         Command.SINGLE_SUCCESS
                     } else run(ctx) { player -> plugin.service.toggle(player, key) }
                 }
@@ -94,7 +99,8 @@ object FriendCommand : XCommand(XaliFriends.INSTANCE) {
         plugin.cache.load(player.uniqueId)
         val menu = plugin.menu
         if (menu != null && menu.hasMenu()) menu.open(player)
-        else player send (if (plugin.config.data.gui.enabled) msg.noMenu else cmdMsg.help(mainCommand))
+        else if (plugin.config.data.gui.enabled) player fail msg.noMenu
+        else player send cmdMsg.help("friend", admin = player.hasPermission(Permissions.RELOAD) || player.hasPermission(Permissions.PACK))
     }
 
     private fun statusHint(player: Player) {
@@ -108,7 +114,7 @@ object FriendCommand : XCommand(XaliFriends.INSTANCE) {
         val snapshot = plugin.cache.get(player.uniqueId) ?: plugin.cache.load(player.uniqueId) ?: return
         val listings = plugin.listings
         val friends = listings.friends(player, snapshot)
-        if (friends.isEmpty()) return player send msg.noFriends
+        if (friends.isEmpty()) return player info msg.noFriends
         val perPage = plugin.config.data.friends.perPage.coerceAtLeast(1)
         val pages = listings.pages(friends.size, perPage)
         val shown = page.coerceIn(1, pages)
@@ -127,7 +133,7 @@ object FriendCommand : XCommand(XaliFriends.INSTANCE) {
 
     private suspend fun requests(player: Player, page: Int) {
         val snapshot = plugin.cache.load(player.uniqueId) ?: return
-        if (snapshot.requests.isEmpty()) return player send msg.noRequests
+        if (snapshot.requests.isEmpty()) return player info msg.noRequests
         val perPage = plugin.config.data.friends.perPage.coerceAtLeast(1)
         val pages = plugin.listings.pages(snapshot.requests.size, perPage)
         val shown = page.coerceIn(1, pages)

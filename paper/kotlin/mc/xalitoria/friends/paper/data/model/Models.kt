@@ -9,8 +9,12 @@ enum class SettingState(val id: Int) {
     FRIENDS_ONLY(1),
     ENABLED(2);
 
-    /** What clicking the setting does: friends only and everyone swap, and a state of "nobody" from an old install goes to friends only. */
-    fun toggled(): SettingState = if (this == ENABLED) FRIENDS_ONLY else if (this == FRIENDS_ONLY) ENABLED else FRIENDS_ONLY
+    /** Cycles through the three privacy levels: no one -> friends only -> everyone -> no one. */
+    fun toggled(): SettingState = when (this) {
+        DISABLED -> FRIENDS_ONLY
+        FRIENDS_ONLY -> ENABLED
+        ENABLED -> DISABLED
+    }
 
     companion object {
         fun of(id: Int?): SettingState? = entries.firstOrNull { it.id == id }

@@ -3,6 +3,7 @@ import com.charleskorn.kaml.YamlMap
 import com.charleskorn.kaml.YamlNode
 import com.charleskorn.kaml.YamlScalar
 import mc.xalitoria.friends.paper.data.config.MainConfig
+import mc.xalitoria.friends.paper.data.config.MessageConfig
 import mc.xalitoria.friends.paper.data.db.repository.SettingKey
 import mc.xalitoria.friends.paper.external.After
 import mc.xalitoria.friends.paper.external.DefaultMenus
@@ -170,6 +171,36 @@ class MenuActions {
                 }
                 assertEquals(0, depth, "$style/$name unbalanced braces/brackets")
             }
+        }
+    }
+
+    @Test
+    fun `messages separate admin help and handle singular counts`() {
+        val messages = MessageConfig()
+        val playerHelp = messages.commands.help("friend", admin = false)
+        assertTrue("/friend" in playerHelp)
+        assertTrue("/xalifriends" !in playerHelp)
+
+        val adminHelp = messages.commands.help("friend", admin = true)
+        assertTrue("/xalifriends &rreload" in adminHelp)
+        assertTrue("/xalifriends &rpack update" in adminHelp)
+        assertTrue("/xalifriends &rmenus reset" in adminHelp)
+
+        assertTrue("1 &7friend online." in messages.notify.onlineFriends(1))
+        assertTrue("3 &7friends online." in messages.notify.onlineFriends(3))
+        assertTrue("1 &7friend request waiting." in messages.notify.waitingRequests(1))
+        assertTrue("2 &7friend requests waiting." in messages.notify.waitingRequests(2))
+        assertTrue(messages.words.lastSeen("2026-11-21").startsWith("Last seen:"))
+        assertEquals("&cNo One", messages.words.nobody)
+        assertEquals("&eFriends Only", messages.words.friendsOnly)
+    }
+
+    @Test
+    fun `default friend menus use last_seen catalog placeholder and selected_star on profile`() {
+        for (style in listOf(MainConfig.Gui.Style.VANILLA, MainConfig.Gui.Style.NEXO)) {
+            val menus = DefaultMenus.all("friends", style)
+            assertTrue("{last_seen}" in menus.getValue("friends"), "$style friends should use {last_seen}")
+            assertTrue("%xalifriends_selected_star%" in menus.getValue("friend-profile"), "$style profile should use %xalifriends_selected_star%")
         }
     }
 }

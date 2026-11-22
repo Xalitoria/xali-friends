@@ -26,8 +26,9 @@ import org.bukkit.entity.Player
  *   for `msgs` `everyone`, `friends` or `nobody`.
  * - `friend_<n>_<field>`: place n (from 1) of the friends page the player's menu is on. Fields: `present` (true/false),
  *   `name`, `uuid`, `status`, `online` (true/false), `state` (the online/offline word), `seen` (online, and on which
- *   server when it is known and shown, or when they were last seen), `server` (empty when unknown), `jumpable`
- *   (true/false: the viewer may jump to them now), `since`, `favorite` (true/false), `marker`.
+ *   server when it is known and shown, or when they were last seen), `last_seen` (just the last-seen date, or hidden/never),
+ *   `server` (empty when unknown), `jumpable` (true/false: the viewer may jump to them now), `since`, `favorite`
+ *   (true/false), `marker`, `star` (`favorite-marker` + space for favorites, empty otherwise).
  * - `request_<n>_<field>`: the same for requests, with `present`, `name`, `uuid`, `date`.
  * - `selected_<field>`: the friend picked in the menu, with the fields of a friend.
  *
@@ -152,11 +153,13 @@ class FriendsExpansion(private val plugin: XaliFriends) : PlaceholderExpansion()
             "online" -> view.isOnline(viewer, friend).toString()
             "state" -> view.onlineWord(view.isOnline(viewer, friend))
             "seen" -> if (view.isOnline(viewer, friend)) view.online(friend) else view.lastSeen(friend)
+            "last_seen" -> view.lastSeenDate(friend)
             "server" -> view.server(friend)
             "jumpable" -> plugin.service.canJump(viewer, friend).toString()
             "since" -> view.date(entry.since)
             "favorite" -> entry.favorite.toString()
             "marker" -> if (entry.favorite) words.favoriteMarker else words.plainMarker
+            "star" -> if (entry.favorite) "${words.favoriteMarker} " else ""
             else -> null
         }
     }

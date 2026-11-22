@@ -182,7 +182,7 @@ class FriendService(private val plugin: XaliFriends) {
         Notify.Kind.REQUESTED -> player.pass(msg.received(name))
         Notify.Kind.ACCEPTED -> player.pass(msg.acceptedOther(name))
         Notify.Kind.DENIED -> player.fail(msg.deniedOther(name))
-        Notify.Kind.REMOVED -> player.pass(msg.removedOther(name))
+        Notify.Kind.REMOVED -> player.fail(msg.removedOther(name))
     }
 
     /** Sets what [actor] is up to; an empty [text] clears it. */

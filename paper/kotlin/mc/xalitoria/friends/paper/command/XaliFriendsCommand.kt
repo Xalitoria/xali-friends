@@ -29,7 +29,8 @@ object XaliFriendsCommand : XCommand(XaliFriends.INSTANCE) {
     override fun builder(): LiteralArgumentBuilder<CommandSourceStack> = Commands
         .literal(mainCommand)
         .executes { ctx ->
-            ctx.source.sender send cmdMsg.help(mainCommand)
+            val sender = ctx.source.sender
+            sender send cmdMsg.help("friend", admin = sender.hasPermission(Permissions.RELOAD) || sender.hasPermission(Permissions.PACK))
             Command.SINGLE_SUCCESS
         }
         .then(Commands

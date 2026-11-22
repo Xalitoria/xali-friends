@@ -124,9 +124,8 @@ offline.
 
 ### Friends-only messages
 
-With XaliChat, `msgs` decides who may send a player private messages: **friends only** (the default) or **everyone**.
-`/xfriend toggle msgs` or the settings menu swaps them. A database from the original may hold "nobody" (0), which is kept
-until the player changes it. XaliChat asks this plugin through its `PrivateMessageGate`, for messages from the same
+With XaliChat, `msgs` decides who may send a player private messages: **no one**, **friends only** (the default) or **everyone**.
+`/xfriend toggle msgs` or the settings menu cycles through all three. XaliChat asks this plugin through its `PrivateMessageGate`, for messages from the same
 server and from other servers. The sender is told the player is not accepting messages from them. Staff with
 `xalichat.bypass.message.ignore` are not stopped. See
 [XaliChat](../chat/README.md#working-with-other-plugins).
@@ -154,7 +153,7 @@ dialogs on Java 1.21.6+, anvils on older Java clients and forms on Bedrock).
 
 | Catalog | Settings | Element values |
 |---|---|---|
-| `xalifriends:friends` | `filter`: `all` (default), `online`, `offline` or `favorites`. | `name`, `uuid`, `status`, `online`, `state`, `seen`, `server`, `jumpable`, `since`, `favorite`, `star` (`"★ "` for favorites, empty otherwise). Values are plain text (XaliMenu shows catalog values verbatim). |
+| `xalifriends:friends` | `filter`: `all` (default), `online`, `offline` or `favorites`. | `name`, `uuid`, `status`, `online`, `state`, `seen`, `last_seen` (just the last-seen date, or `Hidden`/`Never`), `server`, `jumpable`, `since`, `favorite`, `star` (`"★ "` for favorites, empty otherwise). Values are plain text (XaliMenu shows catalog values verbatim). |
 | `xalifriends:requests` | `repeat`: 1 to 9 (default 1); repeats each request so a `pages.matrix` row can hold a head and multi-slot buttons. | `name`, `uuid`, `date`. |
 
 **Conditions** (for `view` and `require` gates):
@@ -205,7 +204,7 @@ nobody has asked for ten minutes. The ones about the menu (`page_`, `pages_`, `h
 | `page_friends`, `pages_friends`, `page_requests`, `pages_requests` | The page a legacy menu is on, and how many there are. |
 | `has_next_friends`, `has_previous_friends`, `has_next_requests`, `has_previous_requests` | `true` or `false` (for legacy menus). |
 | `setting_invites`, `setting_notifies`, `setting_msgs`, `setting_lastseen`, `setting_jump`, `setting_server` | A setting as a word (from `words` in the language file). With `_state` appended (`setting_msgs_state`): fixed machine values (`on`/`off`, and `everyone`/`friends`/`nobody` for `msgs`). |
-| `friend_<n>_<field>` | Place *n* (from 1) of the friends on the current page (legacy menus). Fields: `present`, `name`, `uuid`, `status`, `online`, `state`, `seen` (online, and on which server when that is known and shown), `server` (empty when unknown or hidden), `jumpable` (`true` when the viewer may jump to them now), `since`, `favorite`, `marker`. |
+| `friend_<n>_<field>` | Place *n* (from 1) of the friends on the current page (legacy menus). Fields: `present`, `name`, `uuid`, `status`, `online`, `state`, `seen` (online, and on which server when that is known and shown), `last_seen` (just the last-seen date, or hidden/never), `server` (empty when unknown or hidden), `jumpable` (`true` when the viewer may jump to them now), `since`, `favorite`, `marker`, `star` (`favorite-marker` + space for favorites, empty otherwise). |
 | `request_<n>_<field>` | The same for requests: `present`, `name`, `uuid`, `date`. |
 | `selected_<field>` | The friend picked in the menu, with a friend's fields. |
 

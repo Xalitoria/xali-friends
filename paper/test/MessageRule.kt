@@ -33,7 +33,7 @@ class MessageRule {
     }
 
     @Test
-    fun `nobody, from an old install, keeps everyone out`() {
+    fun `no one keeps everyone out`() {
         val data = snapshot(SettingState.DISABLED)
         assertFalse(MessageRule.allows(data, friend))
         assertFalse(MessageRule.allows(data, stranger))
@@ -46,9 +46,9 @@ class MessageRule {
     }
 
     @Test
-    fun `clicking the messages setting swaps friends only and everyone`() {
-        assertTrue(SettingState.FRIENDS_ONLY.toggled() == SettingState.ENABLED)
-        assertTrue(SettingState.ENABLED.toggled() == SettingState.FRIENDS_ONLY)
+    fun `clicking the messages setting cycles through no one, friends only and everyone`() {
         assertTrue(SettingState.DISABLED.toggled() == SettingState.FRIENDS_ONLY)
+        assertTrue(SettingState.FRIENDS_ONLY.toggled() == SettingState.ENABLED)
+        assertTrue(SettingState.ENABLED.toggled() == SettingState.DISABLED)
     }
 }

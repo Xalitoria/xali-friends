@@ -45,9 +45,13 @@ class Presentation(private val plugin: XaliFriends) {
 
     fun onlineWord(online: Boolean): String = if (online) words.online else words.offline
 
-    /** "last seen <date>", or that it's hidden when the friend chose to hide it. */
+    /** "Last seen: <date>", or that it's hidden when the friend chose to hide it. */
     fun lastSeen(friend: Profile): String =
         if (friend.settings.showLastSeen) words.lastSeen(date(friend.lastSeen)) else words.lastSeenHidden
+
+    /** Just the last-seen date (or `words.hidden` when hidden, `words.never` when never recorded). */
+    fun lastSeenDate(friend: Profile): String =
+        if (friend.settings.showLastSeen) date(friend.lastSeen) else words.hidden
 
     fun status(profile: Profile): String = profile.status ?: words.noStatus
 
