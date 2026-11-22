@@ -79,7 +79,7 @@ see [Moving the original's data in](#moving-the-originals-data-in).
 | `plugins/XaliFriends/packs/` | Marker of the installed resource pack. |
 | `plugins/XaliMenu/menus/friend*.conf` | The [menus](#the-menus), written on the first start. |
 
-`/xalifriends reload` reads the configuration and the messages again.
+`/friend admin reload` (or `/xalifriends admin reload`) reads the configuration and the messages again.
 
 ### config.yml
 
@@ -103,20 +103,21 @@ see [Moving the original's data in](#moving-the-originals-data-in).
 
 ### Commands
 
-| Command | Aliases | Description |
-|---|---|---|
-| `/xfriend` | `friend`, `f` | Open the friend menu (the help, when there is no menu). |
-| `/xfriend add <player>` | | Ask a player to be friends. They need friend requests switched on. |
-| `/xfriend accept <player\|all>`, `deny <player\|all>` | | Answer a request. |
-| `/xfriend remove <player>`, `favorite <player>` | | End a friendship; flip a favorite (favorites are listed first). |
-| `/xfriend list [page]`, `requests [page]` | | The friends, and the requests waiting. |
-| `/xfriend status <text>`, `removestatus` | | Say what the player is up to (64 characters). |
-| `/xfriend jump <friend>` | | Go to the server a friend is on (behind Velocity). |
-| `/xfriend toggle <invites\|notifies\|msgs\|lastseen\|jump\|server>` | | Change a setting. |
-| `/xfriend menu`, `menu page <friends\|requests> <next\|previous\|first>`, `menu select <n>` | | What menus written by an earlier version run. They only set what the next draw shows. |
-| `/xalifriends reload` | `friends` | Reload the config and messages. Permission `xalifriends.reload`. |
-| `/xalifriends menus reset [auto\|vanilla\|nexo]` | | Rewrite the default friend menus into XaliMenu's folder (then run `/xmenu reload`). Permission `xalifriends.reload`. |
-| `/xalifriends pack update` | | Install the menu resource pack into Nexo or ItemsAdder again, see [The resource pack](#the-resource-pack). Permission `xalifriends.pack`. |
+`/xalifriends` is registered with aliases `/friends`, `/xfriends`, `/friend`, `/xfriend` and `/f` (all identical).
+
+| Command | Description |
+|---|---|
+| `/friend` | Open the friend menu (the help, when there is no menu or from console). |
+| `/friend add <player>` | Ask a player to be friends. They need friend requests switched on. |
+| `/friend accept <player\|all>`, `deny <player\|all>` | Answer a request. |
+| `/friend remove <player>`, `favorite <player>` | End a friendship; flip a favorite (favorites are listed first). |
+| `/friend list [page]`, `requests [page]` | The friends, and the requests waiting. |
+| `/friend status <text>`, `removestatus` | Say what the player is up to (64 characters). |
+| `/friend jump <friend>` | Go to the server a friend is on (behind Velocity). |
+| `/friend toggle <invites\|notifies\|msgs\|lastseen\|jump\|server>` | Change a setting. |
+| `/friend admin reload` | Reload the config and messages. Permission `xalifriends.reload`. |
+| `/friend admin menus reset [auto\|vanilla\|nexo]` | Rewrite the default friend menus into XaliMenu's folder (then run `/xmenu reload`). Permission `xalifriends.reload`. |
+| `/friend admin pack update` | Install the menu resource pack into Nexo or ItemsAdder again, see [The resource pack](#the-resource-pack). Permission `xalifriends.pack`. |
 
 Everyone may use the friend commands (`xalifriends.friend`, default on; `xalifriends.jump`, default on, for `jump`). A
 player is named by name or UUID and found by the last name they were seen under, so a request can go to someone who is
@@ -142,7 +143,7 @@ With XaliMenu and PlaceholderAPI, the default friend menus are written into `plu
 `nexo` style, `friends-settings-2` (the second settings page matching the resource pack). `/friend` opens the first.
 `gui.style` picks the written look: `vanilla` (plain items), `nexo` (the friend GUI pack's backgrounds, `nexo:friend_*`
 buttons and scaled heads, with clean `bedrock` titles/forms) or `auto` (the default: `nexo` when `packs.handler` is
-`nexo`, otherwise `vanilla`). Run `/xalifriends menus reset [vanilla|nexo]` followed by `/xmenu reload` to rewrite
+`nexo`, otherwise `vanilla`). Run `/friend admin menus reset [vanilla|nexo]` followed by `/xmenu reload` to rewrite
 existing menu files after switching styles.
 
 They are ordinary XaliMenu files from then on and can be edited directly or in `/xmenu edit`. They use XaliMenu's paged
@@ -225,7 +226,7 @@ packs:
   install: [friends-gui]
 ```
 
-On start (after Nexo or ItemsAdder has enabled) and on `/xalifriends pack update`, the plugin fetches
+On start (after Nexo or ItemsAdder has enabled) and on `/friend admin pack update`, the plugin fetches
 `<url>/friends-gui-nexo.zip.sha256` and, unless that is the checksum it installed last time,
 `<url>/friends-gui-nexo.zip`. It verifies the zip and unpacks it into `plugins/Nexo` (`plugins/ItemsAdder` for
 `itemsadder`), off the main thread. A name that would leave that folder, a zip that does not match its checksum, a `url`
@@ -336,7 +337,7 @@ Sources are under `friends/<submodule>/kotlin`, tests under `friends/<submodule>
 | `friends/common` (`com.xalitoria.friends.protocol`) | `Message.kt` and `Protocol.kt`: the channel name, the message encodings and the signing. No platform API; targets Java 17. |
 | `friends/velocity` | `XaliFriends.kt`: tracks who is where and relays requests, answers and jumps. No configuration. |
 | `friends/paper` `XaliFriends.kt` | The composition root: wires everything in `onEnable`. |
-| `command`, `modal/command/XCommand.kt` | `FriendCommand` (`/xfriend`), `XaliFriendsCommand` (`/xalifriends`), and the base that registers aliases. |
+| `command/FriendCommand.kt` | `/xalifriends` (and `/friends`, `/friend`, `/f`): player subcommands and permission-gated `admin` subcommands. |
 | `service` | `FriendService` (what the commands and menu actions do, off the main thread), `FriendCache` (each online player's friends and settings, in memory), `Listings` (the order and pages), `Presentation` (dates, who is online, words for a setting) and `MessageRule` (who a player takes private messages from; the gate XaliChat asks). |
 | `data/db` | The tables, the repositories (`Pairing.kt` orders the two UUIDs of a friendship) and `legacy/`, the one-time import of the original's tables. |
 | `external` | Everything that names another plugin: `MenuHook`, `FriendActions` and `FriendMenuExtensions` (XaliMenu's actions, catalogs and conditions), `DefaultMenus` (the vanilla and Nexo menu files), `ChatHook` (XaliChat's gate) and `FriendsExpansion` (PlaceholderAPI). |

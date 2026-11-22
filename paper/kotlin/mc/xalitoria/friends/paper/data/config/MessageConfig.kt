@@ -37,9 +37,9 @@ data class MessageConfig(
         """.trimIndent(),
         @SerialName("admin-help")
         private val adminHelp: String = """
-            &d/xalifriends &rreload &7- reload configuration and messages
-            &d/xalifriends &rpack update &7- install the menus' resource pack into Nexo or ItemsAdder
-            &d/xalifriends &rmenus reset [auto|vanilla|nexo] &7- rewrite the default friend menus in XaliMenu
+            &d/{0} &radmin reload &7- reload configuration and messages
+            &d/{0} &radmin pack update &7- install the menus' resource pack into Nexo or ItemsAdder
+            &d/{0} &radmin menus reset [auto|vanilla|nexo] &7- rewrite the default friend menus in XaliMenu
         """.trimIndent(),
         val reload: Reload = Reload(),
         val pack: Pack = Pack(),
@@ -47,7 +47,7 @@ data class MessageConfig(
     ) {
         fun unknownSetting(setting: String): String = unknownSetting.formatArgs(setting)
         fun help(label: String, admin: Boolean = false): String =
-            help.formatArgs(label) + if (admin) "\n" + adminHelp else ""
+            help.formatArgs(label) + if (admin) "\n" + adminHelp.formatArgs(label) else ""
 
         @Serializable
         data class Pack(

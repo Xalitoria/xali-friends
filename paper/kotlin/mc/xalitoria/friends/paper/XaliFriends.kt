@@ -8,7 +8,7 @@ import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import mc.xalitoria.friends.paper.command.XaliFriendsCommand
+import mc.xalitoria.friends.paper.command.FriendCommand
 import mc.xalitoria.friends.paper.data.config.MainConfig
 import mc.xalitoria.friends.paper.data.config.MessageConfig
 import mc.xalitoria.friends.paper.data.constants.Permissions
@@ -126,8 +126,7 @@ class XaliFriends : JavaPlugin() {
         }
 
         lifecycleManager.registerEventHandler(LifecycleEvents.COMMANDS) { event ->
-            val registrar = event.registrar()
-            (listOf(XaliFriendsCommand) + XaliFriendsCommand.commands).forEach { it.register(registrar) }
+            FriendCommand.register(event.registrar())
         }
         pm.registerEvents(PlayerListener(this), this)
         debug("Enabled: chat={0}, menus={1}", chat != null, menu != null)

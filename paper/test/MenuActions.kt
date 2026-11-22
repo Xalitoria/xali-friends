@@ -179,12 +179,12 @@ class MenuActions {
         val messages = MessageConfig()
         val playerHelp = messages.commands.help("friend", admin = false)
         assertTrue("/friend" in playerHelp)
-        assertTrue("/xalifriends" !in playerHelp)
+        assertTrue("admin reload" !in playerHelp)
 
         val adminHelp = messages.commands.help("friend", admin = true)
-        assertTrue("/xalifriends &rreload" in adminHelp)
-        assertTrue("/xalifriends &rpack update" in adminHelp)
-        assertTrue("/xalifriends &rmenus reset" in adminHelp)
+        assertTrue("/friend &radmin reload" in adminHelp)
+        assertTrue("/friend &radmin pack update" in adminHelp)
+        assertTrue("/friend &radmin menus reset" in adminHelp)
 
         assertTrue("1 &7friend online." in messages.notify.onlineFriends(1))
         assertTrue("3 &7friends online." in messages.notify.onlineFriends(3))

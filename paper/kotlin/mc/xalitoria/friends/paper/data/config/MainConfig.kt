@@ -126,7 +126,7 @@ data class MainConfig(
         val style: Style = Style.AUTO,
         @YamlComment(
             "Writes the menus into XaliMenu's menus folder when they are missing, so they can be edited there.",
-            "Run /xalifriends menus reset to overwrite existing files with the current style.",
+            "Run /friend admin menus reset to overwrite existing files with the current style.",
         )
         @SerialName("write-menus")
         val writeMenus: Boolean = true,

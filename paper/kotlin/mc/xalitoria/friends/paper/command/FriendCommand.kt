@@ -13,28 +13,67 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import mc.xalitoria.friends.paper.XaliFriends
 import mc.xalitoria.friends.paper.XaliFriends.Companion.debug
+import mc.xalitoria.friends.paper.data.config.MainConfig
 import mc.xalitoria.friends.paper.data.constants.Permissions
 import mc.xalitoria.friends.paper.data.db.repository.SettingKey
-import mc.xalitoria.friends.paper.modal.command.XCommand
 import mc.xalitoria.friends.paper.service.FriendService
 import net.kyori.adventure.text.event.ClickEvent
+import org.bukkit.command.CommandSender
+import org.bukkit.command.PluginIdentifiableCommand
 import org.bukkit.entity.Player
 
-/** `/xfriend`: the friend menu, and everything it does as commands. */
-object FriendCommand : XCommand(XaliFriends.INSTANCE) {
-    override val description: String = "Manage your friends"
-    override val mainCommand = "xfriend"
-    override val aliases: List<String> = ["friend", "f"]
+/**
+ * `/xalifriends`, also `/friends`, `/friend`, `/f`: opens the friend menu, provides every friend subcommand, and
+ * holds the permission-gated `admin` subcommands (`reload`, `pack update`, `menus reset`).
+ */
+object FriendCommand {
+    const val LABEL = "xalifriends"
+    val ALIASES: List<String> = ["friends", "xfriends", "friend", "xfriend", "f"]
+    private const val DESCRIPTION = "Manage your friends"
 
-    override fun builder(): LiteralArgumentBuilder<CommandSourceStack> = Commands
-        .literal(mainCommand)
-        .executes { ctx -> run(ctx) { player -> openMenu(player) } }
-        .then(menu())
+    private val plugin get() = XaliFriends.INSTANCE
+    private val cmdMsg get() = plugin.messageConfig.data.commands
+    private val msg get() = plugin.messageConfig.data.friend
+
+    fun register(registrar: Commands) {
+        claim(listOf(LABEL) + ALIASES)
+        val registered = registrar.register(builder().build(), DESCRIPTION, ALIASES)
+        val lost = (listOf(LABEL) + ALIASES).filter { it !in registered }
+        if (lost.isNotEmpty()) plugin.logger.warning(
+            "/${lost.joinToString(", /")} could not be registered for /$LABEL: another command already uses ${if (lost.size == 1) "it" else "them"}. " +
+                "It is still reachable as /xalifriends:$LABEL."
+        )
+    }
+
+    /** Frees [labels] held by another plugin so XaliFriends owns `/friend`, `/friends`, and `/f`. */
+    private fun claim(labels: List<String>) {
+        val known = plugin.server.commandMap.knownCommands
+        val taken = labels.mapNotNull { label ->
+            val holder = known.remove(label) ?: return@mapNotNull null
+            label.takeIf { (holder as? PluginIdentifiableCommand)?.plugin.let { it != null && it != plugin } }
+        }
+        if (taken.isNotEmpty()) plugin.logger.info("/${taken.joinToString(", /")} now run XaliFriends' /$LABEL instead of another plugin's command.")
+    }
+
+    fun builder(): LiteralArgumentBuilder<CommandSourceStack> = Commands
+        .literal(LABEL)
+        .requires { it.sender.hasPermission(Permissions.FRIEND) || hasAdmin(it.sender) }
+        .executes { ctx ->
+            val sender = ctx.source.sender
+            if (sender !is Player) {
+                sender send cmdMsg.help("friend", admin = hasAdmin(sender))
+                Command.SINGLE_SUCCESS
+            } else run(ctx) { player -> openMenu(player) }
+        }
         .then(Commands.literal("help").executes { ctx ->
             val sender = ctx.source.sender
-            sender send cmdMsg.help("friend", admin = sender.hasPermission(Permissions.RELOAD) || sender.hasPermission(Permissions.PACK))
+            sender send cmdMsg.help("friend", admin = hasAdmin(sender))
             Command.SINGLE_SUCCESS
         })
+        .then(Commands.literal("menu")
+            .requires { it.sender.hasPermission(Permissions.FRIEND) }
+            .executes { ctx -> run(ctx) { player -> openMenu(player) } }
+        )
         .then(withPlayer("add", online = true) { player, name -> plugin.service.add(player, name) })
         .then(withPlayer("remove", friends = true) { player, name -> plugin.service.remove(player, name) })
         .then(withPlayer("favorite", friends = true) { player, name -> plugin.service.favorite(player, name) })
@@ -48,51 +87,112 @@ object FriendCommand : XCommand(XaliFriends.INSTANCE) {
         .then(paged("list") { player, page -> list(player, page) })
         .then(paged("requests") { player, page -> requests(player, page) })
         .then(Commands.literal("status")
+            .requires { it.sender.hasPermission(Permissions.FRIEND) }
             .executes { ctx -> run(ctx) { player -> statusHint(player) } }
             .then(Commands.argument("text", StringArgumentType.greedyString()).executes { ctx ->
                 val text = StringArgumentType.getString(ctx, "text")
                 run(ctx) { player -> plugin.service.status(player, text) }
             })
         )
-        .then(Commands.literal("removestatus").executes { ctx -> run(ctx) { player -> plugin.service.status(player, "") } })
-        .then(Commands.literal("toggle").then(
-            Commands.argument("setting", StringArgumentType.word())
-                .suggests { _, builder -> SettingKey.entries.map { it.key }.filter { it.startsWith(builder.remainingLowerCase) }.forEach(builder::suggest); builder.buildFuture() }
-                .executes { ctx ->
-                    val name = StringArgumentType.getString(ctx, "setting")
-                    val key = SettingKey.of(name)
-                    if (key == null) {
-                        ctx.source.sender fail cmdMsg.unknownSetting(name)
-                        Command.SINGLE_SUCCESS
-                    } else run(ctx) { player -> plugin.service.toggle(player, key) }
-                }
-        ))
-
-    /**
-     * `/xfriend menu`: opens the menu, and is what the menus' clicks run to change the page or pick a friend. Those two
-     * only set what the next draw shows, so they run at once, where the click is, and not in the background.
-     */
-    private fun menu(): LiteralArgumentBuilder<CommandSourceStack> = Commands.literal("menu")
-        .executes { ctx -> run(ctx) { player -> openMenu(player) } }
-        .then(Commands.literal("page").then(
-            Commands.argument("list", StringArgumentType.word())
-                .suggests { _, builder -> listOf("friends", "requests").filter { it.startsWith(builder.remaining) }.forEach(builder::suggest); builder.buildFuture() }
-                .then(Commands.argument("move", StringArgumentType.word())
-                    .suggests { _, builder -> listOf("next", "previous", "first").filter { it.startsWith(builder.remaining) }.forEach(builder::suggest); builder.buildFuture() }
+        .then(Commands.literal("removestatus")
+            .requires { it.sender.hasPermission(Permissions.FRIEND) }
+            .executes { ctx -> run(ctx) { player -> plugin.service.status(player, "") } }
+        )
+        .then(Commands.literal("toggle")
+            .requires { it.sender.hasPermission(Permissions.FRIEND) }
+            .then(
+                Commands.argument("setting", StringArgumentType.word())
+                    .suggests { _, builder -> SettingKey.entries.map { it.key }.filter { it.startsWith(builder.remainingLowerCase) }.forEach(builder::suggest); builder.buildFuture() }
                     .executes { ctx ->
-                        val list = StringArgumentType.getString(ctx, "list")
-                        val move = StringArgumentType.getString(ctx, "move")
-                        guard(ctx)?.let { plugin.listings.turnPage(it.uniqueId, list.equals("friends", ignoreCase = true), move.lowercase()) }
-                        Command.SINGLE_SUCCESS
-                    })
-        ))
-        .then(Commands.literal("select").then(
-            Commands.argument("place", IntegerArgumentType.integer(1)).executes { ctx ->
-                val place = IntegerArgumentType.getInteger(ctx, "place")
-                guard(ctx)?.let { plugin.cache.state(it.uniqueId).selected = plugin.listings.friendAt(it, place)?.profile?.uuid }
+                        val name = StringArgumentType.getString(ctx, "setting")
+                        val key = SettingKey.of(name)
+                        if (key == null) {
+                            ctx.source.sender fail cmdMsg.unknownSetting(name)
+                            Command.SINGLE_SUCCESS
+                        } else run(ctx) { player -> plugin.service.toggle(player, key) }
+                    }
+            )
+        )
+        .then(admin())
+
+    private fun admin(): LiteralArgumentBuilder<CommandSourceStack> = Commands.literal("admin")
+        .requires { hasAdmin(it.sender) }
+        .executes { ctx ->
+            ctx.source.sender send cmdMsg.help("friend", admin = true)
+            Command.SINGLE_SUCCESS
+        }
+        .then(Commands.literal("reload")
+            .requires { it.sender.hasPermission(Permissions.RELOAD) }
+            .executes { ctx ->
+                val sender = ctx.source.sender
+                if (!sender.hasPermission(Permissions.RELOAD)) {
+                    debug("/xalifriends admin reload denied for {0}: missing {1}", sender.name, Permissions.RELOAD)
+                    sender fail cmdMsg.noPermission
+                } else {
+                    debug("{0} reloaded the configuration", sender.name)
+                    plugin.reload()
+                    sender pass cmdMsg.reload.pass
+                }
                 Command.SINGLE_SUCCESS
             }
-        ))
+        )
+        .then(Commands.literal("pack")
+            .requires { it.sender.hasPermission(Permissions.PACK) }
+            .then(Commands.literal("update").executes { ctx ->
+                val sender = ctx.source.sender
+                if (!sender.hasPermission(Permissions.PACK)) {
+                    debug("/xalifriends admin pack update denied for {0}: missing {1}", sender.name, Permissions.PACK)
+                    sender fail cmdMsg.noPermission
+                } else {
+                    debug("{0} updates the packs", sender.name)
+                    // Downloads and unpacks, so not on a region thread.
+                    plugin.scope.launch { plugin.installPacks(sender) }
+                }
+                Command.SINGLE_SUCCESS
+            })
+        )
+        .then(Commands.literal("menus")
+            .requires { it.sender.hasPermission(Permissions.RELOAD) }
+            .then(Commands.literal("reset")
+                .executes { ctx -> resetMenus(ctx.source.sender, null) }
+                .then(Commands.argument("style", StringArgumentType.word())
+                    .suggests { _, builder ->
+                        listOf("auto", "vanilla", "nexo").filter { it.startsWith(builder.remainingLowerCase) }.forEach(builder::suggest)
+                        builder.buildFuture()
+                    }
+                    .executes { ctx -> resetMenus(ctx.source.sender, StringArgumentType.getString(ctx, "style")) }
+                )
+            )
+        )
+
+    private fun hasAdmin(sender: CommandSender): Boolean =
+        sender.hasPermission(Permissions.RELOAD) || sender.hasPermission(Permissions.PACK)
+
+    private fun resetMenus(sender: CommandSender, styleName: String?): Int {
+        if (!sender.hasPermission(Permissions.RELOAD)) {
+            debug("/xalifriends admin menus reset denied for {0}: missing {1}", sender.name, Permissions.RELOAD)
+            sender fail cmdMsg.noPermission
+            return Command.SINGLE_SUCCESS
+        }
+        val hook = plugin.menu
+        if (hook == null) {
+            sender fail cmdMsg.menus.unavailable
+            return Command.SINGLE_SUCCESS
+        }
+        val style = when (styleName?.lowercase()) {
+            null, "auto" -> plugin.config.data.menuStyle()
+            "vanilla" -> MainConfig.Gui.Style.VANILLA
+            "nexo" -> MainConfig.Gui.Style.NEXO
+            else -> {
+                sender fail cmdMsg.menus.badStyle(styleName)
+                return Command.SINGLE_SUCCESS
+            }
+        }
+        val written = hook.writeMenus(overwrite = true, style = style)
+        if (written == null) sender fail cmdMsg.menus.unavailable
+        else sender pass cmdMsg.menus.written(written.size, style.name.lowercase())
+        return Command.SINGLE_SUCCESS
+    }
 
     /** Opens the menu when there is one, and prints the help otherwise. */
     private suspend fun openMenu(player: Player) {
@@ -100,7 +200,7 @@ object FriendCommand : XCommand(XaliFriends.INSTANCE) {
         val menu = plugin.menu
         if (menu != null && menu.hasMenu()) menu.open(player)
         else if (plugin.config.data.gui.enabled) player fail msg.noMenu
-        else player send cmdMsg.help("friend", admin = player.hasPermission(Permissions.RELOAD) || player.hasPermission(Permissions.PACK))
+        else player send cmdMsg.help("friend", admin = hasAdmin(player))
     }
 
     private fun statusHint(player: Player) {
@@ -146,46 +246,49 @@ object FriendCommand : XCommand(XaliFriends.INSTANCE) {
 
     private fun paged(label: String, action: suspend (Player, Int) -> Unit): LiteralArgumentBuilder<CommandSourceStack> =
         Commands.literal(label)
+            .requires { it.sender.hasPermission(Permissions.FRIEND) }
             .executes { ctx -> run(ctx) { player -> action(player, 1) } }
             .then(Commands.argument("page", IntegerArgumentType.integer(1)).executes { ctx ->
                 val page = IntegerArgumentType.getInteger(ctx, "page")
                 run(ctx) { player -> action(player, page) }
             })
 
-    /** `/xfriend <label> <player>`; the suggestions are the online players, the player's friends, or those who asked them. */
+    /** `/friend <label> <player>`; the suggestions are the online players, the player's friends, or those who asked them. */
     private fun withPlayer(
         label: String,
         online: Boolean = false,
         friends: Boolean = false,
         requests: Boolean = false,
         action: suspend (Player, String) -> Unit,
-    ): LiteralArgumentBuilder<CommandSourceStack> = Commands.literal(label).then(
-        RequiredArgumentBuilder.argument<CommandSourceStack, String>("player", StringArgumentType.word())
-            .suggests { ctx, builder ->
-                val player = ctx.source.sender as? Player
-                val names = buildList {
-                    if (online) plugin.server.onlinePlayers.filter { it != player }.mapTo(this) { it.name }
-                    val snapshot = player?.let { plugin.cache.get(it.uniqueId) }
-                    if (friends) snapshot?.friends?.mapTo(this) { it.profile.name }
-                    if (requests) {
-                        add("all")
-                        snapshot?.requests?.mapTo(this) { it.profile.name }
+    ): LiteralArgumentBuilder<CommandSourceStack> = Commands.literal(label)
+        .requires { it.sender.hasPermission(Permissions.FRIEND) }
+        .then(
+            RequiredArgumentBuilder.argument<CommandSourceStack, String>("player", StringArgumentType.word())
+                .suggests { ctx, builder ->
+                    val player = ctx.source.sender as? Player
+                    val names = buildList {
+                        if (online) plugin.server.onlinePlayers.filter { it != player }.mapTo(this) { it.name }
+                        val snapshot = player?.let { plugin.cache.get(it.uniqueId) }
+                        if (friends) snapshot?.friends?.mapTo(this) { it.profile.name }
+                        if (requests) {
+                            add("all")
+                            snapshot?.requests?.mapTo(this) { it.profile.name }
+                        }
                     }
+                    names.filter { it.startsWith(builder.remaining, ignoreCase = true) }.forEach(builder::suggest)
+                    builder.buildFuture()
                 }
-                names.filter { it.startsWith(builder.remaining, ignoreCase = true) }.forEach(builder::suggest)
-                builder.buildFuture()
-            }
-            .executes { ctx ->
-                val name = StringArgumentType.getString(ctx, "player")
-                run(ctx) { player -> action(player, name) }
-            }
-    )
+                .executes { ctx ->
+                    val name = StringArgumentType.getString(ctx, "player")
+                    run(ctx) { player -> action(player, name) }
+                }
+        )
 
     /** The sender if they may use the command and are a player; otherwise they are told why and it is null. */
     private fun guard(ctx: CommandContext<CommandSourceStack>): Player? {
         val sender = ctx.source.sender
         if (!sender.hasPermission(Permissions.FRIEND)) {
-            debug("/xfriend denied for {0}: missing {1}", sender.name, Permissions.FRIEND)
+            debug("/friend denied for {0}: missing {1}", sender.name, Permissions.FRIEND)
             sender fail cmdMsg.noPermission
             return null
         }
@@ -203,13 +306,10 @@ object FriendCommand : XCommand(XaliFriends.INSTANCE) {
             try {
                 block(sender)
             } catch (e: Exception) {
-                plugin.logger.fail("Failed to run /xfriend for ${sender.name}", e)
+                plugin.logger.fail("Failed to run /friend for ${sender.name}", e)
                 sender fail cmdMsg.unexpectedError
             }
         }
         return Command.SINGLE_SUCCESS
     }
-
-    private val cmdMsg get() = XaliFriends.INSTANCE.messageConfig.data.commands
-    private val msg get() = XaliFriends.INSTANCE.messageConfig.data.friend
 }

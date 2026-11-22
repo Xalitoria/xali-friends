@@ -60,7 +60,7 @@ object DefaultMenus {
 
     private fun header(comment: String, title: String, size: Int, bedrockTitle: String? = null): String = buildString {
         appendLine("# $comment")
-        appendLine("# Edit freely: this file is only written when missing (or via /xalifriends menus reset).")
+        appendLine("# Edit freely: this file is only written when missing (or via /friend admin menus reset).")
         appendLine("""title = "$title"""")
         appendLine("size = $size")
         appendLine("register = false")
