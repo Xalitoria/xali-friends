@@ -31,6 +31,7 @@ on to players on other servers (see [Behind Velocity](#behind-velocity)).
 | XaliMenu | No | The friend menus. Without it, `/friend` prints its help. |
 | PlaceholderAPI | No | The `%xalifriends_...%` placeholders the menus are drawn from. |
 | XaliChat | No | Friends-only private messages, see [Friends-only messages](#friends-only-messages). |
+| [XaliStaff](../staff/README.md) | No | Declares the `friends` channel and routes join/leave and friend-request notifications to it for players with the mod. |
 | Nexo, ItemsAdder | No | Receive the [resource pack](#the-resource-pack). Loaded before XaliFriends. |
 
 Without any of these the friend commands work.
@@ -340,7 +341,7 @@ Sources are under `friends/<submodule>/kotlin`, tests under `friends/<submodule>
 | `command/FriendCommand.kt` | `/xalifriends` (and `/friends`, `/friend`, `/f`): player subcommands and permission-gated `admin` subcommands. |
 | `service` | `FriendService` (what the commands and menu actions do, off the main thread), `FriendCache` (each online player's friends and settings, in memory), `Listings` (the order and pages), `Presentation` (dates, who is online, words for a setting) and `MessageRule` (who a player takes private messages from; the gate XaliChat asks). |
 | `data/db` | The tables, the repositories (`Pairing.kt` orders the two UUIDs of a friendship) and `legacy/`, the one-time import of the original's tables. |
-| `external` | Everything that names another plugin: `MenuHook`, `FriendActions` and `FriendMenuExtensions` (XaliMenu's actions, catalogs and conditions), `DefaultMenus` (the vanilla and Nexo menu files), `ChatHook` (XaliChat's gate) and `FriendsExpansion` (PlaceholderAPI). |
+| `external` | Everything that names another plugin: `MenuHook`, `FriendActions` and `FriendMenuExtensions` (XaliMenu's actions, catalogs and conditions), `DefaultMenus` (the vanilla and Nexo menu files), `ChatHook` (XaliChat's gate), `StaffHook` (XaliStaff `friends` channel) and `FriendsExpansion` (PlaceholderAPI). |
 | `proxy/ProxyLink.kt` | The server end of the proxy channel. |
 | `pack/PackInstaller.kt` | The resource pack installer for Nexo and ItemsAdder. |
 

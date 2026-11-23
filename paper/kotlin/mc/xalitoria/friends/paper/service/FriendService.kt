@@ -13,6 +13,7 @@ import mc.xalitoria.friends.paper.data.db.repository.PlayerRepository
 import mc.xalitoria.friends.paper.data.db.repository.SettingKey
 import mc.xalitoria.friends.paper.data.model.Profile
 import mc.xalitoria.friends.paper.data.model.Snapshot
+import mc.xalitoria.friends.paper.external.StaffHook
 import org.bukkit.entity.Player
 import java.util.UUID
 
@@ -160,7 +161,7 @@ class FriendService(private val plugin: XaliFriends) {
             if (online.uniqueId == uuid) continue
             val snapshot = cache.get(online.uniqueId) ?: continue
             if (uuid !in snapshot.friendIds || !snapshot.settings.notifies) continue
-            online send (if (joined) plugin.messageConfig.data.notify.join(name) else plugin.messageConfig.data.notify.leave(name))
+            StaffHook.send(plugin, online, if (joined) plugin.messageConfig.data.notify.join(name) else plugin.messageConfig.data.notify.leave(name))
         }
     }
 
@@ -179,10 +180,10 @@ class FriendService(private val plugin: XaliFriends) {
     }
 
     private fun show(player: Player, kind: Notify.Kind, name: String) = when (kind) {
-        Notify.Kind.REQUESTED -> player.pass(msg.received(name))
-        Notify.Kind.ACCEPTED -> player.pass(msg.acceptedOther(name))
-        Notify.Kind.DENIED -> player.fail(msg.deniedOther(name))
-        Notify.Kind.REMOVED -> player.fail(msg.removedOther(name))
+        Notify.Kind.REQUESTED -> StaffHook.pass(plugin, player, msg.received(name))
+        Notify.Kind.ACCEPTED -> StaffHook.pass(plugin, player, msg.acceptedOther(name))
+        Notify.Kind.DENIED -> StaffHook.fail(plugin, player, msg.deniedOther(name))
+        Notify.Kind.REMOVED -> StaffHook.fail(plugin, player, msg.removedOther(name))
     }
 
     /** Sets what [actor] is up to; an empty [text] clears it. */

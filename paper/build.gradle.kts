@@ -15,9 +15,10 @@ dependencies {
     // Folia's API is Paper's plus the regionized scheduler, so it covers both platforms.
     compileOnly(libs.folia.api)
     compileOnly(libs.placeholderapi)
-    // XaliMenu and XaliChat provide these at run time (their jars carry the API), when they are installed.
+    // XaliMenu, XaliChat and XaliStaff provide these at run time (their jars carry the API), when they are installed.
     compileOnly(libs.xali.menu.api)
     compileOnly(libs.xali.chat.api)
+    compileOnly(libs.xali.staff.api)
     testImplementation(libs.xalicraft.util)
     testImplementation(libs.folia.api)
     testImplementation(libs.bundles.database)

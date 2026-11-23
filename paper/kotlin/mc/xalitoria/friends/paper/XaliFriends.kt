@@ -17,6 +17,7 @@ import mc.xalitoria.friends.paper.data.db.legacy.LegacyImport
 import mc.xalitoria.friends.paper.external.ChatHook
 import mc.xalitoria.friends.paper.external.FriendsExpansion
 import mc.xalitoria.friends.paper.external.MenuHook
+import mc.xalitoria.friends.paper.external.StaffHook
 import mc.xalitoria.friends.paper.listener.PlayerListener
 import mc.xalitoria.friends.paper.pack.HttpDownloader
 import mc.xalitoria.friends.paper.pack.PackInstaller
@@ -118,6 +119,10 @@ class XaliFriends : JavaPlugin() {
             chat = ChatHook(this).also { it.register() }
             logger.info("XaliChat found: private messages follow each player's friends-only setting")
         }
+        if (pm.isPluginEnabled("XaliStaff")) {
+            StaffHook.declare(this)
+            logger.info("XaliStaff found: friend notifications route to the `friends` channel for players with the mod")
+        }
         if (pm.isPluginEnabled("PlaceholderAPI")) {
             expansion = FriendsExpansion(this).also { it.register() }
             if (config.data.gui.enabled && pm.isPluginEnabled("XaliMenu")) enableMenus()
@@ -177,6 +182,7 @@ class XaliFriends : JavaPlugin() {
     }
 
     override fun onDisable() {
+        if (server.pluginManager.isPluginEnabled("XaliStaff")) StaffHook.clear(this)
         expansion?.unregister()
         link?.stop()
         server.servicesManager.unregisterAll(this)
