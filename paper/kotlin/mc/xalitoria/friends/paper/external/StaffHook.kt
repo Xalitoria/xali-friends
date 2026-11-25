@@ -8,7 +8,6 @@ import com.xalitoria.util.message.PASS_COLOR
 import com.xalitoria.util.message.send
 import mc.xalitoria.friends.paper.XaliFriends
 import net.kyori.adventure.text.Component
-import net.xalitoria.staff.StaffApi
 import net.xalitoria.staff.StaffChannels
 import net.xalitoria.staff.channel.StaffChannelInfo
 import org.bukkit.entity.Player
@@ -27,22 +26,12 @@ object StaffHook {
 
     fun declare(plugin: XaliFriends) {
         val channels = channels(plugin) ?: return
-        try {
-            channels.declare(OWNER, listOf(StaffChannelInfo.of(CHANNEL, "Friends")))
-        } catch (_: LinkageError) {
-            // An older XaliStaff without channel declarations.
-        }
+        channels.declare(OWNER, listOf(StaffChannelInfo.of(CHANNEL, "Friends")))
     }
 
     fun clear(plugin: XaliFriends) {
         val channels = channels(plugin) ?: return
-        try {
-            channels.undeclare(OWNER)
-        } catch (_: NoSuchMethodError) {
-            channels.declare(OWNER, emptyList())
-        } catch (_: LinkageError) {
-            // An older XaliStaff without channel declarations.
-        }
+        channels.undeclare(OWNER)
     }
 
     fun send(plugin: XaliFriends, target: Player, message: String) {
@@ -51,15 +40,7 @@ object StaffHook {
             target send message
             return
         }
-        try {
-            if (StaffApi.hasCapability(StaffApi.CAP_CHANNELS_POST)) {
-                channels.post(target.uniqueId, CHANNEL, message.render())
-            } else {
-                target send message
-            }
-        } catch (_: LinkageError) {
-            target send message
-        }
+        channels.post(target.uniqueId, CHANNEL, message.render())
     }
 
     fun pass(plugin: XaliFriends, target: Player, message: String) = send(plugin, target, PASS_COLOR + message)
@@ -68,11 +49,7 @@ object StaffHook {
 
     private fun channels(plugin: XaliFriends): StaffChannels? {
         if (!plugin.server.pluginManager.isPluginEnabled(PLUGIN)) return null
-        return try {
-            plugin.server.servicesManager.load(StaffChannels::class.java)
-        } catch (_: LinkageError) {
-            null
-        }
+        return plugin.server.servicesManager.load(StaffChannels::class.java)
     }
 
     private fun String.render(): Component = MINI.deserialize(applyColors(true).componentColors())
