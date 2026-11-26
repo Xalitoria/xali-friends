@@ -17,19 +17,27 @@ class Protocol {
 
     @Test
     fun `locations survive the trip`() {
-        val sent = Message.Locations(true, listOf(Located(a, "Alice", "lobby"), Located(b, "Bob", "survival")))
+        val viewer = UUID.randomUUID()
+        val sent = Message.Locations(true, listOf(Located(a, "Alice", "lobby", setOf(viewer), vanished = true), Located(b, "Bob", "survival")))
         val got = assertIs<Message.Locations>(roundTrip(sent))
         assertTrue(got.replace)
         assertEquals(listOf("Alice" to "lobby", "Bob" to "survival"), got.players.map { it.name to it.server })
         assertEquals(listOf(a, b), got.players.map { it.uuid })
+        assertEquals(listOf(setOf(viewer), emptySet()), got.players.map { it.hiddenFrom })
+        assertEquals(listOf(true, false), got.players.map { it.vanished })
     }
 
     @Test
     fun `presence events survive the trip`() {
-        assertEquals("lobby", assertIs<Message.Joined>(roundTrip(Message.Joined(Located(a, "Alice", "lobby")))).who.server)
+        val joined = assertIs<Message.Joined>(roundTrip(Message.Joined(Located(a, "Alice", "lobby", setOf(b), vanished = true)))).who
+        assertEquals("lobby", joined.server)
+        assertEquals(setOf(b), joined.hiddenFrom)
+        assertTrue(joined.vanished)
         assertEquals(a, assertIs<Message.Moved>(roundTrip(Message.Moved(Located(a, "Alice", "creative")))).who.uuid)
         val left = assertIs<Message.Left>(roundTrip(Message.Left(a, "Alice")))
         assertEquals(a to "Alice", left.uuid to left.name)
+        val vanished = assertIs<Message.Vanished>(roundTrip(Message.Vanished(a, true)))
+        assertEquals(a to true, vanished.player to vanished.vanished)
     }
 
     @Test

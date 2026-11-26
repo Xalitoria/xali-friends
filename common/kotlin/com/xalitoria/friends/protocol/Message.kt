@@ -6,8 +6,11 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.util.UUID
 
-/** A player on the proxy: who, and the name the proxy knows the server they are on by. */
-class Located(val uuid: UUID, val name: String, val server: String)
+/**
+ * A player on the proxy: who, the name the proxy knows the server they are on by, the players on the proxy from whom
+ * they are hidden, and whether they are vanished on their server.
+ */
+class Located(val uuid: UUID, val name: String, val server: String, val hiddenFrom: Set<UUID> = emptySet(), val vanished: Boolean = false)
 
 /**
  * What the servers and the proxy tell each other. [encode] writes the subchannel as a `writeUTF` string followed by
@@ -68,6 +71,11 @@ sealed interface Message {
         override fun encode() = write("NOTIFY") { writeByte(kind.ordinal); writeUuid(target); writeUuid(from); writeUTF(fromName) }
     }
 
+    /** `VANISHED`: a server tells the proxy whether [player], who is on that server, is currently [vanished]. */
+    class Vanished(val player: UUID, val vanished: Boolean) : Message {
+        override fun encode() = write("VANISHED") { writeUuid(player); writeBoolean(vanished) }
+    }
+
     companion object {
         /** Reads a message written by [encode]; null for a subchannel this version doesn't know. */
         fun decode(bytes: ByteArray): Message? = DataInputStream(ByteArrayInputStream(bytes)).run {
@@ -79,6 +87,7 @@ sealed interface Message {
                 "JUMP" -> Jump(readUuid(), readUuid())
                 "JUMP_RESULT" -> JumpResult(readUuid(), JumpResult.Status.entries[readByte().toInt()], readUTF())
                 "NOTIFY" -> Notify(Notify.Kind.entries[readByte().toInt()], readUuid(), readUuid(), readUTF())
+                "VANISHED" -> Vanished(readUuid(), readBoolean())
                 else -> null
             }
         }
@@ -88,10 +97,23 @@ sealed interface Message {
 
         private fun DataOutputStream.writeUuid(uuid: UUID) { writeLong(uuid.mostSignificantBits); writeLong(uuid.leastSignificantBits) }
 
-        private fun DataOutputStream.writeLocated(who: Located) { writeUuid(who.uuid); writeUTF(who.name); writeUTF(who.server) }
+        private fun DataOutputStream.writeLocated(who: Located) {
+            writeUuid(who.uuid)
+            writeUTF(who.name)
+            writeUTF(who.server)
+            writeInt(who.hiddenFrom.size)
+            who.hiddenFrom.forEach { writeUuid(it) }
+            writeBoolean(who.vanished)
+        }
 
         private fun DataInputStream.readUuid() = UUID(readLong(), readLong())
 
-        private fun DataInputStream.readLocated() = Located(readUuid(), readUTF(), readUTF())
+        private fun DataInputStream.readLocated() = Located(
+            readUuid(),
+            readUTF(),
+            readUTF(),
+            List(readInt().also { require(it in 0..10_000) }) { readUuid() }.toSet(),
+            readBoolean(),
+        )
     }
 }

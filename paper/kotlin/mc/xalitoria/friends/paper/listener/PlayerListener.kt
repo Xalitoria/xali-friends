@@ -1,5 +1,6 @@
 package mc.xalitoria.friends.paper.listener
 
+import com.xalitoria.util.bukkit.isVanished
 import com.xalitoria.util.message.fail
 import com.xalitoria.util.message.send
 import kotlinx.coroutines.launch
@@ -43,10 +44,24 @@ class PlayerListener(private val plugin: XaliFriends) : Listener {
         if (plugin.link == null) plugin.service.announce(player.uniqueId, player.name, joined = true)
         // The proxy tells this server where everyone is a moment after the player arrives, and the summary needs it.
         if (plugin.link == null) summary(player)
-        else player.scheduler.runDelayed(plugin, {
-            // Only for coming onto the network, not for each server a player passes through.
-            if (plugin.link?.consumeArrival(player.uniqueId) == true) summary(player)
-        }, null, SUMMARY_DELAY_TICKS)
+        else {
+            var lastVanished = false
+            player.scheduler.runAtFixedRate(plugin, { task ->
+                if (!player.isOnline) {
+                    task.cancel()
+                    return@runAtFixedRate
+                }
+                val now = player.isVanished()
+                if (now != lastVanished) {
+                    lastVanished = now
+                    plugin.link?.reportVanish(player, now)
+                }
+            }, null, 10L, 10L)
+            player.scheduler.runDelayed(plugin, {
+                // Only for coming onto the network, not for each server a player passes through.
+                if (plugin.link?.consumeArrival(player.uniqueId) == true) summary(player)
+            }, null, SUMMARY_DELAY_TICKS)
+        }
     }
 
     private fun summary(player: Player) {

@@ -1,5 +1,6 @@
 package mc.xalitoria.friends.paper.service
 
+import com.xalitoria.util.bukkit.isVisibleTo
 import mc.xalitoria.friends.paper.XaliFriends
 import mc.xalitoria.friends.paper.data.model.Profile
 import mc.xalitoria.friends.paper.data.model.SettingState
@@ -25,21 +26,28 @@ class Presentation(private val plugin: XaliFriends) {
         return formatter.format(date.atZone(ZoneId.systemDefault()))
     }
 
-    /** Whether [friend] is online on this server or, with the proxy plugin or XaliChat, anywhere behind the proxy. */
-    fun isOnline(viewer: Player?, friend: Profile): Boolean =
-        plugin.server.getPlayer(friend.uuid) != null || plugin.link?.isOnline(friend.uuid) == true ||
-            plugin.chat?.isOnline(friend.name, viewer) == true
+    /** Whether [friend] is online on this server or, with the proxy plugin or XaliChat, anywhere behind the proxy, and visible to [viewer]. */
+    fun isOnline(viewer: Player?, friend: Profile): Boolean {
+        val local = plugin.server.getPlayer(friend.uuid)
+        if (local != null) return local.isVisibleTo(viewer)
+        val chat = plugin.chat
+        if (chat != null) {
+            if (chat.isOnline(friend.name, viewer)) return true
+            if (chat.isOnline(friend.name, null)) return false
+        }
+        return plugin.link?.isOnline(friend.uuid, viewer) == true
+    }
 
-    /** The server [friend] is on, as players read it; empty when it isn't known or they keep it to themselves. */
-    fun server(friend: Profile): String {
-        if (!friend.settings.showServer) return ""
+    /** The server [friend] is on, as players read it; empty when it isn't known, they are hidden from [viewer], or they keep it to themselves. */
+    fun server(friend: Profile, viewer: Player? = null): String {
+        if (!friend.settings.showServer || !isOnline(viewer, friend)) return ""
         val link = plugin.link ?: return ""
-        return link.serverOf(friend.uuid)?.let(link::displayName).orEmpty()
+        return link.serverOf(friend.uuid, viewer)?.let(link::displayName).orEmpty()
     }
 
     /** "Online", and where when that is known. */
-    fun online(friend: Profile): String {
-        val server = server(friend)
+    fun online(friend: Profile, viewer: Player? = null): String {
+        val server = server(friend, viewer)
         return if (server.isEmpty()) words.online else "${words.online} ${words.onServer(server)}"
     }
 

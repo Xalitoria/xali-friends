@@ -9,6 +9,7 @@ dependencies {
     implementation(sibling("common"))
     api("org.jetbrains.kotlin:kotlin-stdlib:${libs.versions.kotlin.get()}")
     compileOnly(libs.velocity.api)
+    compileOnly(libs.premiumvanish.api)
 }
 
 tasks {

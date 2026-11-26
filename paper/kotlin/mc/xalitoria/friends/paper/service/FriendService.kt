@@ -1,6 +1,8 @@
 package mc.xalitoria.friends.paper.service
 
 import com.xalitoria.friends.protocol.Message.Notify
+import com.xalitoria.util.bukkit.isVisibleTo
+import com.xalitoria.util.bukkit.seesVanished
 import com.xalitoria.util.message.fail
 import com.xalitoria.util.message.info
 import com.xalitoria.util.message.pass
@@ -138,7 +140,7 @@ class FriendService(private val plugin: XaliFriends) {
         val friend = own.friends.firstOrNull { it.profile.uuid.toString() == target || it.profile.name.equals(target, ignoreCase = true) }
             ?: return actor.fail(msg.notFriends(target))
         val name = friend.profile.name
-        val server = link.serverOf(friend.profile.uuid)
+        val server = if (view.isOnline(actor, friend.profile)) link.serverOf(friend.profile.uuid, actor) else null
         when {
             server == null -> actor.fail(msg.jumpOffline(name))
             !friend.profile.settings.jump -> actor.fail(msg.jumpDenied(name))
@@ -151,14 +153,18 @@ class FriendService(private val plugin: XaliFriends) {
     fun canJump(actor: Player, friend: Profile): Boolean {
         val link = plugin.link ?: return false
         if (!plugin.config.data.proxy.jump || !friend.settings.jump || !actor.hasPermission(Permissions.JUMP)) return false
-        val server = link.serverOf(friend.uuid) ?: return false
+        if (!view.isOnline(actor, friend)) return false
+        val server = link.serverOf(friend.uuid, actor) ?: return false
         return server != link.serverOf(actor.uniqueId)
     }
 
     /** Tells the players on this server who are friends with [uuid] that they [joined] the network (or the server, with no proxy plugin) or left it. */
-    fun announce(uuid: UUID, name: String, joined: Boolean) {
+    fun announce(uuid: UUID, name: String, joined: Boolean, hiddenFrom: Set<UUID> = emptySet(), vanished: Boolean = false) {
+        val local = plugin.server.getPlayer(uuid)
         for (online in plugin.server.onlinePlayers) {
-            if (online.uniqueId == uuid) continue
+            if (online.uniqueId == uuid || online.uniqueId in hiddenFrom) continue
+            if (local != null && !local.isVisibleTo(online)) continue
+            if (vanished && !online.seesVanished()) continue
             val snapshot = cache.get(online.uniqueId) ?: continue
             if (uuid !in snapshot.friendIds || !snapshot.settings.notifies) continue
             StaffHook.send(plugin, online, if (joined) plugin.messageConfig.data.notify.join(name) else plugin.messageConfig.data.notify.leave(name))

@@ -54,4 +54,7 @@ velocity {
     url = "https://xalitoria.com"
     description = "Tells the servers when a friend joins, leaves or switches server."
     relocateSources = true
+    dependencies {
+        register("premiumvanish") { required = false }
+    }
 }

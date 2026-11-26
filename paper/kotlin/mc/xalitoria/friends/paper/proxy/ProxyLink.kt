@@ -5,6 +5,7 @@ import com.charleskorn.kaml.YamlConfiguration
 import com.xalitoria.friends.protocol.Located
 import com.xalitoria.friends.protocol.Message
 import com.xalitoria.friends.protocol.Protocol
+import com.xalitoria.util.bukkit.seesVanished
 import com.xalitoria.util.message.fail
 import com.xalitoria.util.message.info
 import kotlinx.coroutines.launch
@@ -50,10 +51,17 @@ class ProxyLink(private val plugin: XaliFriends, val secret: String) : PluginMes
         plugin.server.messenger.unregisterOutgoingPluginChannel(plugin, Protocol.CHANNEL)
     }
 
-    /** The server [uuid] is on, as the proxy names it; null when they are not on the network, or it hasn't said yet. */
-    fun serverOf(uuid: UUID): String? = located[uuid]?.server
+    /**
+     * The server [uuid] is on, as the proxy names it; null when they are not on the network, it hasn't said yet, or
+     * [viewer] is not allowed to see them while vanished.
+     */
+    fun serverOf(uuid: UUID, viewer: Player? = null): String? =
+        located[uuid]?.takeIf { who ->
+            viewer == null || viewer.uniqueId == uuid ||
+                (viewer.uniqueId !in who.hiddenFrom && (!who.vanished || viewer.seesVanished()))
+        }?.server
 
-    fun isOnline(uuid: UUID): Boolean = located.containsKey(uuid)
+    fun isOnline(uuid: UUID, viewer: Player? = null): Boolean = serverOf(uuid, viewer) != null
 
     /** [server] as the players should read it: `proxy.server-names` may give it another name. */
     fun displayName(server: String): String = plugin.config.data.proxy.serverNames[server] ?: server
@@ -83,16 +91,17 @@ class ProxyLink(private val plugin: XaliFriends, val secret: String) : PluginMes
             is Message.Joined -> {
                 located[message.who.uuid] = message.who
                 arrivals[message.who.uuid] = System.currentTimeMillis()
-                plugin.service.announce(message.who.uuid, message.who.name, joined = true)
+                plugin.service.announce(message.who.uuid, message.who.name, joined = true, hiddenFrom = message.who.hiddenFrom, vanished = message.who.vanished)
             }
             is Message.Moved -> located[message.who.uuid] = message.who
             is Message.Left -> {
-                located.remove(message.uuid)
-                plugin.service.announce(message.uuid, message.name, joined = false)
+                val previous = located.remove(message.uuid)
+                plugin.service.announce(message.uuid, message.name, joined = false, hiddenFrom = previous?.hiddenFrom.orEmpty(), vanished = previous?.vanished == true)
             }
             is Message.JumpResult -> jumped(message)
             is Message.Notify -> plugin.scope.launch { plugin.service.receive(message.kind, message.target, message.fromName) }
             is Message.Jump -> debug("Ignored a Jump: only the proxy receives those")
+            is Message.Vanished -> debug("Ignored a Vanished: only the proxy receives those")
         }
     }
 
@@ -118,6 +127,11 @@ class ProxyLink(private val plugin: XaliFriends, val secret: String) : PluginMes
     fun notify(kind: Message.Notify.Kind, target: UUID, from: UUID, fromName: String) {
         val carrier = plugin.server.getPlayer(from) ?: plugin.server.onlinePlayers.firstOrNull() ?: return
         send(carrier, Message.Notify(kind, target, from, fromName))
+    }
+
+    /** Tells the proxy whether [player], who is on this server, is currently [vanished]. */
+    fun reportVanish(player: Player, vanished: Boolean) {
+        send(player, Message.Vanished(player.uniqueId, vanished))
     }
 
     /** Signs [message] and sends it to the proxy by way of [carrier], who has to be on this server. */

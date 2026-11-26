@@ -99,7 +99,7 @@ class FriendMenuExtensions(private val plugin: XaliFriends, private val api: Xal
                 .map { entry ->
                     val friend = entry.profile
                     val online = view.isOnline(viewer, friend)
-                    val seen = if (online) view.online(friend) else view.lastSeen(friend)
+                    val seen = if (online) view.online(friend, viewer) else view.lastSeen(friend)
                     mapOf(
                         "name" to friend.name,
                         "uuid" to friend.uuid.toString(),
@@ -108,7 +108,7 @@ class FriendMenuExtensions(private val plugin: XaliFriends, private val api: Xal
                         "state" to FriendMenuKinds.plain(view.onlineWord(online)),
                         "seen" to FriendMenuKinds.plain(seen),
                         "last_seen" to FriendMenuKinds.plain(view.lastSeenDate(friend)),
-                        "server" to view.server(friend),
+                        "server" to view.server(friend, viewer),
                         "jumpable" to plugin.service.canJump(viewer, friend).toString(),
                         "since" to view.date(entry.since),
                         "favorite" to entry.favorite.toString(),

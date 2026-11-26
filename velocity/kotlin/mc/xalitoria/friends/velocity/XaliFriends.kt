@@ -41,6 +41,12 @@ class XaliFriends(
     /** Who has been announced as arrived, so that a connection that never got onto a server isn't announced as gone. */
     private val present = ConcurrentHashMap.newKeySet<UUID>()
 
+    /** Players whose current Paper server reported them as vanished. */
+    private val serverVanished = ConcurrentHashMap.newKeySet<UUID>()
+
+    /** PremiumVanish, when it is on the proxy. */
+    private var vanish: Vanish? = null
+
     /**
      * The forwarding secret, found the way Velocity finds it: `VELOCITY_FORWARDING_SECRET`, else the file named by
      * `forwarding-secret-file` in velocity.toml (`forwarding.secret` when unset). The API doesn't expose it.
@@ -65,6 +71,12 @@ class XaliFriends(
 
         proxy.channelRegistrar.register(channel)
         proxy.eventManager.register(plugin, this)
+        if (proxy.pluginManager.isLoaded("premiumvanish")) try {
+            vanish = Vanish(::refreshLocations).also { proxy.eventManager.register(plugin, it) }
+            logger.info("PremiumVanish found: vanished friends are shown as offline to those who can't see them")
+        } catch (e: Throwable) {
+            logger.warn("PremiumVanish is loaded but its API couldn't be used, so vanished players are not filtered", e)
+        }
         logger.info("XaliFriends relay ready on {}", Protocol.CHANNEL)
     }
 
@@ -86,6 +98,7 @@ class XaliFriends(
     @Subscribe
     fun onDisconnect(event: DisconnectEvent) {
         val player = event.player
+        serverVanished.remove(player.uniqueId)
         if (!present.remove(player.uniqueId)) return
         broadcast(Left(player.uniqueId, player.username))
     }
@@ -101,9 +114,17 @@ class XaliFriends(
         when (val message = Protocol.open(secret, event.data)) {
             is Jump -> jump(origin, message)
             is Notify -> notify(origin, message)
+            is Vanished -> vanished(origin, message)
             null -> logger.warn("Dropped a message from {} with a missing or wrong signature", origin.serverInfo.name)
             else -> logger.warn("Dropped a {} from {}: only the proxy sends those", message::class.simpleName, origin.serverInfo.name)
         }
+    }
+
+    private fun vanished(origin: RegisteredServer, message: Vanished) {
+        val player = proxy.getPlayer(message.player).orElse(null)
+        if (player == null || !isOn(player, origin)) return
+        val changed = if (message.vanished) serverVanished.add(message.player) else serverVanished.remove(message.player)
+        if (changed) refreshLocations()
     }
 
     /** Sends the player to the server their friend is on. */
@@ -111,7 +132,8 @@ class XaliFriends(
         val player = proxy.getPlayer(message.player).orElse(null)
         if (player == null || !isOn(player, origin)) return
         val target = proxy.getPlayer(message.target).orElse(null)
-        val server = target?.currentServer?.map { it.server }?.orElse(null)
+        val hidden = target != null && isHiddenFrom(player, target)
+        val server = if (hidden) null else target?.currentServer?.map { it.server }?.orElse(null)
         when {
             server == null -> deliver(origin, JumpResult(message.player, JumpResult.Status.OFFLINE, ""))
             server == origin -> deliver(origin, JumpResult(message.player, JumpResult.Status.SAME_SERVER, server.serverInfo.name))
@@ -139,14 +161,42 @@ class XaliFriends(
     private fun isOn(player: Player, server: RegisteredServer): Boolean =
         player.currentServer.map { it.server == server }.orElse(false)
 
-    private fun locate(player: Player): Located? =
-        player.currentServer.map { Located(player.uniqueId, player.username, it.serverInfo.name) }.orElse(null)
+    private fun invisibleIds(): Set<UUID> = try {
+        vanish?.invisible().orEmpty()
+    } catch (e: Throwable) {
+        logger.warn("Could not ask PremiumVanish who is vanished, so locations are sent unfiltered", e)
+        emptySet()
+    }
+
+    private fun isHiddenFrom(viewer: Player, target: Player, invisible: Set<UUID> = invisibleIds()): Boolean {
+        val pv = vanish ?: return false
+        return viewer != target && target.uniqueId in invisible && try {
+            !pv.canSee(viewer, target)
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun locate(player: Player, invisible: Set<UUID> = invisibleIds()): Located? {
+        val server = player.currentServer.map { it.serverInfo.name }.orElse(null) ?: return null
+        val pvVanished = player.uniqueId in invisible
+        val hiddenFrom = if (pvVanished) {
+            proxy.allPlayers.filter { isHiddenFrom(it, player, invisible) }.mapTo(HashSet()) { it.uniqueId }
+        } else emptySet()
+        return Located(player.uniqueId, player.username, server, hiddenFrom, pvVanished || player.uniqueId in serverVanished)
+    }
 
     /** Everyone who is on a server, as parts that each fit a plugin message: the first replaces what a server knew. */
     private fun snapshot(): List<Message> {
-        val everyone = proxy.allPlayers.mapNotNull(::locate)
+        val invisible = invisibleIds()
+        val everyone = proxy.allPlayers.mapNotNull { locate(it, invisible) }
         val parts = everyone.chunked(Locations.PART).ifEmpty { listOf(emptyList()) }
         return parts.mapIndexed { index, players -> Locations(index == 0, players) }
+    }
+
+    private fun refreshLocations() {
+        val messages = snapshot()
+        proxy.allServers.filter { it.playersConnected.isNotEmpty() }.forEach { deliver(it, messages) }
     }
 
     /** Tells every server that has someone on it to carry [message] to its plugin. */

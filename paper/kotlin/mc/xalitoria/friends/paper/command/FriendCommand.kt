@@ -6,6 +6,7 @@ import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.builder.RequiredArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
+import com.xalitoria.util.bukkit.isVisibleTo
 import com.xalitoria.util.message.*
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import io.papermc.paper.command.brigadier.Commands
@@ -225,7 +226,7 @@ object FriendCommand {
             player send msg.listEntry(
                 if (entry.favorite) words.favoriteMarker else words.plainMarker,
                 entry.profile.name,
-                if (online) plugin.presentation.online(entry.profile) else plugin.presentation.lastSeen(entry.profile),
+                if (online) plugin.presentation.online(entry.profile, player) else plugin.presentation.lastSeen(entry.profile),
             )
         }
         if (shown < pages) player send msg.pageFooter("friend list", shown + 1)
@@ -265,9 +266,10 @@ object FriendCommand {
         .then(
             RequiredArgumentBuilder.argument<CommandSourceStack, String>("player", StringArgumentType.word())
                 .suggests { ctx, builder ->
-                    val player = ctx.source.sender as? Player
+                    val sender = ctx.source.sender
+                    val player = sender as? Player
                     val names = buildList {
-                        if (online) plugin.server.onlinePlayers.filter { it != player }.mapTo(this) { it.name }
+                        if (online) plugin.server.onlinePlayers.filter { it != player && it.isVisibleTo(sender) }.mapTo(this) { it.name }
                         val snapshot = player?.let { plugin.cache.get(it.uniqueId) }
                         if (friends) snapshot?.friends?.mapTo(this) { it.profile.name }
                         if (requests) {
