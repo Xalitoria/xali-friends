@@ -200,7 +200,7 @@ class MenuActions {
         for (style in listOf(MainConfig.Gui.Style.VANILLA, MainConfig.Gui.Style.NEXO)) {
             val menus = DefaultMenus.all("friends", style)
             assertTrue("{last_seen}" in menus.getValue("friends"), "$style friends should use {last_seen}")
-            assertTrue("%xalifriends_selected_star%" in menus.getValue("friend-profile"), "$style profile should use %xalifriends_selected_star%")
+            assertTrue("%xfriends_selected_star%" in menus.getValue("friend-profile"), "$style profile should use %xfriends_selected_star%")
         }
     }
 }

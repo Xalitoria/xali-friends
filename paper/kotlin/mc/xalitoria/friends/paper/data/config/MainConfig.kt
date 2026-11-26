@@ -130,7 +130,7 @@ data class MainConfig(
         )
         @SerialName("write-menus")
         val writeMenus: Boolean = true,
-        @YamlComment("Used only by legacy placeholder-based menus (%xalifriends_friend_<n>_...%); paged catalog menus follow their own layout.")
+        @YamlComment("Used only by legacy placeholder-based menus (%xfriends_friend_<n>_...%); paged catalog menus follow their own layout.")
         @SerialName("friends-per-page")
         val friendsPerPage: Int = 21,
         @SerialName("requests-per-page")

@@ -11,7 +11,7 @@ import org.bukkit.OfflinePlayer
 import org.bukkit.entity.Player
 
 /**
- * `%xalifriends_...%`, which is what the friend menus are drawn from.
+ * `%xfriends_...%`, which is what the friend menus are drawn from.
  *
  * `friends`, `online`, `requests`, `status` and the `setting_` ones answer for any player: for one who is not online here from what
  * the database held of them when it was last read in the background (empty until the first read is done). The others are about
@@ -35,7 +35,7 @@ import org.bukkit.entity.Player
  * A place with nobody in it answers with nothing (`present` with false), so a menu can leave its slot empty.
  */
 class FriendsExpansion(private val plugin: XaliFriends) : PlaceholderExpansion() {
-    override fun getIdentifier() = "xalifriends"
+    override fun getIdentifier() = "xfriends"
     override fun getAuthor() = "audizian"
     override fun getVersion() = plugin.pluginMeta.version
     override fun persist() = true

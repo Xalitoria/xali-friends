@@ -29,7 +29,7 @@ on to players on other servers (see [Behind Velocity](#behind-velocity)).
 | Plugin | Needed | Purpose |
 |---|---|---|
 | XaliMenu | No | The friend menus. Without it, `/friend` prints its help. |
-| PlaceholderAPI | No | The `%xalifriends_...%` placeholders the menus are drawn from. |
+| PlaceholderAPI | No | The `%xfriends_...%` placeholders the menus are drawn from. |
 | XaliChat | No | Friends-only private messages, see [Friends-only messages](#friends-only-messages). |
 | [XaliStaff](../staff/README.md) | No | Declares the `friends` channel and routes join/leave and friend-request notifications to it for players with the mod. |
 | Nexo, ItemsAdder | No | Receive the [resource pack](#the-resource-pack). Loaded before XaliFriends. |
@@ -182,17 +182,17 @@ dialogs on Java 1.21.6+, anvils on older Java clients and forms on Bedrock).
 `after` says what happens once the work is done: `refresh` (the default; `close` for `jump`), `close`, `none` or
 `open:<menu>`. `select` and `page` only set what the next draw shows, so they run at once. A wrong key makes XaliMenu
 report the menu as broken. The actions need `xalifriends.friend`, like the commands. Legacy menus written by earlier
-versions (using `%xalifriends_friend_<n>_...%`, `xalifriends:page` or `/xfriend` player commands) keep working;
+versions (using `%xfriends_friend_<n>_...%`, `xalifriends:page` or `/xfriend` player commands) keep working;
 `gui.friends-per-page` and `gui.requests-per-page` apply only to those legacy placeholders.
 
 ```hocon
 click.left.actions = [{ type = "xalifriends:accept", player = "{uuid}" }]
-click.any.actions = [{ type = "xalifriends:remove", player = "%xalifriends_selected_uuid%", after = "open:friends" }]
+click.any.actions = [{ type = "xalifriends:remove", player = "%xfriends_selected_uuid%", after = "open:friends" }]
 ```
 
 #### Placeholders
 
-`%xalifriends_...%`, for the player the text is for. `name`, `friends`, `online`, `requests`, `status`, `status_raw` and
+`%xfriends_...%`, for the player the text is for. `name`, `friends`, `online`, `requests`, `status`, `status_raw` and
 the `setting_` ones also work for a player who is not online here (another player's profile, a player on another server):
 the first request reads them from the database in the background and answers with nothing until that is done, and after
 that they come from memory, are read again when 30 seconds old while they keep being asked for, and are dropped when

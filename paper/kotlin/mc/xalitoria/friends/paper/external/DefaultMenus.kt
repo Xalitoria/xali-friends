@@ -93,7 +93,7 @@ object DefaultMenus {
           type = "input"
           title = "Change Status"
           prompt = "&eType your new status (or leave empty to clear), or cancel"
-          initial = "%xalifriends_status_raw%"
+          initial = "%xfriends_status_raw%"
           submit = "Save"
           max-length = 64
           then = [{ type = "xalifriends:status", text = "{input}", after = "open:$returnMenu" }]
@@ -106,7 +106,7 @@ object DefaultMenus {
     // ---- Nexo style
 
     private fun nexoFriends(main: String): String = buildString {
-        append(header("The friend list (Nexo pack), opened by /friend.", nexoTitle(GLYPH_FRIENDS), 54, "&8Friends &7(%xalifriends_friends%)"))
+        append(header("The friend list (Nexo pack), opened by /friend.", nexoTitle(GLYPH_FRIENDS), 54, "&8Friends &7(%xfriends_friends%)"))
         appendLine("pages {")
         appendLine("""  catalog { type = "xalifriends:friends" }""")
         appendLine("  layout = [")
@@ -161,7 +161,7 @@ object DefaultMenus {
                   material = "nexo:friend_notify"
                   slot = 11
                   priority = 0
-                  name = "&eRequests &7(%xalifriends_requests%)"
+                  name = "&eRequests &7(%xfriends_requests%)"
                   lore = ["&7Players who asked to be your friend"]
                   update = true
                   view.require = [{ condition { type = "xalifriends:has-requests" } }]
@@ -221,14 +221,14 @@ object DefaultMenus {
         appendLine("  $key {")
         appendLine("""    material = "$material"""")
         if (includeModel) {
-            appendLine("""    skull = "%xalifriends_name%"""")
+            appendLine("""    skull = "%xfriends_name%"""")
             appendLine("    model = $BIG_HEAD_MODEL")
         }
         appendLine("    $placement")
-        appendLine("""    name = "&e%xalifriends_name%"""")
+        appendLine("""    name = "&e%xfriends_name%"""")
         appendLine("    lore = [")
-        appendLine("""      "&7Friends: &f%xalifriends_online%&7/&f%xalifriends_friends% online"""")
-        appendLine("""      "&7Status: &f%xalifriends_status%"""")
+        appendLine("""      "&7Friends: &f%xfriends_online%&7/&f%xfriends_friends% online"""")
+        appendLine("""      "&7Status: &f%xfriends_status%"""")
         appendLine("""      """"")
         appendLine("""      "&7Left-click to change status"""")
         appendLine("""      "&7Right-click to clear status"""")
@@ -257,7 +257,7 @@ object DefaultMenus {
     }
 
     private fun nexoRequests(main: String): String = buildString {
-        append(header("Friend requests (Nexo pack): one row per request with Accept and Deny buttons.", nexoTitle(GLYPH_REQUESTS), 54, "&8Requests &7(%xalifriends_requests%)"))
+        append(header("Friend requests (Nexo pack): one row per request with Accept and Deny buttons.", nexoTitle(GLYPH_REQUESTS), 54, "&8Requests &7(%xfriends_requests%)"))
         appendLine(
             """
             pages {
@@ -348,31 +348,31 @@ object DefaultMenus {
     }
 
     private fun nexoProfile(main: String): String = buildString {
-        append(header("A friend's profile menu (Nexo pack): opened by clicking them in the list.", nexoTitle(GLYPH_PROFILE), 54, "&8%xalifriends_selected_name%"))
+        append(header("A friend's profile menu (Nexo pack): opened by clicking them in the list.", nexoTitle(GLYPH_PROFILE), 54, "&8%xfriends_selected_name%"))
         appendLine(
             """
             items {
               friend {
                 material = "player_head"
-                skull = "%xalifriends_selected_name%"
+                skull = "%xfriends_selected_name%"
                 model = $BIG_HEAD_MODEL
                 slot = 10
-                name = "%xalifriends_selected_star%&f%xalifriends_selected_name%"
+                name = "%xfriends_selected_star%&f%xfriends_selected_name%"
                 lore = [
-                  "&7%xalifriends_selected_seen%"
-                  "&7Status: &f%xalifriends_selected_status%"
-                  "&7Friends since: &f%xalifriends_selected_since%"
+                  "&7%xfriends_selected_seen%"
+                  "&7Status: &f%xfriends_selected_status%"
+                  "&7Friends since: &f%xfriends_selected_since%"
                 ]
                 update = true
               }
               friend_hitbox {
                 material = "nexo:friend_empty"
                 slots = [0, 1, 9]
-                name = "%xalifriends_selected_star%&f%xalifriends_selected_name%"
+                name = "%xfriends_selected_star%&f%xfriends_selected_name%"
                 lore = [
-                  "&7%xalifriends_selected_seen%"
-                  "&7Status: &f%xalifriends_selected_status%"
-                  "&7Friends since: &f%xalifriends_selected_since%"
+                  "&7%xfriends_selected_seen%"
+                  "&7Status: &f%xfriends_selected_status%"
+                  "&7Friends since: &f%xfriends_selected_since%"
                 ]
                 update = true
                 bedrock.hidden = true
@@ -386,7 +386,7 @@ object DefaultMenus {
                 lore = ["&7Click to remove from favorites"]
                 update = true
                 view.require = [{ condition { type = "xalifriends:selected", check = "favorite" } }]
-                click.any.actions = [{ type = "xalifriends:favorite", player = "%xalifriends_selected_uuid%" }]
+                click.any.actions = [{ type = "xalifriends:favorite", player = "%xfriends_selected_uuid%" }]
               }
               favorite_off {
                 material = "nexo:friend_like"
@@ -395,7 +395,7 @@ object DefaultMenus {
                 name = "&eAdd to Favorites"
                 lore = ["&7Favorites are listed first"]
                 update = true
-                click.any.actions = [{ type = "xalifriends:favorite", player = "%xalifriends_selected_uuid%" }]
+                click.any.actions = [{ type = "xalifriends:favorite", player = "%xfriends_selected_uuid%" }]
               }
               remove {
                 material = "nexo:friend_cancel"
@@ -407,21 +407,21 @@ object DefaultMenus {
               jump {
                 material = "nexo:friend_jump"
                 slot = 21
-                name = "&bJump to %xalifriends_selected_name%"
-                lore = ["&7%xalifriends_selected_seen%", "", "&eClick to go to their server"]
+                name = "&bJump to %xfriends_selected_name%"
+                lore = ["&7%xfriends_selected_seen%", "", "&eClick to go to their server"]
                 update = true
                 view.require = [{ condition { type = "xalifriends:selected", check = "jumpable" } }]
-                click.any.actions = [{ type = "xalifriends:jump", player = "%xalifriends_selected_uuid%" }]
+                click.any.actions = [{ type = "xalifriends:jump", player = "%xfriends_selected_uuid%" }]
               }
               jump_hitbox {
                 material = "nexo:friend_empty"
                 slots = [22, 23]
-                name = "&bJump to %xalifriends_selected_name%"
-                lore = ["&7%xalifriends_selected_seen%", "", "&eClick to go to their server"]
+                name = "&bJump to %xfriends_selected_name%"
+                lore = ["&7%xfriends_selected_seen%", "", "&eClick to go to their server"]
                 update = true
                 bedrock.hidden = true
                 view.require = [{ condition { type = "xalifriends:selected", check = "jumpable" } }]
-                click.any.actions = [{ type = "xalifriends:jump", player = "%xalifriends_selected_uuid%" }]
+                click.any.actions = [{ type = "xalifriends:jump", player = "%xfriends_selected_uuid%" }]
               }
               back {
                 material = "nexo:friend_empty"
@@ -440,11 +440,11 @@ object DefaultMenus {
             """
             bedrock {
               mode = "MODAL"
-              title = "&8Remove %xalifriends_selected_name%?"
-              content = "&7End the friendship with &f%xalifriends_selected_name%&7?"
+              title = "&8Remove %xfriends_selected_name%?"
+              content = "&7End the friendship with &f%xfriends_selected_name%&7?"
               confirm {
                 text = "&aRemove"
-                actions = [{ type = "xalifriends:remove", player = "%xalifriends_selected_uuid%", after = "open:$main" }]
+                actions = [{ type = "xalifriends:remove", player = "%xfriends_selected_uuid%", after = "open:$main" }]
               }
               cancel {
                 text = "&cKeep"
@@ -454,25 +454,25 @@ object DefaultMenus {
             items {
               friend {
                 material = "player_head"
-                skull = "%xalifriends_selected_name%"
+                skull = "%xfriends_selected_name%"
                 model = $BIG_HEAD_MODEL
                 slot = 10
-                name = "&f%xalifriends_selected_name%"
-                lore = ["&7Friends since: &f%xalifriends_selected_since%"]
+                name = "&f%xfriends_selected_name%"
+                lore = ["&7Friends since: &f%xfriends_selected_since%"]
               }
               friend_hitbox {
                 material = "nexo:friend_empty"
                 slots = [0, 1, 9]
-                name = "&f%xalifriends_selected_name%"
-                lore = ["&7Friends since: &f%xalifriends_selected_since%"]
+                name = "&f%xfriends_selected_name%"
+                lore = ["&7Friends since: &f%xfriends_selected_since%"]
                 bedrock.hidden = true
               }
               confirm {
                 material = "nexo:friend_confirm"
                 slot = 21
                 name = "&aRemove"
-                lore = ["&7End the friendship with %xalifriends_selected_name%"]
-                click.any.actions = [{ type = "xalifriends:remove", player = "%xalifriends_selected_uuid%", after = "open:$main" }]
+                lore = ["&7End the friendship with %xfriends_selected_name%"]
+                click.any.actions = [{ type = "xalifriends:remove", player = "%xfriends_selected_uuid%", after = "open:$main" }]
               }
               cancel {
                 material = "nexo:friend_cancel"
@@ -506,7 +506,7 @@ object DefaultMenus {
                   slot = 28
                   priority = 0
                   name = "&ePrivate Messages"
-                  lore = ["&7Current: &f%xalifriends_setting_msgs%", "", "&eClick to change"]
+                  lore = ["&7Current: &f%xfriends_setting_msgs%", "", "&eClick to change"]
                   update = true
                   view.require = [{ condition { type = "xalifriends:setting", setting = "msgs", value = "everyone" } }]
                   click.any.actions = [{ type = "xalifriends:toggle", setting = "msgs" }]
@@ -516,7 +516,7 @@ object DefaultMenus {
                   slot = 28
                   priority = 5
                   name = "&ePrivate Messages"
-                  lore = ["&7Current: &f%xalifriends_setting_msgs%", "", "&eClick to change"]
+                  lore = ["&7Current: &f%xfriends_setting_msgs%", "", "&eClick to change"]
                   update = true
                   view.require = [{ condition { type = "xalifriends:setting", setting = "msgs", value = "friends" } }]
                   click.any.actions = [{ type = "xalifriends:toggle", setting = "msgs" }]
@@ -526,7 +526,7 @@ object DefaultMenus {
                   slot = 28
                   priority = 10
                   name = "&ePrivate Messages"
-                  lore = ["&7Current: &f%xalifriends_setting_msgs%", "", "&eClick to change"]
+                  lore = ["&7Current: &f%xfriends_setting_msgs%", "", "&eClick to change"]
                   update = true
                   click.any.actions = [{ type = "xalifriends:toggle", setting = "msgs" }]
                 }
@@ -534,7 +534,7 @@ object DefaultMenus {
                   material = "nexo:friend_empty"
                   slots = [29, 30, 31, 32, 33]
                   name = "&ePrivate Messages"
-                  lore = ["&7Current: &f%xalifriends_setting_msgs%", "", "&eClick to change"]
+                  lore = ["&7Current: &f%xfriends_setting_msgs%", "", "&eClick to change"]
                   update = true
                   bedrock.hidden = true
                   click.any.actions = [{ type = "xalifriends:toggle", setting = "msgs" }]
@@ -601,7 +601,7 @@ object DefaultMenus {
         appendLine("""    material = "nexo:friend_empty"""")
         appendLine("    slots = [2, 3, 4, 5, 6]")
         appendLine("""    name = "&eChange Status"""")
-        appendLine("""    lore = ["&7Current: &f%xalifriends_status%", "", "&7Left-click to change status", "&7Right-click to clear status"]""")
+        appendLine("""    lore = ["&7Current: &f%xfriends_status%", "", "&7Left-click to change status", "&7Right-click to clear status"]""")
         appendLine("    update = true")
         appendLine("""    bedrock { left-label = "&eChange Status", right-label = "&cClear Status" }""")
         appendLine("    click.left.actions = [")
@@ -618,7 +618,7 @@ object DefaultMenus {
           slot = $slot
           priority = 0
           name = "&e$label"
-          lore = ["&7Current: &f%xalifriends_setting_$key%", "", "&eClick to change"]
+          lore = ["&7Current: &f%xfriends_setting_$key%", "", "&eClick to change"]
           update = true
           view.require = [{ condition { type = "xalifriends:setting", setting = "$key", value = "on" } }]
           click.any.actions = [{ type = "xalifriends:toggle", setting = "$key" }]
@@ -628,7 +628,7 @@ object DefaultMenus {
           slot = $slot
           priority = 10
           name = "&e$label"
-          lore = ["&7Current: &f%xalifriends_setting_$key%", "", "&eClick to change"]
+          lore = ["&7Current: &f%xfriends_setting_$key%", "", "&eClick to change"]
           update = true
           click.any.actions = [{ type = "xalifriends:toggle", setting = "$key" }]
         }
@@ -636,7 +636,7 @@ object DefaultMenus {
           material = "nexo:friend_empty"
           slots = [${labelSlots.joinToString()}]
           name = "&e$label"
-          lore = ["&7Current: &f%xalifriends_setting_$key%", "", "&eClick to change"]
+          lore = ["&7Current: &f%xfriends_setting_$key%", "", "&eClick to change"]
           update = true
           bedrock.hidden = true
           click.any.actions = [{ type = "xalifriends:toggle", setting = "$key" }]
@@ -648,7 +648,7 @@ object DefaultMenus {
     // ---- Vanilla style
 
     private fun vanillaFriends(main: String): String = buildString {
-        append(header("The friend list, opened by /friend.", "&8Friends &7(%xalifriends_friends%)", 54))
+        append(header("The friend list, opened by /friend.", "&8Friends &7(%xfriends_friends%)", 54))
         appendLine(
             """
             matrix {
@@ -723,7 +723,7 @@ object DefaultMenus {
                 requests {
                   material = "paper"
                   slot = 47
-                  name = "&eRequests &7(%xalifriends_requests%)"
+                  name = "&eRequests &7(%xfriends_requests%)"
                   lore = ["&7Players who asked to be your friend"]
                   update = true
                   click.any.actions = [{ type = "open", menu = "$REQUESTS" }]
@@ -745,7 +745,7 @@ object DefaultMenus {
         appendLine("""    material = "name_tag"""")
         appendLine("    slot = 49")
         appendLine("""    name = "&eYour Status"""")
-        appendLine("""    lore = ["&7Current: &f%xalifriends_status%", "", "&7Left-click to change status", "&7Right-click to clear status"]""")
+        appendLine("""    lore = ["&7Current: &f%xfriends_status%", "", "&7Left-click to change status", "&7Right-click to clear status"]""")
         appendLine("    update = true")
         appendLine("""    bedrock { left-label = "&eChange Status", right-label = "&cClear Status" }""")
         appendLine("    click.left.actions = [")
@@ -780,7 +780,7 @@ object DefaultMenus {
     }
 
     private fun vanillaRequests(main: String): String = buildString {
-        append(header("Friend requests: left-click accepts, right-click denies.", "&8Requests &7(%xalifriends_requests%)", 54))
+        append(header("Friend requests: left-click accepts, right-click denies.", "&8Requests &7(%xfriends_requests%)", 54))
         appendLine(
             """
             matrix {
@@ -857,20 +857,20 @@ object DefaultMenus {
     }
 
     private fun vanillaProfile(main: String): String = buildString {
-        append(header("A friend's profile menu: opened by clicking them in the list.", "&8%xalifriends_selected_name%", 27))
+        append(header("A friend's profile menu: opened by clicking them in the list.", "&8%xfriends_selected_name%", 27))
         appendLine(
             """
             items {
               filler { material = "gray_stained_glass_pane", slots = [${(0 until 27).joinToString()}], priority = 100, name = " " }
               friend {
                 material = "player_head"
-                skull = "%xalifriends_selected_name%"
+                skull = "%xfriends_selected_name%"
                 slot = 13
-                name = "%xalifriends_selected_star%&f%xalifriends_selected_name%"
+                name = "%xfriends_selected_star%&f%xfriends_selected_name%"
                 lore = [
-                  "&7%xalifriends_selected_seen%"
-                  "&7Status: &f%xalifriends_selected_status%"
-                  "&7Friends since: &f%xalifriends_selected_since%"
+                  "&7%xfriends_selected_seen%"
+                  "&7Status: &f%xfriends_selected_status%"
+                  "&7Friends since: &f%xfriends_selected_since%"
                 ]
                 update = true
               }
@@ -882,7 +882,7 @@ object DefaultMenus {
                 lore = ["&7Click to remove from favorites"]
                 update = true
                 view.require = [{ condition { type = "xalifriends:selected", check = "favorite" } }]
-                click.any.actions = [{ type = "xalifriends:favorite", player = "%xalifriends_selected_uuid%" }]
+                click.any.actions = [{ type = "xalifriends:favorite", player = "%xfriends_selected_uuid%" }]
               }
               favorite_off {
                 material = "gray_dye"
@@ -891,7 +891,7 @@ object DefaultMenus {
                 name = "&eAdd to Favorites"
                 lore = ["&7Favorites are listed first"]
                 update = true
-                click.any.actions = [{ type = "xalifriends:favorite", player = "%xalifriends_selected_uuid%" }]
+                click.any.actions = [{ type = "xalifriends:favorite", player = "%xfriends_selected_uuid%" }]
               }
               remove {
                 material = "barrier"
@@ -903,11 +903,11 @@ object DefaultMenus {
               jump {
                 material = "ender_pearl"
                 slot = 22
-                name = "&bJump to %xalifriends_selected_name%"
-                lore = ["&7%xalifriends_selected_seen%", "", "&eClick to go to their server"]
+                name = "&bJump to %xfriends_selected_name%"
+                lore = ["&7%xfriends_selected_seen%", "", "&eClick to go to their server"]
                 update = true
                 view.require = [{ condition { type = "xalifriends:selected", check = "jumpable" } }]
-                click.any.actions = [{ type = "xalifriends:jump", player = "%xalifriends_selected_uuid%" }]
+                click.any.actions = [{ type = "xalifriends:jump", player = "%xfriends_selected_uuid%" }]
               }
               back {
                 material = "arrow"
@@ -921,16 +921,16 @@ object DefaultMenus {
     }
 
     private fun vanillaRemove(main: String): String = buildString {
-        append(header("Asks before ending a friendship.", "&8Remove %xalifriends_selected_name%?", 27))
+        append(header("Asks before ending a friendship.", "&8Remove %xfriends_selected_name%?", 27))
         appendLine(
             """
             bedrock {
               mode = "MODAL"
-              title = "&8Remove %xalifriends_selected_name%?"
-              content = "&7End the friendship with &f%xalifriends_selected_name%&7?"
+              title = "&8Remove %xfriends_selected_name%?"
+              content = "&7End the friendship with &f%xfriends_selected_name%&7?"
               confirm {
                 text = "&aRemove"
-                actions = [{ type = "xalifriends:remove", player = "%xalifriends_selected_uuid%", after = "open:$main" }]
+                actions = [{ type = "xalifriends:remove", player = "%xfriends_selected_uuid%", after = "open:$main" }]
               }
               cancel {
                 text = "&cKeep"
@@ -941,17 +941,17 @@ object DefaultMenus {
               filler { material = "gray_stained_glass_pane", slots = [${(0 until 27).joinToString()}], priority = 100, name = " " }
               friend {
                 material = "player_head"
-                skull = "%xalifriends_selected_name%"
+                skull = "%xfriends_selected_name%"
                 slot = 13
-                name = "&f%xalifriends_selected_name%"
-                lore = ["&7Friends since: &f%xalifriends_selected_since%"]
+                name = "&f%xfriends_selected_name%"
+                lore = ["&7Friends since: &f%xfriends_selected_since%"]
               }
               confirm {
                 material = "lime_concrete"
                 slot = 11
                 name = "&aRemove"
-                lore = ["&7End the friendship with %xalifriends_selected_name%"]
-                click.any.actions = [{ type = "xalifriends:remove", player = "%xalifriends_selected_uuid%", after = "open:$main" }]
+                lore = ["&7End the friendship with %xfriends_selected_name%"]
+                click.any.actions = [{ type = "xalifriends:remove", player = "%xfriends_selected_uuid%", after = "open:$main" }]
               }
               cancel {
                 material = "red_concrete"
@@ -985,7 +985,7 @@ object DefaultMenus {
                       material = "${toggle.material}"
                       slot = ${toggle.slot}
                       name = "&e${toggle.label}"
-                      lore = ["&7Current: &f%xalifriends_setting_${toggle.key}%", "", "&eClick to change"]
+                      lore = ["&7Current: &f%xfriends_setting_${toggle.key}%", "", "&eClick to change"]
                       update = true
                       click.any.actions = [{ type = "xalifriends:toggle", setting = "${toggle.key}" }]
                     }
@@ -998,7 +998,7 @@ object DefaultMenus {
         appendLine("""    material = "name_tag"""")
         appendLine("    slot = 22")
         appendLine("""    name = "&eYour Status"""")
-        appendLine("""    lore = ["&7Current: &f%xalifriends_status%", "", "&7Left-click to change status", "&7Right-click to clear status"]""")
+        appendLine("""    lore = ["&7Current: &f%xfriends_status%", "", "&7Left-click to change status", "&7Right-click to clear status"]""")
         appendLine("    update = true")
         appendLine("""    bedrock { left-label = "&eChange Status", right-label = "&cClear Status" }""")
         appendLine("    click.left.actions = [")
