@@ -29,7 +29,7 @@ paper {
     main = "mc.xalitoria.friends.paper.XaliFriends"
     prefix = "XaliFriends"
     author = "audizian"
-    website = "https://xalitoria.com"
+    website = "https://github.com/Xalitoria/xali-friends"
     apiVersion = "26.2"
     load = Load.POSTWORLD
     foliaSupported = true
@@ -51,7 +51,7 @@ velocity {
     id = "xalifriends"
     main = "mc.xalitoria.friends.velocity.XaliFriends"
     author = "audizian"
-    url = "https://xalitoria.com"
+    url = "https://github.com/Xalitoria/xali-friends"
     description = "Tells the servers when a friend joins, leaves or switches server."
     relocateSources = true
     dependencies {
