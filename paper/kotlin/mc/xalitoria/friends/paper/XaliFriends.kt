@@ -1,6 +1,7 @@
 package mc.xalitoria.friends.paper
 
 import com.xalitoria.util.bukkit.coroutineScope
+import com.xalitoria.util.bukkit.forwardingSecret
 import com.xalitoria.util.config.YamlFile
 import com.xalitoria.util.message.*
 import com.xalitoria.util.message.verbatim
@@ -108,7 +109,7 @@ class XaliFriends : JavaPlugin() {
         cache.startRefreshing()
 
         if (config.data.proxy.enabled) {
-            val secret = ProxyLink.readSecret(this)
+            val secret = forwardingSecret { debug("Could not read the Velocity secret from paper-global.yml: {0}", it) }
             if (secret.isNotEmpty()) {
                 link = ProxyLink(this, secret).also { it.start() }
                 logger.info("Velocity forwarding found: friends are told of arrivals across the network, and can jump to each other")

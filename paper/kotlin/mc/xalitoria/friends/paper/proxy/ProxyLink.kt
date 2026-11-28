@@ -1,7 +1,5 @@
 package mc.xalitoria.friends.paper.proxy
 
-import com.charleskorn.kaml.Yaml
-import com.charleskorn.kaml.YamlConfiguration
 import com.xalitoria.friends.protocol.Located
 import com.xalitoria.friends.protocol.Message
 import com.xalitoria.friends.protocol.Protocol
@@ -9,14 +7,12 @@ import com.xalitoria.util.bukkit.seesVanished
 import com.xalitoria.util.message.fail
 import com.xalitoria.util.message.info
 import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
 import mc.xalitoria.friends.paper.XaliFriends
 import mc.xalitoria.friends.paper.XaliFriends.Companion.debug
 import org.bukkit.entity.Player
 import org.bukkit.plugin.messaging.PluginMessageListener
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.io.path.readText
 
 /**
  * This server's end of the proxy relay (the Velocity plugin): it learns where every player on the network is, from the
@@ -142,27 +138,5 @@ class ProxyLink(private val plugin: XaliFriends, val secret: String) : PluginMes
     companion object {
         /** How long an arrival is remembered for the join summary, which is drawn a couple of seconds after it. */
         private const val ARRIVAL_MILLIS = 30_000L
-
-        /**
-         * Velocity's forwarding secret from Paper's own `config/paper-global.yml`, the one it shares with the proxy;
-         * empty unless Velocity forwarding is enabled. Paper only reads it at startup, so this does too.
-         */
-        fun readSecret(plugin: XaliFriends): String = try {
-            Yaml(configuration = YamlConfiguration(strictMode = false))
-                .decodeFromString(PaperGlobal.serializer(), plugin.server.pluginsFolder.toPath().resolveSibling("config/paper-global.yml").readText())
-                .proxies.velocity.takeIf { it.enabled }?.secret.orEmpty()
-        } catch (e: Exception) {
-            debug("Could not read the Velocity secret from paper-global.yml: {0}", e)
-            ""
-        }
-
-        @Serializable
-        private class PaperGlobal(val proxies: Proxies = Proxies()) {
-            @Serializable
-            class Proxies(val velocity: Velocity = Velocity())
-
-            @Serializable
-            class Velocity(val enabled: Boolean = false, val secret: String = "")
-        }
     }
 }

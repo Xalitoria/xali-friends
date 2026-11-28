@@ -1,5 +1,6 @@
 package mc.xalitoria.friends.paper.service
 
+import com.xalitoria.util.cache.OfflineCache
 import com.xalitoria.util.message.fail
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -30,7 +31,7 @@ class FriendCache(private val plugin: XaliFriends) {
     private val states = ConcurrentHashMap<UUID, UiState>()
 
     /** What the database holds of players who are not online here, as it was when last read in the background; for the placeholders. */
-    private val offline = OfflineCache<Snapshot>(plugin.scope, { OFFLINE_MAX_AGE_MILLIS }, { uuid, e -> plugin.logger.warning("Could not read the friends of $uuid: ${e.message}") }) {
+    private val offline = OfflineCache<UUID, Snapshot>(plugin.scope, { OFFLINE_MAX_AGE_MILLIS }, { uuid, e -> plugin.logger.warning("Could not read the friends of $uuid: ${e.message}") }) {
         read(it)
     }
 
