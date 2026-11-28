@@ -1,6 +1,6 @@
 package com.xalitoria.friends.protocol
 
-import com.xalitoria.link.SignedFrames
+import com.xalitoria.util.link.SignedFrames
 
 
 /**

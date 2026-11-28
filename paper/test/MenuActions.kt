@@ -1,7 +1,5 @@
 import com.charleskorn.kaml.Yaml
 import com.charleskorn.kaml.YamlMap
-import com.charleskorn.kaml.YamlNode
-import com.charleskorn.kaml.YamlScalar
 import mc.xalitoria.friends.paper.data.config.MainConfig
 import mc.xalitoria.friends.paper.data.config.MessageConfig
 import mc.xalitoria.friends.paper.data.db.repository.SettingKey
