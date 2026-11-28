@@ -241,7 +241,8 @@ Reload the handler afterwards (`/nexo reload`, `/iazip`).
 ## Behind Velocity
 
 Put `xali-friends-<version>-velocity.jar` on the proxy and the Paper plugin on each server. The two talk over the
-`xalifriends:main` plugin channel, signed with Velocity's forwarding secret (the one XaliChat uses). The servers read it
+`xalifriends:main` plugin channel, signed with Velocity's forwarding secret (the one XaliChat uses) and with the time each message
+was made: a copy older than a minute is refused. The servers read it
 from `config/paper-global.yml` (`proxies.velocity`), so modern forwarding has to be on. Without a secret, or with
 `proxy.enabled: false`, each server works alone. The proxy plugin has no configuration of its own. It trusts the servers
 to have checked that two players are friends.

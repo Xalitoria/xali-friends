@@ -86,4 +86,20 @@ class Protocol {
         val players = List(Message.Locations.PART) { Located(UUID.randomUUID(), "N".repeat(16), "server-".padEnd(16, 'x')) }
         assertTrue(Protocol.seal(secret, Message.Locations(true, players)).size < Protocol.MAX_BYTES)
     }
+
+    @Test
+    fun `a copy that was kept is refused once its minute is over`() {
+        val frame = Protocol.seal(secret, Message.Locations(true, listOf(Located(a, "Alice", "lobby"))), now = 1_000_000)
+        assertIs<Message.Locations>(Protocol.open(secret, frame, now = 1_000_000 + 60_000))
+        assertNull(Protocol.open(secret, frame, now = 1_000_000 + 60_001))
+        assertNull(Protocol.open(secret, frame, now = 1_000_000 - 60_001))
+    }
+
+    @Test
+    fun `a message that was signed without the time is refused`() {
+        // The envelope of an older version: the signature and the message, no version and time between them.
+        val inner = Message.Locations(true, listOf(Located(a, "Alice", "lobby"))).encode()
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256").apply { init(javax.crypto.spec.SecretKeySpec(secret.trim().toByteArray(), "HmacSHA256")) }.doFinal(inner)
+        assertNull(Protocol.open(secret, mac + inner))
+    }
 }
