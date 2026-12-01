@@ -258,8 +258,11 @@ to have checked that two players are friends.
   player is on the server that asked. The friends menu has a jump button for those who can.
 - **Across servers.** A request, an acceptance, a refusal or a removal reaches a player on another server at once and
   reloads their friends there, instead of waiting for the cache refresh.
-- **Vanish.** The proxy does not know of vanished players (PremiumVanish and the like), so a vanished friend is
-  announced and shown as online. Friends-only private messages are not affected.
+- **Vanish.** With PremiumVanish on the proxy (and on the servers), a vanished friend is shown as offline, left out of
+  the join and leave lines and refused by `/friend jump`, for every friend who may not see them: by PremiumVanish's
+  layered levels (`pv.see.level<n>` at least the friend's `pv.use.level<n>`) when they are on, else `pv.see`. A friend who may
+  see them still sees them online. Another vanish plugin is followed through the `vanished` metadata the server reports.
+  Friends-only private messages are not affected.
 
 ### Limits
 
@@ -365,6 +368,8 @@ user $ XALI_TEST_MYSQL='jdbc:mariadb://127.0.0.1:3307/?user=root&password=pw' ./
 
 The relay was tested with two Folia servers behind Velocity and mineflayer bots: arrivals, leaving, switching server,
 jumping (allowed, refused, already there), and requests, acceptances, refusals and removals between servers.
+With the real PremiumVanish and its layered levels, `chat/live/friends.js` checks the lists, the jump and the join and leave lines of a vanished friend, see
+[XaliChat's live test](../chat/README.md#live-test-private-messages-across-servers).
 
 **Adding a menu action**
 
