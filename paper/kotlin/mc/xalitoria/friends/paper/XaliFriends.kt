@@ -176,9 +176,23 @@ class XaliFriends : JavaPlugin() {
         menu = hook
         if (config.data.gui.writeMenus) {
             val written = hook.writeMenus()
-            if (!written.isNullOrEmpty()) {
-                logger.info("Wrote ${written.size} friend menu(s) (${config.data.menuStyle().name.lowercase()} style) to XaliMenu's menus folder; /xmenu reload reads them if XaliMenu has already started")
+            if (written.isNotEmpty()) {
+                logger.info("Wrote ${written.size} friend menu(s) (${config.data.menuStyle().name.lowercase()} style) into plugins/XaliFriends/menus; /xmenu reload reads them if XaliMenu has already started")
             }
+        }
+        val namespace = hook.registerMenus()
+        for (left in hook.leftovers()) {
+            val file = "plugins/XaliMenu/menus/${left.file}.conf"
+            val shipped = "$namespace:${left.menu}"
+            logger.warning(
+                if (left.menu == "friends" && config.data.gui.menu == left.file) {
+                    "$file was written by an earlier XaliFriends, and gui.menu in the config still names it, so it is what opens. Set gui.menu to \"$shipped\" and delete the file to use the menu XaliFriends keeps up to date" +
+                        if (left.oldDefault) " (it is an old default that XaliMenu cannot draw: layout and legend became matrix)." else "."
+                } else {
+                    "$file was written by an earlier XaliFriends and is not used any more: the menu opened is $shipped. " +
+                        if (left.oldDefault) "It is an old default that XaliMenu cannot draw (layout and legend became matrix): delete it." else "Delete it" + (if (left.menu == "friends") ", or keep it as your own menu and set gui.menu to \"${left.file}\"." else ".")
+                },
+            )
         }
     }
 

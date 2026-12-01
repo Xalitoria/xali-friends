@@ -64,7 +64,7 @@ The descriptors come from the [Gradle plugin](../xali-gradle/README.md); the `pa
 
 ### Removal
 
-Delete the jars. `plugins/XaliFriends/`, the menu files `plugins/XaliMenu/menus/friend*.conf` and the tables
+Delete the jars. `plugins/XaliFriends/`, `plugins/XaliFriends/menus` and the tables
 `<prefix>player`, `<prefix>friend`, `<prefix>request` and `<prefix>meta` stay. The menus name this plugin's actions, so
 delete them too or XaliMenu reports them as broken. The original FriendSystem's tables are gone after the first start,
 see [Moving the original's data in](#moving-the-originals-data-in).
@@ -78,7 +78,7 @@ see [Moving the original's data in](#moving-the-originals-data-in).
 | `plugins/XaliFriends/config.yml` | Settings, see [below](#configyml). |
 | `plugins/XaliFriends/language/<language>.yml` | Every message, written with the defaults on the first start. |
 | `plugins/XaliFriends/packs/` | Marker of the installed resource pack. |
-| `plugins/XaliMenu/menus/friend*.conf` | The [menus](#the-menus), written on the first start. |
+| `plugins/XaliFriends/menus/*.conf` | The [menus](#the-menus), written again at every start. |
 
 `/friend admin reload` (or `/xalifriends admin reload`) reads the configuration and the messages again.
 
@@ -93,7 +93,7 @@ see [Moving the original's data in](#moving-the-originals-data-in).
 | `friends.per-page` | `5` | Lines per page of `/friend list` and `/friend requests`. |
 | `defaults` | all on, messages from friends only | What a new player starts with: `friend-requests`, `notifications`, `private-messages` (`ENABLED`, `FRIENDS_ONLY` or `DISABLED`), `show-last-seen`, `jump`, `show-server`. |
 | `notifications` | `1`, `1` | `online-friends-minimum` and `requests-minimum`: how many friends online, or requests waiting, a joining player needs before being told. |
-| `gui` | on | `enabled`, `menu` (name of the main menu), `style` (`auto`, `vanilla` or `nexo`), `write-menus`, and legacy `friends-per-page` / `requests-per-page`, see [The menus](#the-menus). |
+| `gui` | on | `enabled`, `menu` (the main menu: an id or the name of a menu of your own), `style` (`auto`, `vanilla` or `nexo`), `write-menus`, and legacy `friends-per-page` / `requests-per-page`, see [The menus](#the-menus). |
 | `packs` | none | The [resource pack](#the-resource-pack) installer. |
 | `cache.refresh-seconds` | `30` | How often each online player's friends are read again. |
 | `database` | SQLite | `type` (`sqlite`, `mysql` or `mariadb`), `table-prefix` and the connection settings. `mariadb` uses MariaDB's driver and `mysql` MySQL's; the MySQL driver cannot read MariaDB 11's metadata. |
@@ -139,9 +139,9 @@ messages to them are let through rather than blocked.
 
 ### The menus
 
-With XaliMenu and PlaceholderAPI, the default friend menus are written into `plugins/XaliMenu/menus` when missing:
-`friends`, `friends-requests`, `friend-profile`, `friends-remove` (confirms a removal), `friends-settings-1` and, in the
-`nexo` style, `friends-settings-2` (the second settings page matching the resource pack). `/friend` opens the first.
+With XaliMenu and PlaceholderAPI, the default friend menus are kept in `plugins/XaliFriends/menus`, which XaliMenu reads as the [namespace](../menu/README.md#namespaces) `xalifriends`:
+`xalifriends:friends`, `requests`, `profile`, `remove` (confirms a removal), `settings-1` and, in the
+`nexo` style, `settings-2` (the second settings page matching the resource pack). `/friend` opens the first (`gui.menu`). They are written again at every start where they differ (`gui.write-menus`), so **a change made there is lost**; XaliMenu's web editor shows them as *kept by a plugin* and does not save them. This needs XaliMenu 0.8.0 or newer. To change them, copy them to `plugins/XaliMenu/menus` under names of your own (they open each other by id, so change those too) and set `gui.menu` to the main one. An earlier XaliFriends wrote `friends.conf`, `friends-requests.conf`, `friend-profile.conf` and the others into XaliMenu's folder: they are no longer used and the log says so at the start; an old config with `gui.menu: friends` still opens that file until you set `xalifriends:friends` and delete it.
 `gui.style` picks the written look: `vanilla` (plain items), `nexo` (the friend GUI pack's backgrounds, `nexo:friend_*`
 buttons and scaled heads, with clean `bedrock` titles/forms) or `auto` (the default: `nexo` when `packs.handler` is
 `nexo`, otherwise `vanilla`). Run `/friend admin menus reset [vanilla|nexo]` followed by `/xmenu reload` to rewrite
@@ -164,7 +164,7 @@ dialogs on Java 1.21.6+, anvils on older Java clients and forms on Bedrock).
 |---|---|---|
 | `xalifriends:setting` | `setting` (`invites`, `notifies`, `msgs`, `lastseen`, `jump` or `server`), `value` (`on`/`off`, or `everyone`/`friends`/`nobody` for `msgs`). | The viewer's setting matches `value`. |
 | `xalifriends:has-requests` | | The viewer has at least one pending friend request. |
-| `xalifriends:selected` | `check`: `present`, `favorite`, `jumpable` or `online`. | The friend picked for `friend-profile` satisfies `check`. |
+| `xalifriends:selected` | `check`: `present`, `favorite`, `jumpable` or `online`. | The friend picked for `xalifriends:profile` satisfies `check`. |
 
 **Actions** (each runs off-thread and then updates the menu according to `after`):
 
@@ -314,7 +314,7 @@ tables and the original's tables are then **dropped**: the new ones replace the 
 ### `/friend` prints only help
 
 XaliMenu or PlaceholderAPI is missing, or the menu named by `gui.menu` has not been read yet. Install both, check that
-`plugins/XaliMenu/menus/friends.conf` exists (`gui.write-menus`) and run `/xmenu reload`.
+`plugins/XaliFriends/menus/friends.conf` exists (`gui.write-menus`) and run `/xmenu reload`.
 
 ### Friends on other servers do not show up
 

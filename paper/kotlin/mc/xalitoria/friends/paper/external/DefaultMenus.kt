@@ -3,8 +3,8 @@ package mc.xalitoria.friends.paper.external
 import mc.xalitoria.friends.paper.data.config.MainConfig.Gui.Style
 
 /**
- * The default menus written into XaliMenu's folder (`vanilla` or `nexo` style). They are ordinary XaliMenu files from
- * then on and can be edited freely (including in `/xmenu edit`).
+ * The default menus written into the plugin's own folder (`vanilla` or `nexo` style), which XaliMenu reads as the namespace `xalifriends`.
+ * They are written again at every start; to change one, copy it into XaliMenu's own folder under a name of your own.
  *
  * Both styles use XaliMenu's paged catalog system (`xalifriends:friends`, `xalifriends:requests`), addon conditions
  * (`xalifriends:setting`, `xalifriends:has-requests`, `xalifriends:selected`), addon actions (`xalifriends:*`), native
@@ -14,14 +14,18 @@ import mc.xalitoria.friends.paper.data.config.MainConfig.Gui.Style
  * custom button items (`nexo:friend_*`) and `player_head` custom model data (`5000` little head, `10050` 2x2 big head).
  */
 object DefaultMenus {
-    private const val PROFILE = "friend-profile"
-    private const val REQUESTS = "friends-requests"
-    private const val SETTINGS_1 = "friends-settings-1"
-    private const val SETTINGS_2 = "friends-settings-2"
-    private const val REMOVE = "friends-remove"
+    /** The ids of the menus, which open each other: the menus are kept in the plugin's own folder, as the namespace `xalifriends`, under the name after the colon. */
+    private const val MAIN = "xalifriends:friends"
+    private const val PROFILE = "xalifriends:profile"
+    private const val REQUESTS = "xalifriends:requests"
+    private const val SETTINGS_1 = "xalifriends:settings-1"
+    private const val SETTINGS_2 = "xalifriends:settings-2"
+    private const val REMOVE = "xalifriends:remove"
 
-    /** Old or style-specific menu names removed on `/xalifriends menus reset` when not part of the written style. */
-    val RETIRED_NAMES: Set<String> = setOf("friends-player", "friends-settings", "friends-settings2", SETTINGS_2)
+    private fun name(id: String): String = id.substringAfter(':')
+
+    /** The menu written for one style and not the other, removed from the folder when it is not part of the style written. */
+    val RETIRED_NAMES: Set<String> = setOf(name(SETTINGS_2))
 
     /** The ids of the glyphs in `friends/resourcepack/nexo/glyphs/friends.yml`; `<shift:-18>` moves one onto the chest background. */
     private const val GLYPH_FRIENDS = "friends"
@@ -33,21 +37,22 @@ object DefaultMenus {
     private const val BIG_HEAD_MODEL = 10050
     private const val LITTLE_HEAD_MODEL = 5000
 
-    fun all(main: String, style: Style = Style.VANILLA): Map<String, String> = when (style) {
+    /** The menus of [style] by name (the file in the plugin's folder, and the menu `xalifriends:<name>`). */
+    fun all(style: Style = Style.VANILLA): Map<String, String> = when (style) {
         Style.NEXO -> linkedMapOf(
-            main to nexoFriends(main),
-            REQUESTS to nexoRequests(main),
-            PROFILE to nexoProfile(main),
-            REMOVE to nexoRemove(main),
-            SETTINGS_1 to nexoSettings1(main),
-            SETTINGS_2 to nexoSettings2(main),
+            name(MAIN) to nexoFriends(MAIN),
+            name(REQUESTS) to nexoRequests(MAIN),
+            name(PROFILE) to nexoProfile(MAIN),
+            name(REMOVE) to nexoRemove(MAIN),
+            name(SETTINGS_1) to nexoSettings1(MAIN),
+            name(SETTINGS_2) to nexoSettings2(MAIN),
         )
         else -> linkedMapOf(
-            main to vanillaFriends(main),
-            REQUESTS to vanillaRequests(main),
-            PROFILE to vanillaProfile(main),
-            REMOVE to vanillaRemove(main),
-            SETTINGS_1 to vanillaSettings1(main),
+            name(MAIN) to vanillaFriends(MAIN),
+            name(REQUESTS) to vanillaRequests(MAIN),
+            name(PROFILE) to vanillaProfile(MAIN),
+            name(REMOVE) to vanillaRemove(MAIN),
+            name(SETTINGS_1) to vanillaSettings1(MAIN),
         )
     }
 
@@ -60,7 +65,7 @@ object DefaultMenus {
 
     private fun header(comment: String, title: String, size: Int, bedrockTitle: String? = null): String = buildString {
         appendLine("# $comment")
-        appendLine("# Edit freely: this file is only written when missing (or via /friend admin menus reset).")
+        appendLine("# Kept up to date by XaliFriends in plugins/XaliFriends/menus and written again at every start: to change it, copy it to plugins/XaliMenu/menus under a name of your own.")
         appendLine("""title = "$title"""")
         appendLine("size = $size")
         appendLine("register = false")

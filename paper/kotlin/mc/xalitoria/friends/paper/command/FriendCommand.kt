@@ -189,9 +189,8 @@ object FriendCommand {
                 return Command.SINGLE_SUCCESS
             }
         }
-        val written = hook.writeMenus(overwrite = true, style = style)
-        if (written == null) sender fail cmdMsg.menus.unavailable
-        else sender pass cmdMsg.menus.written(written.size, style.name.lowercase())
+        val written = hook.writeMenus(style)
+        sender pass cmdMsg.menus.written(written.size, style.name.lowercase())
         return Command.SINGLE_SUCCESS
     }
 

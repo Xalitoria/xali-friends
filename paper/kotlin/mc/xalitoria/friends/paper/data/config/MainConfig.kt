@@ -117,16 +117,16 @@ data class MainConfig(
     @Serializable
     data class Gui(
         val enabled: Boolean = true,
-        @YamlComment("The name of the main menu in XaliMenu. The others are friends-requests, friend-profile, friends-remove, friends-settings-1 (and friends-settings-2 in the nexo style).")
-        val menu: String = "friends",
+        @YamlComment("The main menu /friend opens: an id such as xalifriends:friends, or the name of a menu of your own in plugins/XaliMenu/menus. The others are xalifriends:requests, profile, remove, settings-1 (and settings-2 in the nexo style).")
+        val menu: String = "xalifriends:friends",
         @YamlComment(
             "How the written menus look: vanilla (plain items), nexo (the friend GUI pack's backgrounds and buttons, which needs the",
             "pack installed in Nexo) or auto, which is nexo when packs.handler is nexo. Only read when the menus are written.",
         )
         val style: Style = Style.AUTO,
         @YamlComment(
-            "Writes the menus into XaliMenu's menus folder when they are missing, so they can be edited there.",
-            "Run /friend admin menus reset to overwrite existing files with the current style.",
+            "Keeps the menus in plugins/XaliFriends/menus up to date (XaliMenu reads them as xalifriends:friends and so on); they are written again at every start.",
+            "To change them, copy them to plugins/XaliMenu/menus under names of your own and name the main one above.",
         )
         @SerialName("write-menus")
         val writeMenus: Boolean = true,

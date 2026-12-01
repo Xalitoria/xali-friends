@@ -4,14 +4,11 @@ import mc.xalitoria.friends.paper.XaliFriends
 import mc.xalitoria.friends.paper.data.config.MainConfig
 import net.xalitoria.menu.XaliMenuApi
 import org.bukkit.entity.Player
-import kotlin.io.path.createDirectories
 import kotlin.io.path.deleteIfExists
-import kotlin.io.path.exists
-import kotlin.io.path.writeText
 
 /**
  * XaliMenu's side of this plugin: registers the `xalifriends:*` actions, catalogs and conditions, and writes the
- * default friend menus (`vanilla` or `nexo` style) into XaliMenu's `menus` folder. Only made when XaliMenu is
+ * default friend menus (`vanilla` or `nexo` style) into the plugin's own `menus` folder, which XaliMenu reads as the namespace `xalifriends`. Only made when XaliMenu is
  * installed, since it loads XaliMenu's classes.
  */
 class MenuHook(private val plugin: XaliFriends) {
@@ -22,36 +19,42 @@ class MenuHook(private val plugin: XaliFriends) {
         FriendMenuExtensions(plugin, api).register()
     }
 
-    /** Whether the main menu exists, which it doesn't until XaliMenu has read its folder. */
-    fun hasMenu(): Boolean = plugin.config.data.gui.menu in api.menus
+    /** The folder this plugin keeps its menus in, which XaliMenu reads as the namespace `xalifriends`. */
+    val menuFolder: java.nio.file.Path get() = plugin.dataPath.resolve("menus")
 
-    fun open(player: Player) = api.open(player, plugin.config.data.gui.menu)
+    /** Has XaliMenu read [menuFolder] (the menus are `xalifriends:friends`, `xalifriends:requests` and so on). Returns the namespace in effect. */
+    fun registerMenus(): String = api.registerMenuFolder(plugin, menuFolder.toFile())
 
     /**
-     * Writes the default menus for [style] into XaliMenu's `menus` folder, returning the names written. Existing files
-     * are kept unless [overwrite] is true; returns null if XaliMenu keeps no folder to write into.
+     * The id of the menu the config names: an id that is loaded as it is written (a menu of the server's own, or `xalifriends:friends`), else this plugin's
+     * own menu of that name, which is also what the id comes to when another place wanted the namespace and every id is a folder's path.
      */
-    fun writeMenus(
-        overwrite: Boolean = false,
-        style: MainConfig.Gui.Style = plugin.config.data.menuStyle(),
-    ): List<String>? {
-        val directory = plugin.server.pluginManager.getPlugin("XaliMenu")?.dataPath?.resolve("menus") ?: return null
-        directory.createDirectories()
-        val main = plugin.config.data.gui.menu
-        val menus = DefaultMenus.all(main, style)
-        val written = mutableListOf<String>()
-        for (menu in menus) {
-            val file = directory.resolve("${menu.key}.conf")
-            if (overwrite || !file.exists()) {
-                file.writeText(menu.value)
-                written.add(menu.key)
-            }
-        }
-        if (overwrite) {
-            for (retired in DefaultMenus.RETIRED_NAMES) {
-                if (retired !in menus) directory.resolve("$retired.conf").deleteIfExists()
-            }
+    private fun idOf(name: String): String? = if (name in api.menus) name else api.menuId(plugin, ShippedMenus.current(name))
+
+    /** Whether the main menu exists, which it doesn't until XaliMenu has read its folders. */
+    fun hasMenu(): Boolean = idOf(plugin.config.data.gui.menu) != null
+
+    fun open(player: Player) {
+        val id = idOf(plugin.config.data.gui.menu) ?: return
+        api.open(player, id)
+    }
+
+    /**
+     * Writes the menus for [style] into [menuFolder], where they differ from what is there, and removes the one the style has no use for. Returns the names
+     * written.
+     */
+    fun writeMenus(style: MainConfig.Gui.Style = plugin.config.data.menuStyle()): List<String> {
+        val menus = DefaultMenus.all(style)
+        val written = ShippedMenus.write(menuFolder, menus)
+        for (retired in DefaultMenus.RETIRED_NAMES) {
+            if (retired !in menus) menuFolder.resolve("$retired.conf").deleteIfExists()
         }
         return written
+    }
+
+    /** The files an earlier version wrote into XaliMenu's own menus folder, which are not used any more (see [ShippedMenus.leftovers]). */
+    fun leftovers(): List<ShippedMenus.Leftover> {
+        val dir = plugin.server.pluginManager.getPlugin("XaliMenu")?.dataPath?.resolve("menus") ?: return []
+        return ShippedMenus.leftovers(dir)
     }
 }

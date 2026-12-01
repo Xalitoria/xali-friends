@@ -1,0 +1,74 @@
+import mc.xalitoria.friends.paper.external.ShippedMenus
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.createDirectories
+import kotlin.io.path.readText
+import kotlin.io.path.writeText
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class ShippedMenusTest {
+    private val root: Path = Files.createTempDirectory("shipped-menus")
+    private val own = root.resolve("plugin/menus")
+    private val shared = root.resolve("XaliMenu/menus").also { it.createDirectories() }
+
+    @AfterTest
+    fun clean() {
+        root.toFile().deleteRecursively()
+    }
+
+    @Test
+    fun theMenusAreWrittenIntoThePluginsOwnFolderAndAgainWhenTheyChange() {
+        val first = mapOf("a" to "title = \"A\"\n", "b" to "title = \"B\"\n")
+        assertEquals(listOf("a", "b"), ShippedMenus.write(own, first))
+        assertEquals(emptyList(), shared.toFile().list()!!.toList(), "nothing goes into the server's menus folder")
+        assertEquals(emptyList(), ShippedMenus.write(own, first), "a menu that is the same is left alone")
+        assertEquals(listOf("b"), ShippedMenus.write(own, mapOf("a" to "title = \"A\"\n", "b" to "title = \"B2\"\n")), "an update of the plugin replaces what the earlier one wrote")
+        assertEquals("title = \"B2\"\n", own.resolve("b.conf").readText())
+    }
+
+    @Test
+    fun theMenusHaveNoNameThatRepeatsTheNamespace() {
+        assertEquals(listOf("friends", "requests", "profile", "remove", "settings-1", "settings-2"), ShippedMenus.NAMES)
+        assertEquals("xalifriends:friends", ShippedMenus.id("friends"))
+    }
+
+    @Test
+    fun aConfigThatNamesAMenuTheOldWayStillFindsIt() {
+        assertEquals("friends", ShippedMenus.current("friends"))
+        assertEquals("requests", ShippedMenus.current("friends-requests"))
+        assertEquals("profile", ShippedMenus.current("friend-profile"))
+        assertEquals("remove", ShippedMenus.current("friends-remove"))
+        assertEquals("settings-1", ShippedMenus.current("friends-settings-1"))
+        assertEquals("settings-2", ShippedMenus.current("friends-settings-2"))
+        assertEquals("friends", ShippedMenus.current("xalifriends:friends"))
+        assertEquals("my-menu", ShippedMenus.current("my-menu"), "a menu of the server's own is not renamed")
+    }
+
+    @Test
+    fun whatAnEarlierVersionWroteIntoTheServersFolderIsToldAndAnOldDefaultIsMarked() {
+        shared.resolve("friends-requests.conf").writeText("title = \"old\"\nlayout = [\"#########\"]\nlegend { \"#\" = border }\n")
+        shared.resolve("unrelated.conf").writeText("title = \"x\"\n")
+        assertEquals(listOf(ShippedMenus.Leftover("friends-requests", "requests", true)), ShippedMenus.leftovers(shared))
+        shared.resolve("friends-requests.conf").writeText("title = \"mine\"\nsize = 9\n")
+        assertEquals(listOf(ShippedMenus.Leftover("friends-requests", "requests", false)), ShippedMenus.leftovers(shared))
+    }
+
+    @Test
+    fun nothingIsToldWhenTheServersFolderHasNoSuchFile() {
+        assertEquals(emptyList(), ShippedMenus.leftovers(shared))
+    }
+
+    @Test
+    fun theGeneratedMenusDrawTheirBorderWithAMatrixAndOpenOnlyEachOther() {
+        for (style in listOf(mc.xalitoria.friends.paper.data.config.MainConfig.Gui.Style.VANILLA, mc.xalitoria.friends.paper.data.config.MainConfig.Gui.Style.NEXO)) {
+            for ([name, text] in mc.xalitoria.friends.paper.external.DefaultMenus.all(style)) {
+                assertFalse(Regex("(?m)^(layout|legend)\\b").containsMatchIn(text), "$style $name has a menu-level layout or legend: XaliMenu ignores them")
+                assertTrue(name in ShippedMenus.NAMES, "$style $name is not a name of ShippedMenus")
+            }
+        }
+    }
+}

@@ -86,7 +86,7 @@ class MenuActions {
         )
 
         for (style in listOf(MainConfig.Gui.Style.VANILLA, MainConfig.Gui.Style.NEXO)) {
-            val menus = DefaultMenus.all("friends", style)
+            val menus = DefaultMenus.all(style)
             val allText = menus.values.joinToString("\n")
 
             val usedAll = Regex("""type\s*=\s*"(xalifriends:[a-z-]+)"""").findAll(allText).map { it.groupValues[1] }.toSet()
@@ -114,15 +114,16 @@ class MenuActions {
             // Every `open` target (both `{ type = "open", menu = "..." }` and `after = "open:..."`) exists in this style.
             val openTargets = Regex("""menu\s*=\s*"([^"]+)"""").findAll(allText).map { it.groupValues[1] }.toSet() +
                 Regex("""after\s*=\s*"open:([^"]+)"""").findAll(allText).map { it.groupValues[1] }.toSet()
-            assertTrue(menus.keys.containsAll(openTargets), "$style: unknown menu targets: ${openTargets - menus.keys}")
+            val ids = menus.keys.map { "xalifriends:$it" }.toSet()
+            assertTrue(ids.containsAll(openTargets), "$style: unknown menu targets: ${openTargets - ids}")
         }
     }
 
     @Test
     fun `nexo menus reference only items and glyphs shipped in the nexo resource pack`() {
-        val menus = DefaultMenus.all("friends", MainConfig.Gui.Style.NEXO)
+        val menus = DefaultMenus.all(MainConfig.Gui.Style.NEXO)
         assertEquals(
-            setOf("friends", "friends-requests", "friend-profile", "friends-remove", "friends-settings-1", "friends-settings-2"),
+            setOf("friends", "requests", "profile", "remove", "settings-1", "settings-2"),
             menus.keys,
         )
 
@@ -150,7 +151,7 @@ class MenuActions {
     @Test
     fun `written menus are formatted with consistent two-space indentation`() {
         for (style in listOf(MainConfig.Gui.Style.VANILLA, MainConfig.Gui.Style.NEXO)) {
-            for ([name, text] in DefaultMenus.all("friends", style)) {
+            for ([name, text] in DefaultMenus.all(style)) {
                 var depth = 0
                 for ([index, raw] in text.lines().withIndex()) {
                     if (raw.isEmpty()) continue
@@ -196,9 +197,9 @@ class MenuActions {
     @Test
     fun `default friend menus use last_seen catalog placeholder and selected_star on profile`() {
         for (style in listOf(MainConfig.Gui.Style.VANILLA, MainConfig.Gui.Style.NEXO)) {
-            val menus = DefaultMenus.all("friends", style)
+            val menus = DefaultMenus.all(style)
             assertTrue("{last_seen}" in menus.getValue("friends"), "$style friends should use {last_seen}")
-            assertTrue("%xfriends_selected_star%" in menus.getValue("friend-profile"), "$style profile should use %xfriends_selected_star%")
+            assertTrue("%xfriends_selected_star%" in menus.getValue("profile"), "$style profile should use %xfriends_selected_star%")
         }
     }
 }
