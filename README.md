@@ -78,7 +78,7 @@ see [Moving the original's data in](#moving-the-originals-data-in).
 | `plugins/XaliFriends/config.yml` | Settings, see [below](#configyml). |
 | `plugins/XaliFriends/language/<language>.yml` | Every message, written with the defaults on the first start. |
 | `plugins/XaliFriends/packs/` | Marker of the installed resource pack. |
-| `plugins/XaliFriends/menus/*.conf` | The [menus](#the-menus), written again at every start. |
+| `plugins/XaliFriends/menus/*.conf` | The [menus](#the-menus), written when missing and never changed after. |
 
 `/friend admin reload` (or `/xalifriends admin reload`) reads the configuration and the messages again.
 
@@ -117,7 +117,7 @@ see [Moving the original's data in](#moving-the-originals-data-in).
 | `/friend jump <friend>` | Go to the server a friend is on (behind Velocity). |
 | `/friend toggle <invites\|notifies\|msgs\|lastseen\|jump\|server>` | Change a setting. |
 | `/friend admin reload` | Reload the config and messages. Permission `xalifriends.reload`. |
-| `/friend admin menus reset [auto\|vanilla\|nexo]` | Rewrite the default friend menus into XaliMenu's folder (then run `/xmenu reload`). Permission `xalifriends.reload`. |
+| `/friend admin menus reset [auto\|vanilla\|nexo] [menu]` | Put the shipped menus, or one (`reset profile`, `reset nexo profile`), back into `plugins/XaliFriends/menus` over your changes, and have XaliMenu read them. Permission `xalifriends.reload`. |
 | `/friend admin pack update` | Install the menu resource pack into Nexo or ItemsAdder again, see [The resource pack](#the-resource-pack). Permission `xalifriends.pack`. |
 
 Everyone may use the friend commands (`xalifriends.friend`, default on; `xalifriends.jump`, default on, for `jump`). A
@@ -141,13 +141,12 @@ messages to them are let through rather than blocked.
 
 With XaliMenu and PlaceholderAPI, the default friend menus are kept in `plugins/XaliFriends/menus`, which XaliMenu reads as the [namespace](../menu/README.md#namespaces) `xalifriends`:
 `xalifriends:friends`, `requests`, `profile`, `remove` (confirms a removal), `settings-1` and, in the
-`nexo` style, `settings-2` (the second settings page matching the resource pack). `/friend` opens the first (`gui.menu`). They are written again at every start where they differ (`gui.write-menus`), so **a change made there is lost**; XaliMenu's web editor shows them as *kept by a plugin* and does not save them. This needs XaliMenu 0.8.0 or newer. To change them, copy them to `plugins/XaliMenu/menus` under names of your own (they open each other by id, so change those too) and set `gui.menu` to the main one. An earlier XaliFriends wrote `friends.conf`, `friends-requests.conf`, `friend-profile.conf` and the others into XaliMenu's folder: they are no longer used and the log says so at the start; an old config with `gui.menu: friends` still opens that file until you set `xalifriends:friends` and delete it.
+`nexo` style, `settings-2` (the second settings page matching the resource pack). `/friend` opens the first (`gui.menu`). A menu is written only when its file is missing (`gui.write-menus`): **a file that is there is yours and is never changed**, so edit it and run `/xmenu reload`. An update of the plugin therefore does not change a menu you already have; `/friend admin menus reset` puts the shipped version back, replacing your changes, and has XaliMenu read it. XaliMenu's web editor shows them as *kept by a plugin* and does not save them, so edit the files themselves. This needs XaliMenu 0.8.0 or newer. An earlier XaliFriends wrote `friends.conf`, `friends-requests.conf`, `friend-profile.conf` and the others into XaliMenu's folder: they are no longer used and the log says so at the start; an old config with `gui.menu: friends` still opens that file until you set `xalifriends:friends` and delete it.
 `gui.style` picks the written look: `vanilla` (plain items), `nexo` (the friend GUI pack's backgrounds, `nexo:friend_*`
 buttons and scaled heads, with clean `bedrock` titles/forms) or `auto` (the default: `nexo` when `packs.handler` is
-`nexo`, otherwise `vanilla`). Run `/friend admin menus reset [vanilla|nexo]` followed by `/xmenu reload` to rewrite
-existing menu files after switching styles.
+`nexo`, otherwise `vanilla`). After switching styles, run `/friend admin menus reset [vanilla|nexo]` to rewrite the menus in the new one.
 
-They are ordinary XaliMenu files from then on and can be edited directly or in `/xmenu edit`. They use XaliMenu's paged
+They are ordinary XaliMenu files: edit them directly. They use XaliMenu's paged
 **catalogs**, **conditions**, **actions** and native `input` prompts (for adding a friend and editing status, using
 dialogs on Java 1.21.6+, anvils on older Java clients and forms on Bedrock).
 

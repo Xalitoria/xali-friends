@@ -39,15 +39,20 @@ class MenuHook(private val plugin: XaliFriends) {
         api.open(player, id)
     }
 
+    /** Writes the menus of the configured style that [menuFolder] does not have; a file that is there is left as the admin has it. Returns the names written. */
+    fun writeMenus(): List<String> = ShippedMenus.write(menuFolder, DefaultMenus.all(plugin.config.data.menuStyle()))
+
     /**
-     * Writes the menus for [style] into [menuFolder], where they differ from what is there, and removes the one the style has no use for. Returns the names
-     * written.
+     * Puts the shipped menu [name] of [style], or every one, back into [menuFolder] over what is there. A reset of every menu also removes the one the
+     * style has no use for. Returns the names that differed and were written.
      */
-    fun writeMenus(style: MainConfig.Gui.Style = plugin.config.data.menuStyle()): List<String> {
+    fun resetMenus(style: MainConfig.Gui.Style = plugin.config.data.menuStyle(), name: String? = null): List<String> {
         val menus = DefaultMenus.all(style)
-        val written = ShippedMenus.write(menuFolder, menus)
-        for (retired in DefaultMenus.RETIRED_NAMES) {
-            if (retired !in menus) menuFolder.resolve("$retired.conf").deleteIfExists()
+        val written = ShippedMenus.write(menuFolder, menus.filterKeys { name == null || it == name }, replace = true)
+        if (name == null) {
+            for (retired in DefaultMenus.RETIRED_NAMES) {
+                if (retired !in menus) menuFolder.resolve("$retired.conf").deleteIfExists()
+            }
         }
         return written
     }

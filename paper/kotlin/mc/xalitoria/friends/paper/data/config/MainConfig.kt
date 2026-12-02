@@ -121,12 +121,12 @@ data class MainConfig(
         val menu: String = "xalifriends:friends",
         @YamlComment(
             "How the written menus look: vanilla (plain items), nexo (the friend GUI pack's backgrounds and buttons, which needs the",
-            "pack installed in Nexo) or auto, which is nexo when packs.handler is nexo. Only read when the menus are written.",
+            "pack installed in Nexo) or auto, which is nexo when packs.handler is nexo. Only used when a menu is written: after a change, run /friend admin menus reset.",
         )
         val style: Style = Style.AUTO,
         @YamlComment(
-            "Keeps the menus in plugins/XaliFriends/menus up to date (XaliMenu reads them as xalifriends:friends and so on); they are written again at every start.",
-            "To change them, copy them to plugins/XaliMenu/menus under names of your own and name the main one above.",
+            "Writes the menus that are missing from plugins/XaliFriends/menus (XaliMenu reads them as xalifriends:friends and so on). A file that is there is",
+            "never changed: edit it and run /xmenu reload. /friend admin menus reset puts the shipped ones back.",
         )
         @SerialName("write-menus")
         val writeMenus: Boolean = true,

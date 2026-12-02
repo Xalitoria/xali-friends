@@ -7,7 +7,13 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.builder.RequiredArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import com.xalitoria.util.bukkit.isVisibleTo
+import com.xalitoria.util.bukkit.runOwned
+import com.xalitoria.util.bukkit.runTask
+import com.xalitoria.util.bukkit.suggestMatching
 import com.xalitoria.util.message.*
+import com.xalitoria.util.message.fail
+import com.xalitoria.util.message.info
+import com.xalitoria.util.message.pass
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import io.papermc.paper.command.brigadier.Commands
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +23,8 @@ import mc.xalitoria.friends.paper.XaliFriends.Companion.debug
 import mc.xalitoria.friends.paper.data.config.MainConfig
 import mc.xalitoria.friends.paper.data.constants.Permissions
 import mc.xalitoria.friends.paper.data.db.repository.SettingKey
+import mc.xalitoria.friends.paper.external.DefaultMenus
+import mc.xalitoria.friends.paper.external.ShippedMenus
 import mc.xalitoria.friends.paper.service.FriendService
 import net.kyori.adventure.text.event.ClickEvent
 import org.bukkit.command.CommandSender
@@ -155,21 +163,32 @@ object FriendCommand {
         .then(Commands.literal("menus")
             .requires { it.sender.hasPermission(Permissions.RELOAD) }
             .then(Commands.literal("reset")
-                .executes { ctx -> resetMenus(ctx.source.sender, null) }
+                .executes { ctx -> resetMenus(ctx.source.sender, null, null) }
                 .then(Commands.argument("style", StringArgumentType.word())
                     .suggests { _, builder ->
-                        listOf("auto", "vanilla", "nexo").filter { it.startsWith(builder.remainingLowerCase) }.forEach(builder::suggest)
+                        (STYLES + ShippedMenus.NAMES).filter { it.startsWith(builder.remainingLowerCase) }.forEach(builder::suggest)
                         builder.buildFuture()
                     }
-                    .executes { ctx -> resetMenus(ctx.source.sender, StringArgumentType.getString(ctx, "style")) }
+                    .executes { ctx -> resetMenus(ctx.source.sender, StringArgumentType.getString(ctx, "style"), null) }
+                    .then(Commands.argument("menu", StringArgumentType.word())
+                        .suggests { _, builder -> builder.suggestMatching(ShippedMenus.NAMES) }
+                        .executes { ctx -> resetMenus(ctx.source.sender, StringArgumentType.getString(ctx, "style"), StringArgumentType.getString(ctx, "menu")) }
+                    )
                 )
             )
         )
 
+    /** The styles `admin menus reset` takes. */
+    private val STYLES get() = listOf("auto", "vanilla", "nexo")
+
     private fun hasAdmin(sender: CommandSender): Boolean =
         sender.hasPermission(Permissions.RELOAD) || sender.hasPermission(Permissions.PACK)
 
-    private fun resetMenus(sender: CommandSender, styleName: String?): Int {
+    /**
+     * Puts shipped menus back over what is in the plugin's folder: every one, or [menu]. [first] is the style to write them in, or, with no [menu]
+     * after it, a menu's name, which is then written in the configured style.
+     */
+    private fun resetMenus(sender: CommandSender, first: String?, menu: String?): Int {
         if (!sender.hasPermission(Permissions.RELOAD)) {
             debug("/xalifriends admin menus reset denied for {0}: missing {1}", sender.name, Permissions.RELOAD)
             sender fail cmdMsg.noPermission
@@ -180,7 +199,10 @@ object FriendCommand {
             sender fail cmdMsg.menus.unavailable
             return Command.SINGLE_SUCCESS
         }
-        val style = when (styleName?.lowercase()) {
+        val onlyMenu = menu == null && first != null && first.lowercase() !in STYLES
+        val styleName = if (onlyMenu) null else first?.lowercase()
+        val name = (if (onlyMenu) first else menu)?.let { ShippedMenus.current(it.lowercase()) }
+        val style = when (styleName) {
             null, "auto" -> plugin.config.data.menuStyle()
             "vanilla" -> MainConfig.Gui.Style.VANILLA
             "nexo" -> MainConfig.Gui.Style.NEXO
@@ -189,8 +211,20 @@ object FriendCommand {
                 return Command.SINGLE_SUCCESS
             }
         }
-        val written = hook.writeMenus(style)
-        sender pass cmdMsg.menus.written(written.size, style.name.lowercase())
+        if (name != null && name !in DefaultMenus.all(style)) {
+            sender fail cmdMsg.menus.unknown(name, DefaultMenus.all(style).keys.joinToString())
+            return Command.SINGLE_SUCCESS
+        }
+        val written = hook.resetMenus(style, name)
+        if (written.isEmpty()) {
+            sender info cmdMsg.menus.current
+            return Command.SINGLE_SUCCESS
+        }
+        // Registering the folder again is what has XaliMenu read it, which it does on the global thread.
+        plugin.runTask {
+            hook.registerMenus()
+            sender.runOwned(plugin) { sender pass cmdMsg.menus.written(written.joinToString(), style.name.lowercase()) }
+        }
         return Command.SINGLE_SUCCESS
     }
 

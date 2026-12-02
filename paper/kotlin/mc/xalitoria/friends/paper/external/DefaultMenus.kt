@@ -4,7 +4,7 @@ import mc.xalitoria.friends.paper.data.config.MainConfig.Gui.Style
 
 /**
  * The default menus written into the plugin's own folder (`vanilla` or `nexo` style), which XaliMenu reads as the namespace `xalifriends`.
- * They are written again at every start; to change one, copy it into XaliMenu's own folder under a name of your own.
+ * A menu is written when its file is missing and is the admin's after that; `/friend admin menus reset` writes it again.
  *
  * Both styles use XaliMenu's paged catalog system (`xalifriends:friends`, `xalifriends:requests`), addon conditions
  * (`xalifriends:setting`, `xalifriends:has-requests`, `xalifriends:selected`), addon actions (`xalifriends:*`), native
@@ -65,7 +65,7 @@ object DefaultMenus {
 
     private fun header(comment: String, title: String, size: Int, bedrockTitle: String? = null): String = buildString {
         appendLine("# $comment")
-        appendLine("# Kept up to date by XaliFriends in plugins/XaliFriends/menus and written again at every start: to change it, copy it to plugins/XaliMenu/menus under a name of your own.")
+        appendLine("# XaliFriends writes this file into plugins/XaliFriends/menus when it is missing and never changes it after: edit it here, then /xmenu reload. /friend admin menus reset puts the shipped menus back.")
         appendLine("""title = "$title"""")
         appendLine("size = $size")
         appendLine("register = false")
