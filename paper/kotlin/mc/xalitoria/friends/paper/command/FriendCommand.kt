@@ -216,14 +216,14 @@ object FriendCommand {
             return Command.SINGLE_SUCCESS
         }
         val written = hook.resetMenus(style, name)
-        if (written.isEmpty()) {
-            sender info cmdMsg.menus.current
-            return Command.SINGLE_SUCCESS
-        }
-        // Registering the folder again is what has XaliMenu read it, which it does on the global thread.
+        // Registering the folder again is what has XaliMenu read it, which it does on the global thread. With nothing written
+        // too: what XaliMenu has loaded may be older than the files.
         plugin.runTask {
             hook.registerMenus()
-            sender.runOwned(plugin) { sender pass cmdMsg.menus.written(written.joinToString(), style.name.lowercase()) }
+            sender.runOwned(plugin) {
+                if (written.isEmpty()) sender info cmdMsg.menus.current
+                else sender pass cmdMsg.menus.written(written.joinToString(), style.name.lowercase())
+            }
         }
         return Command.SINGLE_SUCCESS
     }

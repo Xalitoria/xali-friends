@@ -51,6 +51,17 @@ class ShippedMenusTest {
     }
 
     @Test
+    fun aResetThatCannotWriteLeavesTheOldFileWhereItWas() {
+        ShippedMenus.write(own, mapOf("a" to "title = \"A\"\n"))
+        own.resolve("a.conf").writeText("title = \"mine\"\n")
+        // Nothing can be written where a folder is.
+        own.resolve("a.conf.tmp").createDirectories()
+        assertTrue(runCatching { ShippedMenus.write(own, mapOf("a" to "title = \"A\"\n"), replace = true) }.isFailure)
+        assertEquals("title = \"mine\"\n", own.resolve("a.conf").readText())
+        assertFalse(Files.exists(own.resolve("a.conf.bak")))
+    }
+
+    @Test
     fun theMenusHaveNoNameThatRepeatsTheNamespace() {
         assertEquals(listOf("friends", "requests", "profile", "remove", "settings-1", "settings-2"), ShippedMenus.NAMES)
         assertEquals("xalifriends:friends", ShippedMenus.id("friends"))
