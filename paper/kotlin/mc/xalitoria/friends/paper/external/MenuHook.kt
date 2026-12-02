@@ -4,7 +4,6 @@ import mc.xalitoria.friends.paper.XaliFriends
 import mc.xalitoria.friends.paper.data.config.MainConfig
 import net.xalitoria.menu.XaliMenuApi
 import org.bukkit.entity.Player
-import kotlin.io.path.deleteIfExists
 
 /**
  * XaliMenu's side of this plugin: registers the `xalifriends:*` actions, catalogs and conditions, and writes the
@@ -43,18 +42,14 @@ class MenuHook(private val plugin: XaliFriends) {
     fun writeMenus(): List<String> = ShippedMenus.write(menuFolder, DefaultMenus.all(plugin.config.data.menuStyle()))
 
     /**
-     * Puts the shipped menu [name] of [style], or every one, back into [menuFolder] over what is there. A reset of every menu also removes the one the
-     * style has no use for. Returns the names that differed and were written.
+     * Puts the shipped menu [name] of [style], or every one, back into [menuFolder]; a file it replaces is kept as `<name>.conf.bak`. A reset of
+     * every menu also sets aside, the same way, the one the style has no use for. Returns the names that differed and were written or set aside.
      */
     fun resetMenus(style: MainConfig.Gui.Style = plugin.config.data.menuStyle(), name: String? = null): List<String> {
         val menus = DefaultMenus.all(style)
         val written = ShippedMenus.write(menuFolder, menus.filterKeys { name == null || it == name }, replace = true)
-        if (name == null) {
-            for (retired in DefaultMenus.RETIRED_NAMES) {
-                if (retired !in menus) menuFolder.resolve("$retired.conf").deleteIfExists()
-            }
-        }
-        return written
+        if (name != null) return written
+        return written + DefaultMenus.RETIRED_NAMES.filter { it !in menus && ShippedMenus.backUp(menuFolder, it) }
     }
 
     /** The files an earlier version wrote into XaliMenu's own menus folder, which are not used any more (see [ShippedMenus.leftovers]). */

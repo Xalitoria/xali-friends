@@ -39,7 +39,7 @@ data class MessageConfig(
         private val adminHelp: String = """
             &d/{0} &radmin reload &7- reload configuration and messages
             &d/{0} &radmin pack update &7- install the menus' resource pack into Nexo or ItemsAdder
-            &d/{0} &radmin menus reset [auto|vanilla|nexo] [menu] &7- put the shipped menus back, replacing your changes
+            &d/{0} &radmin menus reset [auto|vanilla|nexo] [menu] &7- put the shipped menus back, keeping yours as .conf.bak
         """.trimIndent(),
         val reload: Reload = Reload(),
         val pack: Pack = Pack(),
@@ -77,7 +77,7 @@ data class MessageConfig(
             val unavailable: String = "XaliMenu is not enabled or menus are disabled in config.yml.",
             @SerialName("bad-style")
             private val badStyle: String = "Unknown menu style '{0}'; use auto, vanilla or nexo.",
-            private val written: String = "Reset to the shipped version ({1} style): {0}.",
+            private val written: String = "Reset to the shipped version ({1} style): {0}. A file that was there is kept beside it as .conf.bak.",
             val current: String = "Nothing to reset: that is already the shipped version.",
             private val unknown: String = "There is no menu {0}. The menus: {1}.",
         ) {

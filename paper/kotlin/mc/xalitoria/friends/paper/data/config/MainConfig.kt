@@ -126,7 +126,7 @@ data class MainConfig(
         val style: Style = Style.AUTO,
         @YamlComment(
             "Writes the menus that are missing from plugins/XaliFriends/menus (XaliMenu reads them as xalifriends:friends and so on). A file that is there is",
-            "never changed: edit it and run /xmenu reload. /friend admin menus reset puts the shipped ones back.",
+            "never changed: edit it and run /xmenu reload. /friend admin menus reset puts the shipped ones back and keeps yours as .conf.bak.",
         )
         @SerialName("write-menus")
         val writeMenus: Boolean = true,

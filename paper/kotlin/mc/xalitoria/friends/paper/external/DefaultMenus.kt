@@ -65,7 +65,7 @@ object DefaultMenus {
 
     private fun header(comment: String, title: String, size: Int, bedrockTitle: String? = null): String = buildString {
         appendLine("# $comment")
-        appendLine("# XaliFriends writes this file into plugins/XaliFriends/menus when it is missing and never changes it after: edit it here, then /xmenu reload. /friend admin menus reset puts the shipped menus back.")
+        appendLine("# XaliFriends writes this file into plugins/XaliFriends/menus when it is missing and never changes it after: edit it here, then /xmenu reload. /friend admin menus reset puts the shipped menus back and keeps yours as .conf.bak.")
         appendLine("""title = "$title"""")
         appendLine("size = $size")
         appendLine("register = false")
