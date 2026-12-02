@@ -80,6 +80,10 @@ see [Moving the original's data in](#moving-the-originals-data-in).
 | `plugins/XaliFriends/packs/` | Marker of the installed resource pack. |
 | `plugins/XaliFriends/menus/*.conf` | The [menus](#the-menus), written when missing and never changed after. |
 
+A YAML file the plugin writes (the configuration, the language) is written with its defaults when it is missing and
+**never rewritten after**, so your comments and layout stay. A setting or message that a later version adds takes its default
+until you add it yourself; to get a fresh file with everything in it, rename yours and reload.
+
 `/friend admin reload` (or `/xalifriends admin reload`) reads the configuration and the messages again.
 
 ### config.yml
@@ -141,7 +145,7 @@ messages to them are let through rather than blocked.
 
 With XaliMenu and PlaceholderAPI, the default friend menus are kept in `plugins/XaliFriends/menus`, which XaliMenu reads as the [namespace](../menu/README.md#namespaces) `xalifriends`:
 `xalifriends:friends`, `requests`, `profile`, `remove` (confirms a removal), `settings-1` and, in the
-`nexo` style, `settings-2` (the second settings page matching the resource pack). `/friend` opens the first (`gui.menu`). A menu is written only when its file is missing (`gui.write-menus`): **a file that is there is yours and is never changed**, so edit it and run `/xmenu reload`. An update of the plugin therefore does not change a menu you already have; `/friend admin menus reset` puts the shipped version back, replacing your changes, and has XaliMenu read it. XaliMenu's web editor shows them as *kept by a plugin* and does not save them, so edit the files themselves. This needs XaliMenu 0.8.0 or newer. An earlier XaliFriends wrote `friends.conf`, `friends-requests.conf`, `friend-profile.conf` and the others into XaliMenu's folder: they are no longer used and the log says so at the start; an old config with `gui.menu: friends` still opens that file until you set `xalifriends:friends` and delete it.
+`nexo` style, `settings-2` (the second settings page matching the resource pack). `/friend` opens the first (`gui.menu`). A menu is written only when its file is missing (`gui.write-menus`): **a file that is there is yours and is never changed**, so edit it and run `/xmenu reload`. An update of the plugin therefore does not change a menu you already have; `/friend admin menus reset` puts the shipped version back, replacing your changes, and has XaliMenu read it. XaliMenu's web editor (0.10.0 or newer) edits and saves them too, keeping the comment at the head of each file. This needs XaliMenu 0.8.0 or newer. An earlier XaliFriends wrote `friends.conf`, `friends-requests.conf`, `friend-profile.conf` and the others into XaliMenu's folder: they are no longer used and the log says so at the start; an old config with `gui.menu: friends` still opens that file until you set `xalifriends:friends` and delete it.
 `gui.style` picks the written look: `vanilla` (plain items), `nexo` (the friend GUI pack's backgrounds, `nexo:friend_*`
 buttons and scaled heads, with clean `bedrock` titles/forms) or `auto` (the default: `nexo` when `packs.handler` is
 `nexo`, otherwise `vanilla`). After switching styles, run `/friend admin menus reset [vanilla|nexo]` to rewrite the menus in the new one.

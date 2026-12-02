@@ -207,13 +207,11 @@ class XaliFriends : JavaPlugin() {
 
     fun reload() {
         config.load()
-        config.save()
         debugger =
             if (config.data.debug) { message: String, args: Array<out Any?> -> logger.info(message.formatArgs(*args)) }
             else { message: String, args: Array<out Any?> -> }
         debug("Reloaded: language={0}, database={1}", config.data.language, config.data.database.type)
         messageConfig.load()
-        messageConfig.save()
         logger.pass(messageConfig.data.commands.reload.pass)
     }
 
