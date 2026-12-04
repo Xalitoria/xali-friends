@@ -1,16 +1,39 @@
 package mc.xalitoria.friends.paper.external
 
+import com.xalitoria.friends.model.SettingKey
 import com.xalitoria.util.message.PLAIN
 import com.xalitoria.util.message.toComponent
 import mc.xalitoria.friends.paper.XaliFriends
-import mc.xalitoria.friends.paper.data.db.repository.SettingKey
-import mc.xalitoria.friends.paper.data.model.SettingState
 import net.xalitoria.menu.Catalog
 import net.xalitoria.menu.CatalogType
 import net.xalitoria.menu.Condition
 import net.xalitoria.menu.ConditionType
 import net.xalitoria.menu.MenuContext
 import net.xalitoria.menu.XaliMenuApi
+
+/** Filter options for the `xalifriends:friends` catalog. */
+enum class FriendFilter(val key: String) {
+    ALL("all"),
+    ONLINE("online"),
+    OFFLINE("offline"),
+    FAVORITES("favorites");
+
+    companion object {
+        fun of(input: String): FriendFilter? = entries.firstOrNull { it.key.equals(input.trim(), ignoreCase = true) }
+    }
+}
+
+/** Checks supported by the `xalifriends:selected` condition. */
+enum class SelectedCheck(val key: String) {
+    PRESENT("present"),
+    FAVORITE("favorite"),
+    JUMPABLE("jumpable"),
+    ONLINE("online");
+
+    companion object {
+        fun of(input: String): SelectedCheck? = entries.firstOrNull { it.key.equals(input.trim(), ignoreCase = true) }
+    }
+}
 
 /** Validated settings and names of the XaliMenu catalogs and conditions [FriendMenuExtensions] adds. */
 object FriendMenuKinds {
@@ -20,12 +43,8 @@ object FriendMenuKinds {
     const val HAS_REQUESTS_CONDITION = "xalifriends:has-requests"
     const val SELECTED_CONDITION = "xalifriends:selected"
 
-    val FRIEND_FILTERS = setOf("all", "online", "offline", "favorites")
-    val SELECTED_CHECKS = setOf("present", "favorite", "jumpable", "online")
-
-    fun filter(text: String): String = text.trim().lowercase().also {
-        require(it in FRIEND_FILTERS) { "'filter' is '$text'; it is all, online, offline or favorites" }
-    }
+    fun filter(text: String): FriendFilter = FriendFilter.of(text)
+        ?: throw IllegalArgumentException("'filter' is '$text'; it is all, online, offline or favorites")
 
     fun repeat(count: Int): Int = count.also {
         require(it in 1..9) { "'repeat' is $count; it is from 1 to 9" }
@@ -33,14 +52,13 @@ object FriendMenuKinds {
 
     fun settingValue(key: SettingKey, text: String): String {
         val value = text.trim().lowercase()
-        val allowed = if (key == SettingKey.MSGS) setOf("everyone", "friends", "nobody") else setOf("on", "off")
+        val allowed = key.allowedValues
         require(value in allowed) { "'value' for '${key.key}' is '$text'; it is ${allowed.joinToString(" or ")}" }
         return value
     }
 
-    fun selectedCheck(text: String): String = text.trim().lowercase().also {
-        require(it in SELECTED_CHECKS) { "'check' is '$text'; it is ${SELECTED_CHECKS.joinToString()}" }
-    }
+    fun selectedCheck(text: String): SelectedCheck = SelectedCheck.of(text)
+        ?: throw IllegalArgumentException("'check' is '$text'; it is ${SelectedCheck.entries.joinToString { it.key }}")
 
     /** Strips formatting codes so catalog values, which XaliMenu shows verbatim, contain plain text only. */
     fun plain(text: String): String = PLAIN.serialize(text.toComponent())
@@ -60,16 +78,15 @@ object FriendMenuKinds {
  */
 class FriendMenuExtensions(private val plugin: XaliFriends, private val api: XaliMenuApi) {
     fun register() {
-        api.registerCatalog(plugin, FriendMenuKinds.FRIENDS_CATALOG, FRIENDS_VALUES, mapOf("filter" to "all"), CatalogType { settings ->
-            FriendsCatalog(plugin, FriendMenuKinds.filter(settings.string("filter", "all")))
+        api.registerCatalog(plugin, FriendMenuKinds.FRIENDS_CATALOG, FRIENDS_VALUES, mapOf("filter" to FriendFilter.ALL.key), CatalogType { settings ->
+            FriendsCatalog(plugin, FriendMenuKinds.filter(settings.string("filter", FriendFilter.ALL.key)))
         })
         api.registerCatalog(plugin, FriendMenuKinds.REQUESTS_CATALOG, REQUESTS_VALUES, mapOf("repeat" to "1"), CatalogType { settings ->
             RequestsCatalog(plugin, FriendMenuKinds.repeat(settings.int("repeat", 1)))
         })
         api.registerCondition(plugin, FriendMenuKinds.SETTING_CONDITION, ConditionType { settings ->
             val key = FriendActionKinds.setting(settings.requireString("setting"))
-            val default = if (key == SettingKey.MSGS) "friends" else "on"
-            val expected = FriendMenuKinds.settingValue(key, settings.string("value", default))
+            val expected = FriendMenuKinds.settingValue(key, settings.string("value", key.defaultConditionValue))
             SettingCondition(plugin, key, expected)
         })
         api.registerCondition(plugin, FriendMenuKinds.HAS_REQUESTS_CONDITION, ConditionType {
@@ -82,7 +99,7 @@ class FriendMenuExtensions(private val plugin: XaliFriends, private val api: Xal
         })
     }
 
-    private class FriendsCatalog(private val plugin: XaliFriends, private val filter: String) : Catalog {
+    private class FriendsCatalog(private val plugin: XaliFriends, private val filter: FriendFilter) : Catalog {
         override fun elements(ctx: MenuContext): List<Map<String, String>> {
             val viewer = ctx.player
             val snapshot = plugin.cache.get(viewer.uniqueId) ?: return []
@@ -90,10 +107,10 @@ class FriendMenuExtensions(private val plugin: XaliFriends, private val api: Xal
             return plugin.listings.friends(viewer, snapshot)
                 .filter { entry ->
                     when (filter) {
-                        "online" -> view.isOnline(viewer, entry.profile)
-                        "offline" -> !view.isOnline(viewer, entry.profile)
-                        "favorites" -> entry.favorite
-                        else -> true
+                        FriendFilter.ALL -> true
+                        FriendFilter.ONLINE -> view.isOnline(viewer, entry.profile)
+                        FriendFilter.OFFLINE -> !view.isOnline(viewer, entry.profile)
+                        FriendFilter.FAVORITES -> entry.favorite
                     }
                 }
                 .map { entry ->
@@ -140,32 +157,19 @@ class FriendMenuExtensions(private val plugin: XaliFriends, private val api: Xal
     private class SettingCondition(private val plugin: XaliFriends, private val key: SettingKey, private val expected: String) : Condition {
         override fun test(ctx: MenuContext): Boolean {
             val settings = plugin.cache.get(ctx.player.uniqueId)?.settings ?: return false
-            val current = when (key) {
-                SettingKey.INVITES -> if (settings.invites) "on" else "off"
-                SettingKey.NOTIFIES -> if (settings.notifies) "on" else "off"
-                SettingKey.MSGS -> when (settings.msgs) {
-                    SettingState.ENABLED -> "everyone"
-                    SettingState.FRIENDS_ONLY -> "friends"
-                    SettingState.DISABLED -> "nobody"
-                }
-                SettingKey.LAST_SEEN -> if (settings.showLastSeen) "on" else "off"
-                SettingKey.JUMP -> if (settings.jump) "on" else "off"
-                SettingKey.SERVER -> if (settings.showServer) "on" else "off"
-            }
-            return current == expected
+            return settings.stateOf(key) == expected
         }
     }
 
-    private class SelectedCondition(private val plugin: XaliFriends, private val check: String) : Condition {
+    private class SelectedCondition(private val plugin: XaliFriends, private val check: SelectedCheck) : Condition {
         override fun test(ctx: MenuContext): Boolean {
             val viewer = ctx.player
             val entry = plugin.listings.selected(viewer) ?: return false
             return when (check) {
-                "present" -> true
-                "favorite" -> entry.favorite
-                "jumpable" -> plugin.service.canJump(viewer, entry.profile)
-                "online" -> plugin.presentation.isOnline(viewer, entry.profile)
-                else -> false
+                SelectedCheck.PRESENT -> true
+                SelectedCheck.FAVORITE -> entry.favorite
+                SelectedCheck.JUMPABLE -> plugin.service.canJump(viewer, entry.profile)
+                SelectedCheck.ONLINE -> plugin.presentation.isOnline(viewer, entry.profile)
             }
         }
     }

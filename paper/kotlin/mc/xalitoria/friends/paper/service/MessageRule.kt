@@ -1,6 +1,6 @@
 package mc.xalitoria.friends.paper.service
 
-import mc.xalitoria.friends.paper.data.model.SettingState
+import com.xalitoria.friends.model.MessagePrivacy
 import mc.xalitoria.friends.paper.data.model.Snapshot
 import java.util.UUID
 
@@ -12,10 +12,10 @@ object MessageRule {
      */
     fun allows(receiver: Snapshot?, sender: UUID?): Boolean {
         if (sender == null || receiver == null) return true
-        return when (receiver.settings.msgs) {
-            SettingState.ENABLED -> true
-            SettingState.FRIENDS_ONLY -> sender in receiver.friendIds
-            SettingState.DISABLED -> false
+        return when (receiver.settings.messages) {
+            MessagePrivacy.ENABLED -> true
+            MessagePrivacy.FRIENDS_ONLY -> sender in receiver.friendIds
+            MessagePrivacy.DISABLED -> false
         }
     }
 }

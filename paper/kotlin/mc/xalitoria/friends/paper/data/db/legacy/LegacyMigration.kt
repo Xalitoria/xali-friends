@@ -1,11 +1,12 @@
 package mc.xalitoria.friends.paper.data.db.legacy
 
+import com.xalitoria.friends.model.MessagePrivacy
+import com.xalitoria.util.serial.toUuidOrNull
 import mc.xalitoria.friends.paper.data.db.repository.Pairing
 import mc.xalitoria.friends.paper.data.db.tables.FriendTable
 import mc.xalitoria.friends.paper.data.db.tables.MetaTable
 import mc.xalitoria.friends.paper.data.db.tables.PlayerTable
 import mc.xalitoria.friends.paper.data.db.tables.RequestTable
-import mc.xalitoria.friends.paper.data.model.SettingState
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.like
@@ -115,7 +116,7 @@ class LegacyMigration(
             rows += Player(
                 uuid, name,
                 row[legacy.player.invites] ?: true, row[legacy.player.notifies] ?: true,
-                (SettingState.of(row[legacy.player.msgs]) ?: SettingState.FRIENDS_ONLY).id.toByte(),
+                (MessagePrivacy.of(row[legacy.player.msgs]) ?: MessagePrivacy.FRIENDS_ONLY).id.toByte(),
                 row[legacy.player.showLastSeen] ?: true,
                 row[legacy.player.jump] ?: true,
                 row[legacy.player.showServer] ?: true,
@@ -130,8 +131,8 @@ class LegacyMigration(
                     this[PlayerTable.name] = player.name
                     this[PlayerTable.nameLower] = player.name.lowercase()
                     this[PlayerTable.invites] = player.invites
-                    this[PlayerTable.notifies] = player.notifies
-                    this[PlayerTable.msgs] = player.msgs
+                    this[PlayerTable.notifications] = player.notifications
+                    this[PlayerTable.messages] = player.messages
                     this[PlayerTable.showLastSeen] = player.showLastSeen
                     this[PlayerTable.jump] = player.jump
                     this[PlayerTable.showServer] = player.showServer
@@ -215,10 +216,10 @@ class LegacyMigration(
 
     private fun millis(date: LocalDateTime): Long = date.atZone(zone).toInstant().toEpochMilli()
 
-    private fun parse(text: String): UUID? = runCatching { UUID.fromString(text.trim()) }.getOrNull()
+    private fun parse(text: String): UUID? = text.trim().toUuidOrNull()
 
     private class Player(
-        val uuid: UUID, val name: String, val invites: Boolean, val notifies: Boolean, val msgs: Byte,
+        val uuid: UUID, val name: String, val invites: Boolean, val notifications: Boolean, val messages: Byte,
         val showLastSeen: Boolean, val jump: Boolean, val showServer: Boolean, val lastSeen: Long?, val status: String?,
     )
 

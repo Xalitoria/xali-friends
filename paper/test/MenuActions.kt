@@ -1,12 +1,15 @@
 import com.charleskorn.kaml.Yaml
 import com.charleskorn.kaml.YamlMap
+import com.xalitoria.friends.config.MessageConfig
+import com.xalitoria.friends.model.SettingKey
 import mc.xalitoria.friends.paper.data.config.MainConfig
-import mc.xalitoria.friends.paper.data.config.MessageConfig
-import mc.xalitoria.friends.paper.data.db.repository.SettingKey
 import mc.xalitoria.friends.paper.external.After
 import mc.xalitoria.friends.paper.external.DefaultMenus
 import mc.xalitoria.friends.paper.external.FriendActionKinds
+import mc.xalitoria.friends.paper.external.FriendFilter
 import mc.xalitoria.friends.paper.external.FriendMenuKinds
+import mc.xalitoria.friends.paper.external.SelectedCheck
+import mc.xalitoria.friends.paper.service.Listings
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,27 +33,30 @@ class MenuActions {
 
     @Test
     fun `list, move and setting are checked when the menu is read`() {
-        assertTrue(FriendActionKinds.list("Friends"))
-        assertEquals(false, FriendActionKinds.list("requests"))
+        assertEquals(Listings.Kind.FRIENDS, FriendActionKinds.list("Friends"))
+        assertEquals(Listings.Kind.REQUESTS, FriendActionKinds.list("requests"))
         assertFailsWith<IllegalArgumentException> { FriendActionKinds.list("blocked") }
-        assertEquals("previous", FriendActionKinds.move("Previous"))
+        assertEquals(Listings.Move.PREVIOUS, FriendActionKinds.move("Previous"))
         assertFailsWith<IllegalArgumentException> { FriendActionKinds.move("last") }
-        assertEquals("msgs", FriendActionKinds.setting("msgs").key)
+        assertEquals(SettingKey.MESSAGES, FriendActionKinds.setting("messages"))
+        assertEquals(SettingKey.MESSAGES, FriendActionKinds.setting("msgs"))
+        assertEquals(SettingKey.NOTIFICATIONS, FriendActionKinds.setting("notifs"))
+        assertEquals(SettingKey.INVITES, FriendActionKinds.setting("inv"))
         assertFailsWith<IllegalArgumentException> { FriendActionKinds.setting("nothing") }
     }
 
     @Test
     fun `catalog and condition settings are checked when the menu is read`() {
-        assertEquals("online", FriendMenuKinds.filter("ONLINE"))
+        assertEquals(FriendFilter.ONLINE, FriendMenuKinds.filter("ONLINE"))
         assertFailsWith<IllegalArgumentException> { FriendMenuKinds.filter("blocked") }
         assertEquals(7, FriendMenuKinds.repeat(7))
         assertFailsWith<IllegalArgumentException> { FriendMenuKinds.repeat(0) }
         assertFailsWith<IllegalArgumentException> { FriendMenuKinds.repeat(10) }
         assertEquals("on", FriendMenuKinds.settingValue(SettingKey.INVITES, "ON"))
         assertFailsWith<IllegalArgumentException> { FriendMenuKinds.settingValue(SettingKey.INVITES, "friends") }
-        assertEquals("friends", FriendMenuKinds.settingValue(SettingKey.MSGS, "friends"))
-        assertFailsWith<IllegalArgumentException> { FriendMenuKinds.settingValue(SettingKey.MSGS, "on") }
-        assertEquals("favorite", FriendMenuKinds.selectedCheck("Favorite"))
+        assertEquals("friends", FriendMenuKinds.settingValue(SettingKey.MESSAGES, "friends"))
+        assertFailsWith<IllegalArgumentException> { FriendMenuKinds.settingValue(SettingKey.MESSAGES, "on") }
+        assertEquals(SelectedCheck.FAVORITE, FriendMenuKinds.selectedCheck("Favorite"))
         assertFailsWith<IllegalArgumentException> { FriendMenuKinds.selectedCheck("unknown") }
         assertEquals("Online on Survival", FriendMenuKinds.plain("&aOnline &7on Survival"))
     }
@@ -99,17 +105,24 @@ class MenuActions {
             assertTrue(FriendMenuKinds.REQUESTS_CATALOG in usedAll, "$style: requests catalog missing")
             assertTrue("command = \"xfriend" !in allText, "$style: legacy /xfriend command still present")
 
-            // Every toggle and setting condition names a real SettingKey and valid value.
+            // Every toggle and setting condition names a real canonical SettingKey and valid value.
             Regex("""type\s*=\s*"xalifriends:toggle",\s*setting\s*=\s*"(\w+)"""").findAll(allText).forEach {
-                FriendActionKinds.setting(it.groupValues[1])
+                val raw = it.groupValues[1]
+                val key = FriendActionKinds.setting(raw)
+                assertEquals(key.key, raw, "$style: shipped menu should use canonical setting key '${key.key}', found '$raw'")
             }
             Regex("""type\s*=\s*"xalifriends:setting",\s*setting\s*=\s*"(\w+)",\s*value\s*=\s*"(\w+)"""").findAll(allText).forEach {
-                val key = FriendActionKinds.setting(it.groupValues[1])
+                val raw = it.groupValues[1]
+                val key = FriendActionKinds.setting(raw)
+                assertEquals(key.key, raw, "$style: shipped menu should use canonical setting key '${key.key}', found '$raw'")
                 FriendMenuKinds.settingValue(key, it.groupValues[2])
             }
             Regex("""type\s*=\s*"xalifriends:selected",\s*check\s*=\s*"(\w+)"""").findAll(allText).forEach {
                 FriendMenuKinds.selectedCheck(it.groupValues[1])
             }
+
+            val inputs = Regex("""type\s*=\s*"input"""").findAll(allText).count()
+            assertEquals(inputs, Regex("""cancel\s*=\s*"Cancel"""").findAll(allText).count(), "$style: every input labels its cancel button")
 
             // Every `open` target (both `{ type = "open", menu = "..." }` and `after = "open:..."`) exists in this style.
             val openTargets = Regex("""menu\s*=\s*"([^"]+)"""").findAll(allText).map { it.groupValues[1] }.toSet() +
@@ -178,6 +191,7 @@ class MenuActions {
         val messages = MessageConfig()
         val playerHelp = messages.commands.help("friend", admin = false)
         assertTrue("/friend" in playerHelp)
+        assertTrue("notifications|messages" in playerHelp)
         assertTrue("admin reload" !in playerHelp)
 
         val adminHelp = messages.commands.help("friend", admin = true)
@@ -185,10 +199,10 @@ class MenuActions {
         assertTrue("/friend &radmin pack update" in adminHelp)
         assertTrue("/friend &radmin menus reset" in adminHelp)
 
-        assertTrue("1 &7friend online." in messages.notify.onlineFriends(1))
-        assertTrue("3 &7friends online." in messages.notify.onlineFriends(3))
-        assertTrue("1 &7friend request waiting." in messages.notify.waitingRequests(1))
-        assertTrue("2 &7friend requests waiting." in messages.notify.waitingRequests(2))
+        assertTrue("1 &7friend online." in messages.notifications.onlineFriends(1))
+        assertTrue("3 &7friends online." in messages.notifications.onlineFriends(3))
+        assertTrue("1 &7pending friend request." in messages.notifications.waitingRequests(1))
+        assertTrue("2 &7pending friend requests." in messages.notifications.waitingRequests(2))
         assertTrue(messages.words.lastSeen("2026-11-21").startsWith("Last seen:"))
         assertEquals("&cNo One", messages.words.nobody)
         assertEquals("&eFriends Only", messages.words.friendsOnly)

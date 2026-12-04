@@ -1,41 +1,47 @@
 package mc.xalitoria.friends.paper.service
 
-import com.xalitoria.util.bukkit.isVisibleTo
-import mc.xalitoria.friends.paper.XaliFriends
+import com.xalitoria.friends.model.MessagePrivacy
+import com.xalitoria.friends.model.SettingKey
+import com.xalitoria.friends.model.Settings
+import mc.xalitoria.friends.paper.FriendsRuntime
 import mc.xalitoria.friends.paper.data.model.Profile
-import mc.xalitoria.friends.paper.data.model.SettingState
 import org.bukkit.entity.Player
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /** How the data reads to a player: dates, who is online, and the words for a setting. Shared by the commands and the menus. */
-class Presentation(private val plugin: XaliFriends) {
-    private var pattern = ""
-    private var formatter: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
+class Presentation(private val plugin: FriendsRuntime) {
+    @Volatile
+    private var cachedFormat: Pair<String, DateTimeFormatter> = "" to DateTimeFormatter.ISO_LOCAL_DATE_TIME
 
-    private val words get() = plugin.messageConfig.data.words
+    private val words get() = plugin.messages.words
 
     fun date(date: Instant?): String {
         if (date == null) return words.never
         val wanted = plugin.config.data.dateFormat
-        if (wanted != pattern) {
-            formatter = runCatching { DateTimeFormatter.ofPattern(wanted) }.getOrDefault(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
-            pattern = wanted
+        val current = cachedFormat
+        val formatter = if (current.first == wanted) current.second else {
+            runCatching { DateTimeFormatter.ofPattern(wanted) }
+                .getOrDefault(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                .also { cachedFormat = wanted to it }
         }
         return formatter.format(date.atZone(ZoneId.systemDefault()))
     }
 
-    /** Whether [friend] is online on this server or, with the proxy plugin or XaliChat, anywhere behind the proxy, and visible to [viewer]. */
+    /**
+     * Whether [friend] is online on this server or behind Velocity/XaliChat and visible to [viewer],
+     * respecting staff vanish plugins (PremiumVanish, SuperVanish, Essentials, CMI, and metadata).
+     */
     fun isOnline(viewer: Player?, friend: Profile): Boolean {
-        val local = plugin.server.getPlayer(friend.uuid)
-        if (local != null) return local.isVisibleTo(viewer)
+        val local = plugin.bukkitServer.getPlayer(friend.uuid)
+        if (local != null) return plugin.vanish.canSee(viewer, local)
+        // Velocity's ProxyLink holds authoritative per-viewer vanish state (including layered PV levels and backend vanish).
+        val link = plugin.link
+        if (link != null) return link.isOnline(friend.uuid, viewer)
         val chat = plugin.chat
-        if (chat != null) {
-            if (chat.isOnline(friend.name, viewer)) return true
-            if (chat.isOnline(friend.name, null)) return false
-        }
-        return plugin.link?.isOnline(friend.uuid, viewer) == true
+        if (chat != null) return chat.isOnline(friend.name, viewer)
+        return false
     }
 
     /** The server [friend] is on, as players read it; empty when it isn't known, they are hidden from [viewer], or they keep it to themselves. */
@@ -63,11 +69,21 @@ class Presentation(private val plugin: XaliFriends) {
 
     fun status(profile: Profile): String = profile.status ?: words.noStatus
 
-    fun toggle(on: Boolean): String = if (on) words.on else words.off
+    fun toggle(on: Boolean): String = words.toggle.get(on).orEmpty()
 
-    fun messages(state: SettingState): String = when (state) {
-        SettingState.ENABLED -> words.everyone
-        SettingState.FRIENDS_ONLY -> words.friendsOnly
-        SettingState.DISABLED -> words.nobody
+    fun messages(privacy: MessagePrivacy): String = when (privacy) {
+        MessagePrivacy.ENABLED -> words.everyone
+        MessagePrivacy.FRIENDS_ONLY -> words.friendsOnly
+        MessagePrivacy.DISABLED -> words.nobody
+    }
+
+    /** Localized word for [key] from [settings], shared by `/friend toggle` feedback and placeholders. */
+    fun setting(settings: Settings, key: SettingKey): String = when (key) {
+        SettingKey.INVITES -> toggle(settings.invites)
+        SettingKey.NOTIFICATIONS -> toggle(settings.notifications)
+        SettingKey.MESSAGES -> messages(settings.messages)
+        SettingKey.LAST_SEEN -> toggle(settings.showLastSeen)
+        SettingKey.JUMP -> toggle(settings.jump)
+        SettingKey.SERVER -> toggle(settings.showServer)
     }
 }

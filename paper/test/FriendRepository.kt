@@ -1,3 +1,6 @@
+import com.xalitoria.friends.model.MessagePrivacy
+import com.xalitoria.friends.model.SettingKey
+import com.xalitoria.friends.model.Settings
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import kotlinx.coroutines.runBlocking
@@ -5,10 +8,7 @@ import mc.xalitoria.friends.paper.data.config.MainConfig
 import mc.xalitoria.friends.paper.data.db.DatabaseManager
 import mc.xalitoria.friends.paper.data.db.repository.FriendRepository
 import mc.xalitoria.friends.paper.data.db.repository.PlayerRepository
-import mc.xalitoria.friends.paper.data.db.repository.SettingKey
 import mc.xalitoria.friends.paper.data.db.tables.FriendTable
-import mc.xalitoria.friends.paper.data.model.SettingState
-import mc.xalitoria.friends.paper.data.model.Settings
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -115,15 +115,15 @@ class FriendRepository {
 
     @Test
     fun `a player joining twice keeps their settings and takes the new name`() = run {
-        val first = PlayerRepository.join(carol, "Carol", Settings(msgs = SettingState.ENABLED, invites = false))
-        assertEquals(SettingState.ENABLED, first.settings.msgs)
+        val first = PlayerRepository.join(carol, "Carol", Settings(messages = MessagePrivacy.ENABLED, invites = false))
+        assertEquals(MessagePrivacy.ENABLED, first.settings.messages)
         assertFalse(first.settings.invites)
-        PlayerRepository.set(carol, SettingKey.MSGS, state = SettingState.DISABLED)
-        PlayerRepository.set(carol, SettingKey.LAST_SEEN, on = false)
+        PlayerRepository.setMessagePrivacy(carol, MessagePrivacy.DISABLED)
+        PlayerRepository.setBooleanSetting(carol, SettingKey.LAST_SEEN, enabled = false)
         PlayerRepository.setStatus(carol, "building")
         val again = PlayerRepository.join(carol, "CarolNew", Settings())
         assertEquals("CarolNew", again.name)
-        assertEquals(SettingState.DISABLED, again.settings.msgs)
+        assertEquals(MessagePrivacy.DISABLED, again.settings.messages)
         assertFalse(again.settings.showLastSeen)
         assertEquals("building", again.status)
         assertFalse(again.settings.invites, "defaults are only for the first time")
@@ -134,8 +134,8 @@ class FriendRepository {
         val first = PlayerRepository.join(UUID.randomUUID(), "Jumper${alice.toString().take(4)}", Settings(jump = false))
         assertFalse(first.settings.jump)
         assertTrue(first.settings.showServer)
-        PlayerRepository.set(first.uuid, SettingKey.JUMP, on = true)
-        PlayerRepository.set(first.uuid, SettingKey.SERVER, on = false)
+        PlayerRepository.setBooleanSetting(first.uuid, SettingKey.JUMP, enabled = true)
+        PlayerRepository.setBooleanSetting(first.uuid, SettingKey.SERVER, enabled = false)
         val read = PlayerRepository.get(first.uuid)!!
         assertTrue(read.settings.jump)
         assertFalse(read.settings.showServer)

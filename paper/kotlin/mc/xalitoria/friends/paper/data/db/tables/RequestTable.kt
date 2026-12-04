@@ -14,5 +14,7 @@ object RequestTable : Table(DatabaseManager.tableName("request")) {
 
     init {
         index(false, requester)
+        // Composite index for fast expiry pruning and ordered request reads per target.
+        index(false, target, sentAt)
     }
 }

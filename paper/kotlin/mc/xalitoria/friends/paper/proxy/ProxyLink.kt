@@ -6,9 +6,12 @@ import com.xalitoria.friends.protocol.Protocol
 import com.xalitoria.util.bukkit.seesVanished
 import com.xalitoria.util.message.fail
 import com.xalitoria.util.message.info
+import com.xalitoria.util.message.verbatim
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import mc.xalitoria.friends.paper.XaliFriends
 import mc.xalitoria.friends.paper.XaliFriends.Companion.debug
+import mc.xalitoria.friends.paper.data.constants.Permissions
 import org.bukkit.entity.Player
 import org.bukkit.plugin.messaging.PluginMessageListener
 import java.util.UUID
@@ -53,8 +56,13 @@ class ProxyLink(private val plugin: XaliFriends, val secret: String) : PluginMes
      */
     fun serverOf(uuid: UUID, viewer: Player? = null): String? =
         located[uuid]?.takeIf { who ->
-            viewer == null || viewer.uniqueId == uuid ||
-                (viewer.uniqueId !in who.hiddenFrom && (!who.vanished || viewer.seesVanished()))
+            when {
+                viewer == null -> !who.vanished
+                viewer.uniqueId == uuid -> true
+                viewer.uniqueId in who.hiddenFrom -> false
+                viewer.hasPermission(Permissions.VANISH_BYPASS) -> true
+                else -> !who.vanished || viewer.seesVanished()
+            }
         }?.server
 
     fun isOnline(uuid: UUID, viewer: Player? = null): Boolean = serverOf(uuid, viewer) != null
@@ -95,7 +103,8 @@ class ProxyLink(private val plugin: XaliFriends, val secret: String) : PluginMes
                 plugin.service.announce(message.uuid, message.name, joined = false, hiddenFrom = previous?.hiddenFrom.orEmpty(), vanished = previous?.vanished == true)
             }
             is Message.JumpResult -> jumped(message)
-            is Message.Notify -> plugin.scope.launch { plugin.service.receive(message.kind, message.target, message.fromName) }
+            is Message.Notify -> plugin.scope.launch { plugin.service.receive(message.kind, message.target, message.fromName, message.from) }
+            is Message.Messages -> plugin.scope.launch(Dispatchers.IO) { plugin.applyProxyMessages(message.language, message.yaml) }
             is Message.Jump -> debug("Ignored a Jump: only the proxy receives those")
             is Message.Vanished -> debug("Ignored a Vanished: only the proxy receives those")
         }
@@ -104,12 +113,13 @@ class ProxyLink(private val plugin: XaliFriends, val secret: String) : PluginMes
     private fun jumped(result: Message.JumpResult) {
         val player = plugin.server.getPlayer(result.player) ?: return
         val friend = jumping.remove(result.player) ?: return
-        val msg = plugin.messageConfig.data.friend
+        val msg = plugin.messages.friend
+        val safeFriend = friend.verbatim()
         when (result.status) {
-            Message.JumpResult.Status.SENT -> player info msg.jumping(friend, displayName(result.server))
-            Message.JumpResult.Status.OFFLINE -> player fail msg.jumpOffline(friend)
-            Message.JumpResult.Status.SAME_SERVER -> player info msg.jumpSame(friend)
-            Message.JumpResult.Status.UNAVAILABLE -> player fail msg.jumpFailed(friend)
+            Message.JumpResult.Status.SENT -> player info msg.jumping(safeFriend, displayName(result.server).verbatim())
+            Message.JumpResult.Status.OFFLINE -> player fail msg.jumpOffline(safeFriend)
+            Message.JumpResult.Status.SAME_SERVER -> player info msg.jumpSame(safeFriend)
+            Message.JumpResult.Status.UNAVAILABLE -> player fail msg.jumpFailed(safeFriend)
         }
     }
 

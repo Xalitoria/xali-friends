@@ -1,11 +1,12 @@
 package mc.xalitoria.friends.paper.external
 
+import com.xalitoria.friends.model.SettingKey
 import mc.xalitoria.friends.paper.XaliFriends
 import mc.xalitoria.friends.paper.data.model.FriendEntry
 import mc.xalitoria.friends.paper.data.model.Profile
 import mc.xalitoria.friends.paper.data.model.RequestEntry
-import mc.xalitoria.friends.paper.data.model.SettingState
 import mc.xalitoria.friends.paper.data.model.Snapshot
+import mc.xalitoria.friends.paper.service.Listings
 import me.clip.placeholderapi.expansion.PlaceholderExpansion
 import org.bukkit.OfflinePlayer
 import org.bukkit.entity.Player
@@ -21,9 +22,9 @@ import org.bukkit.entity.Player
  * - `friends`, `online`, `requests`: counts. `status`: the player's own status (or `words.no-status`); `status_raw` is empty when unset.
  * - `page_friends`, `pages_friends`, `page_requests`, `pages_requests`: the page the player's menu is on, and how many there are.
  * - `has_next_friends`, `has_previous_friends`, `has_next_requests`, `has_previous_requests`: true or false.
- * - `setting_invites`, `setting_notifies`, `setting_msgs`, `setting_lastseen`, `setting_jump`, `setting_server`: a setting as a word.
- *   With `_state` after the name (`setting_msgs_state`) it is the same in a fixed form that a menu can test: `on` or `off`, and
- *   for `msgs` `everyone`, `friends` or `nobody`.
+ * - `setting_invites`, `setting_notifications`, `setting_messages`, `setting_lastseen`, `setting_jump`, `setting_server`
+ *   (and their [SettingKey] aliases): a setting as a localized word. With `_state` appended (`setting_messages_state`) it returns
+ *   a fixed machine value: `on` or `off`, and for `messages` `everyone`, `friends` or `nobody`.
  * - `friend_<n>_<field>`: place n (from 1) of the friends page the player's menu is on. Fields: `present` (true/false),
  *   `name`, `uuid`, `status`, `online` (true/false), `state` (the online/offline word), `seen` (online, and on which
  *   server when it is known and shown, or when they were last seen), `last_seen` (just the last-seen date, or hidden/never),
@@ -55,35 +56,15 @@ class FriendsExpansion(private val plugin: XaliFriends) : PlaceholderExpansion()
             key == "requests" -> snapshot.requests.size.toString()
             key == "status" -> view.status(snapshot.profile)
             key == "status_raw" -> snapshot.profile.status.orEmpty()
-            key.startsWith("setting_") && key.endsWith("_state") -> when (key.removePrefix("setting_").removeSuffix("_state")) {
-                "invites" -> state(snapshot.settings.invites)
-                "notifies" -> state(snapshot.settings.notifies)
-                "msgs" -> when (snapshot.settings.msgs) {
-                    SettingState.ENABLED -> "everyone"
-                    SettingState.FRIENDS_ONLY -> "friends"
-                    SettingState.DISABLED -> "nobody"
-                }
-                "lastseen" -> state(snapshot.settings.showLastSeen)
-                "jump" -> state(snapshot.settings.jump)
-                "server" -> state(snapshot.settings.showServer)
-                else -> null
-            }
-            key.startsWith("setting_") -> when (key.removePrefix("setting_")) {
-                "invites" -> view.toggle(snapshot.settings.invites)
-                "notifies" -> view.toggle(snapshot.settings.notifies)
-                "msgs" -> view.messages(snapshot.settings.msgs)
-                "lastseen" -> view.toggle(snapshot.settings.showLastSeen)
-                "jump" -> view.toggle(snapshot.settings.jump)
-                "server" -> view.toggle(snapshot.settings.showServer)
-                else -> null
-            }
+            key.startsWith("setting_") && key.endsWith("_state") ->
+                SettingKey.of(key.removePrefix("setting_").removeSuffix("_state"))?.let(snapshot.settings::stateOf)
+            key.startsWith("setting_") ->
+                SettingKey.of(key.removePrefix("setting_"))?.let { view.setting(snapshot.settings, it) }
             // The rest is about the menu a player has open, and a player who is not online here has none.
             isMenu(key) -> if (viewer == null) "" else menu(viewer, snapshot, key)
             else -> null
         }
     }
-
-    private fun state(on: Boolean): String = if (on) "on" else "off"
 
     private fun isMenu(key: String): Boolean = MENU_KEYS.any { key.startsWith(it) }
 
@@ -91,11 +72,11 @@ class FriendsExpansion(private val plugin: XaliFriends) : PlaceholderExpansion()
         val listings = plugin.listings
         val state = plugin.cache.state(viewer.uniqueId)
         return when {
-            key == "page_friends" -> (listings.clamp(state.friendsPage, snapshot.friends.size, listings.friendsPerPage()) + 1).toString()
-            key == "pages_friends" -> listings.pages(snapshot.friends.size, listings.friendsPerPage()).toString()
-            key == "page_requests" -> (listings.clamp(state.requestsPage, snapshot.requests.size, listings.requestsPerPage()) + 1).toString()
-            key == "pages_requests" -> listings.pages(snapshot.requests.size, listings.requestsPerPage()).toString()
-            key.startsWith("has_") -> hasPage(key.removePrefix("has_"), viewer, snapshot.friends.size, snapshot.requests.size)
+            key == "page_friends" -> listings.menuPager(snapshot, Listings.Kind.FRIENDS, state.friendsPage + 1).currentPage.toString()
+            key == "pages_friends" -> listings.menuPager(snapshot, Listings.Kind.FRIENDS, state.friendsPage + 1).totalPages.toString()
+            key == "page_requests" -> listings.menuPager(snapshot, Listings.Kind.REQUESTS, state.requestsPage + 1).currentPage.toString()
+            key == "pages_requests" -> listings.menuPager(snapshot, Listings.Kind.REQUESTS, state.requestsPage + 1).totalPages.toString()
+            key.startsWith("has_") -> hasPage(key.removePrefix("has_"), viewer, snapshot)
             key.startsWith("friend_") -> place(key.removePrefix("friend_"))?.let {
                 friendField(viewer, listings.friendAt(viewer, it.index), it.field)
             }
@@ -108,28 +89,22 @@ class FriendsExpansion(private val plugin: XaliFriends) : PlaceholderExpansion()
     }
 
     /** `next_friends` and the like: whether the viewer's menu has a page that way. */
-    private fun hasPage(rest: String, viewer: Player, friends: Int, requests: Int): String? {
+    private fun hasPage(rest: String, viewer: Player, snapshot: Snapshot): String? {
         val listings = plugin.listings
         val state = plugin.cache.state(viewer.uniqueId)
         val move = rest.substringBefore('_')
-        val friendsList = when (rest.substringAfter('_', "")) {
-            "friends" -> true
-            "requests" -> false
-            else -> return null
-        }
-        val size = if (friendsList) friends else requests
-        val perPage = if (friendsList) listings.friendsPerPage() else listings.requestsPerPage()
-        val current = if (friendsList) state.friendsPage else state.requestsPage
-        val page = listings.clamp(current, size, perPage)
+        val kind = Listings.Kind.of(rest.substringAfter('_', "")) ?: return null
+        val page = (if (kind == Listings.Kind.FRIENDS) state.friendsPage else state.requestsPage) + 1
+        val pager = listings.menuPager(snapshot, kind, page)
         return when (move) {
-            "next" -> (page + 1 < listings.pages(size, perPage)).toString()
-            "previous" -> (page > 0).toString()
+            "next" -> (pager.currentPage < pager.totalPages).toString()
+            "previous" -> (pager.currentPage > 1).toString()
             else -> null
         }
     }
 
     private companion object {
-        val MENU_KEYS = listOf("page_", "pages_", "has_", "friend_", "request_", "selected_")
+        val MENU_KEYS: List<String> = ["page_", "pages_", "has_", "friend_", "request_", "selected_"]
     }
 
     private class Place(val index: Int, val field: String)
@@ -142,7 +117,7 @@ class FriendsExpansion(private val plugin: XaliFriends) : PlaceholderExpansion()
 
     private fun friendField(viewer: Player, entry: FriendEntry?, field: String): String? {
         val view = plugin.presentation
-        val words = plugin.messageConfig.data.words
+        val words = plugin.messages.words
         if (field == "present") return (entry != null).toString()
         if (entry == null) return ""
         val friend: Profile = entry.profile

@@ -5,6 +5,8 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.util.UUID
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 
 /**
  * A player on the proxy: who, the name the proxy knows the server they are on by, the players on the proxy from whom
@@ -76,6 +78,27 @@ sealed interface Message {
         override fun encode() = write("VANISHED") { writeUuid(player); writeBoolean(vanished) }
     }
 
+    /**
+     * `MESSAGES`: the proxy's locale file (`language/<language>.yml`), gzipped UTF-8 YAML, pushed to Paper servers
+     * that have `proxy.sync-messages` enabled.
+     */
+    class Messages(val language: String, val yaml: String) : Message {
+        override fun encode(): ByteArray {
+            val raw = yaml.toByteArray(Charsets.UTF_8)
+            require(raw.size <= MAX_YAML_BYTES) { "Locale YAML exceeds ${MAX_YAML_BYTES / 1024} KiB (${raw.size} bytes)" }
+            val compressed = gzip(raw)
+            return write("MESSAGES") {
+                writeUTF(language)
+                writeInt(compressed.size)
+                write(compressed)
+            }
+        }
+
+        companion object {
+            const val MAX_YAML_BYTES = 256 * 1024
+        }
+    }
+
     companion object {
         /** Reads a message written by [encode]; null for a subchannel this version doesn't know. */
         fun decode(bytes: ByteArray): Message? = DataInputStream(ByteArrayInputStream(bytes)).run {
@@ -88,6 +111,13 @@ sealed interface Message {
                 "JUMP_RESULT" -> JumpResult(readUuid(), JumpResult.Status.entries[readByte().toInt()], readUTF())
                 "NOTIFY" -> Notify(Notify.Kind.entries[readByte().toInt()], readUuid(), readUuid(), readUTF())
                 "VANISHED" -> Vanished(readUuid(), readBoolean())
+                "MESSAGES" -> {
+                    val language = readUTF()
+                    val size = readInt().also { require(it in 0..Protocol.MAX_BYTES) }
+                    val compressed = ByteArray(size)
+                    readFully(compressed)
+                    Messages(language, String(gunzip(compressed, Messages.MAX_YAML_BYTES), Charsets.UTF_8))
+                }
                 else -> null
             }
         }
@@ -115,5 +145,27 @@ sealed interface Message {
             List(readInt().also { require(it in 0..10_000) }) { readUuid() }.toSet(),
             readBoolean(),
         )
+
+        private fun gzip(bytes: ByteArray): ByteArray {
+            val out = ByteArrayOutputStream()
+            GZIPOutputStream(out).use { it.write(bytes) }
+            return out.toByteArray()
+        }
+
+        private fun gunzip(bytes: ByteArray, maxBytes: Int): ByteArray {
+            GZIPInputStream(ByteArrayInputStream(bytes)).use { input ->
+                val out = ByteArrayOutputStream()
+                val buffer = ByteArray(4096)
+                var total = 0
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    total += read
+                    require(total <= maxBytes) { "Decompressed locale YAML exceeds $maxBytes bytes" }
+                    out.write(buffer, 0, read)
+                }
+                return out.toByteArray()
+            }
+        }
     }
 }

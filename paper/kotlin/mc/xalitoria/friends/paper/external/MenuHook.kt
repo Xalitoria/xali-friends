@@ -1,25 +1,62 @@
 package mc.xalitoria.friends.paper.external
 
+import com.xalitoria.friends.model.SettingKey
 import mc.xalitoria.friends.paper.XaliFriends
 import mc.xalitoria.friends.paper.data.config.MainConfig
+import net.xalitoria.menu.ActivatorFilter
+import net.xalitoria.menu.ActivatorSource
+import net.xalitoria.menu.ActivatorType
+import net.xalitoria.menu.Completer
 import net.xalitoria.menu.XaliMenuApi
 import org.bukkit.entity.Player
+import java.nio.file.Path
+import java.util.UUID
 
 /**
- * XaliMenu's side of this plugin: registers the `xalifriends:*` actions, catalogs and conditions, and writes the
- * default friend menus (`vanilla` or `nexo` style) into the plugin's own `menus` folder, which XaliMenu reads as the namespace `xalifriends`. Only made when XaliMenu is
- * installed, since it loads XaliMenu's classes.
+ * XaliMenu's side of this plugin: registers the `xalifriends:*` actions, catalogs, conditions, completers, and
+ * `xalifriends:request` activator, and writes the default friend menus (`vanilla` or `nexo` style) into the plugin's
+ * own `menus` folder, which XaliMenu reads as the namespace `xalifriends`. Only made when XaliMenu is installed.
  */
 class MenuHook(private val plugin: XaliFriends) {
     private val api = XaliMenuApi.get()
+    private val requestActivator: ActivatorSource
 
     init {
         FriendActions(plugin, api).register()
         FriendMenuExtensions(plugin, api).register()
+
+        // Tab-completion providers usable in custom XaliMenu menu commands via `@xalifriends:*`.
+        api.registerCompleter(plugin, "xalifriends:friends", Completer { sender ->
+            val player = sender as? Player ?: return@Completer emptyList()
+            plugin.cache.get(player.uniqueId)?.friends?.map { it.profile.name }.orEmpty()
+        })
+        api.registerCompleter(plugin, "xalifriends:requests", Completer { sender ->
+            val player = sender as? Player ?: return@Completer emptyList()
+            val names = plugin.cache.get(player.uniqueId)?.requests?.map { it.profile.name }.orEmpty()
+            if (names.isEmpty()) emptyList() else listOf("all") + names
+        })
+        api.registerCompleter(plugin, "xalifriends:settings", Completer { SettingKey.canonicalNames() })
+
+        // Activator allowing custom menus to auto-open on incoming friend requests (`open-with = [{ type = "xalifriends:request" }]`).
+        requestActivator = api.registerActivator(plugin, "xalifriends:request", ActivatorType { settings ->
+            val fromFilter = settings.string("from")?.trim()?.takeIf { it.isNotEmpty() }
+            ActivatorFilter { values ->
+                fromFilter == null || values["from"].equals(fromFilter, ignoreCase = true)
+            }
+        })
+    }
+
+    /** Fires the `xalifriends:request` menu activator for [recipient] when they receive a request from [fromName]. */
+    fun fireRequestActivator(recipient: Player, fromName: String, fromUuid: UUID? = null) {
+        val values = buildMap {
+            put("from", fromName)
+            if (fromUuid != null) put("from_uuid", fromUuid.toString())
+        }
+        requestActivator.fire(recipient, values)
     }
 
     /** The folder this plugin keeps its menus in, which XaliMenu reads as the namespace `xalifriends`. */
-    val menuFolder: java.nio.file.Path get() = plugin.dataPath.resolve("menus")
+    val menuFolder: Path get() = plugin.dataPath.resolve("menus")
 
     /** Has XaliMenu read [menuFolder] (the menus are `xalifriends:friends`, `xalifriends:requests` and so on). Returns the namespace in effect. */
     fun registerMenus(): String = api.registerMenuFolder(plugin, menuFolder.toFile())
@@ -34,6 +71,7 @@ class MenuHook(private val plugin: XaliFriends) {
     fun hasMenu(): Boolean = idOf(plugin.config.data.gui.menu) != null
 
     fun open(player: Player) {
+        if (!player.isOnline) return
         val id = idOf(plugin.config.data.gui.menu) ?: return
         api.open(player, id)
     }

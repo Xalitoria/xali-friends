@@ -1,5 +1,7 @@
 package mc.xalitoria.friends.velocity
 
+import com.mojang.brigadier.builder.LiteralArgumentBuilder
+import com.velocitypowered.api.command.CommandSource
 import com.velocitypowered.api.event.Subscribe
 import com.velocitypowered.api.event.connection.DisconnectEvent
 import com.velocitypowered.api.event.connection.PluginMessageEvent
@@ -13,17 +15,24 @@ import com.xalitoria.friends.protocol.Located
 import com.xalitoria.friends.protocol.Message
 import com.xalitoria.friends.protocol.Message.*
 import com.xalitoria.friends.protocol.Protocol
+import com.xalitoria.util.message.fail
+import com.xalitoria.util.message.pass
+import com.xalitoria.util.message.send
+import com.xalitoria.util.message.verbatim
+import com.xalitoria.util.velocity.CommandResult
+import com.xalitoria.util.velocity.forwardingSecret
+import com.xalitoria.util.velocity.registerBrigadier
 import org.slf4j.Logger
 import java.nio.file.Path
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.io.path.createDirectories
-import kotlin.io.path.readText
 
 /**
  * The proxy end of XaliFriends. The servers hold the friendships; the proxy is what sees a player arrive on, leave and
  * move between servers, so it tells every server who is where, moves a player to a friend's server when a server asks,
- * and passes a request, an answer or a removal on to the server the other player is on.
+ * passes a request, an answer or a removal on to the server the other player is on, and (when `sync-messages` is enabled
+ * in `config.yml`) shares one master language file across the network.
  *
  * Messages are signed with the forwarding secret from velocity.toml and anything else is dropped. The proxy trusts
  * the servers to have checked that two players are friends, and checks only that the player a message is about is
@@ -44,8 +53,20 @@ class XaliFriends(
     /** Players whose current Paper server reported them as vanished. */
     private val serverVanished = ConcurrentHashMap.newKeySet<UUID>()
 
+    /** When each server was last pushed the master language file, to debounce rapid joins. */
+    private val lastMessagesSent = ConcurrentHashMap<String, Long>()
+
+    /** Serializes master language commits and pushes so a join send can never out-order a reload. */
+    private val messagesLock = Any()
+
     /** PremiumVanish, when it is on the proxy. */
     private var vanish: Vanish? = null
+
+    @Volatile
+    private var config: ProxyConfig = ProxyConfig()
+
+    @Volatile
+    private var masterMessages: ProxyMessages.Loaded? = null
 
     /**
      * The forwarding secret, found the way Velocity finds it: `VELOCITY_FORWARDING_SECRET`, else the file named by
@@ -55,33 +76,155 @@ class XaliFriends(
 
     override fun run() {
         dataDirectory.createDirectories()
-        val root = dataDirectory.toAbsolutePath().parent.parent // plugins/<id> sits under the folder holding velocity.toml
-        secret = runCatching { System.getenv("VELOCITY_FORWARDING_SECRET") }.getOrNull()
-        if (secret == null) secret = try {
-            val file = secretFileRegex
-                .find(root.resolve("velocity.toml").readText())
-                ?.groupValues?.getOrNull(1)
-                ?: "forwarding.secret"
-            root.resolve(file).readText().takeIf { it.isNotBlank() }
-        } catch (e: Exception) {
-            logger.error("Could not read the forwarding secret", e)
-            null
-        }
+        secret = forwardingSecret(dataDirectory)
         if (secret == null) logger.error("Could not read the forwarding secret, so no message will be relayed")
+
+        try {
+            loadConfigAndMessages(backupBroken = true)
+        } catch (e: Exception) {
+            logger.error("Could not load proxy configuration or language file; using defaults until fixed", e)
+        }
 
         proxy.channelRegistrar.register(channel)
         proxy.eventManager.register(plugin, this)
+        registerCommand()
         if (proxy.pluginManager.isLoaded("premiumvanish")) try {
             vanish = Vanish(::refreshLocations).also { proxy.eventManager.register(plugin, it) }
             logger.info("PremiumVanish found: vanished friends are shown as offline to those who can't see them")
         } catch (e: Throwable) {
             logger.warn("PremiumVanish is loaded but its API couldn't be used, so vanished players are not filtered", e)
         }
-        logger.info("XaliFriends relay ready on {}", Protocol.CHANNEL)
+        logger.info(
+            "XaliFriends relay ready on {} (sync-messages={})",
+            Protocol.CHANNEL,
+            if (config.syncMessages) config.language else "off",
+        )
     }
 
     override fun close() {
+        proxy.commandManager.unregister(COMMAND)
+        for (alias in COMMAND_ALIASES) proxy.commandManager.unregister(alias)
         proxy.channelRegistrar.unregister(channel)
+    }
+
+    /**
+     * Reads `config.yml` and (when `sync-messages` is enabled) `language/<language>.yml`. If either fails to parse,
+     * nothing changes and the error is thrown.
+     */
+    fun reload(): Int {
+        val [loadedConfig, loadedMessages] = readConfigAndMessages(backupBroken = false)
+        return synchronized(messagesLock) {
+            config = loadedConfig
+            masterMessages = loadedMessages
+            lastMessagesSent.clear()
+            shareMessagesAllLocked()
+        }
+    }
+
+    private fun loadConfigAndMessages(backupBroken: Boolean) {
+        val [loadedConfig, loadedMessages] = readConfigAndMessages(backupBroken)
+        synchronized(messagesLock) {
+            config = loadedConfig
+            masterMessages = loadedMessages
+            lastMessagesSent.clear()
+        }
+    }
+
+    private fun readConfigAndMessages(backupBroken: Boolean): Pair<ProxyConfig, ProxyMessages.Loaded?> {
+        val loadedConfig = ProxyConfig.load(
+            dataDirectory.resolve("config.yml"),
+            backupBroken = backupBroken,
+        ) { backup, err ->
+            logger.warn(
+                "config.yml could not be loaded ({}); backed it up to {} and wrote the default configuration",
+                err.message,
+                backup.fileName,
+            )
+        }
+        val loadedMessages = if (loadedConfig.syncMessages) {
+            val loaded = ProxyMessages.load(
+                dataDirectory,
+                loadedConfig.language,
+                backupBroken = backupBroken,
+                onInvalidLanguage = { bad ->
+                    logger.warn("Invalid language '{}' in config.yml; falling back to 'en-us'", bad)
+                },
+                onBackup = { backup, err ->
+                    logger.warn(
+                        "Language file {}.yml could not be loaded ({}); backed it up to {} and wrote the default language file",
+                        loadedConfig.language,
+                        err.message,
+                        backup.fileName,
+                    )
+                },
+            )
+            // Verify it fits within the plugin-message frame size before committing.
+            Messages(loaded.language, loaded.yaml).encode().also { bytes ->
+                require(bytes.size <= Protocol.MAX_BYTES - 64) {
+                    "Compressed language file (${bytes.size} bytes) exceeds plugin message limit"
+                }
+            }
+            loaded
+        } else null
+        return loadedConfig to loadedMessages
+    }
+
+    private fun registerCommand() {
+        val node = LiteralArgumentBuilder.literal<CommandSource>(COMMAND)
+            .requires { it.hasPermission(PERMISSION_RELOAD) }
+            .executes { ctx ->
+                val status = if (config.syncMessages) "sync-messages: on (${masterMessages?.language ?: config.language})" else "sync-messages: off"
+                ctx.source send "&7XaliFriends proxy relay ($status). Use /$COMMAND reload after editing language files."
+                CommandResult.PASS()
+            }
+            .then(
+                LiteralArgumentBuilder.literal<CommandSource>("reload").executes { ctx ->
+                    try {
+                        val pushed = reload()
+                        val detail = if (config.syncMessages) {
+                            "Reloaded XaliFriends proxy config (${masterMessages?.language ?: config.language}) and pushed messages to $pushed online server(s)."
+                        } else {
+                            "Reloaded XaliFriends proxy config (sync-messages is off)."
+                        }
+                        ctx.source pass detail
+                    } catch (e: Exception) {
+                        logger.error("Failed to reload XaliFriends proxy config", e)
+                        ctx.source fail "Reload failed (nothing changed): ${e.message.orEmpty().verbatim()}"
+                    }
+                    CommandResult.PASS()
+                },
+            )
+            .build()
+        proxy.commandManager.registerBrigadier(plugin, node, *COMMAND_ALIASES)
+    }
+
+    /** Pushes the master language file immediately to every server that has a player connected. Caller holds [messagesLock]. */
+    private fun shareMessagesAllLocked(): Int {
+        val loaded = masterMessages ?: return 0
+        val message = Messages(loaded.language, loaded.yaml)
+        var count = 0
+        val now = System.currentTimeMillis()
+        for (server in proxy.allServers) {
+            if (server.playersConnected.isEmpty()) continue
+            if (deliver(server, message)) {
+                lastMessagesSent[server.serverInfo.name] = now
+                count++
+            }
+        }
+        return count
+    }
+
+    /** Sends the master language file to [server] if enabled and outside the debounce window. */
+    private fun shareMessages(server: RegisteredServer) {
+        synchronized(messagesLock) {
+            val loaded = masterMessages ?: return
+            val name = server.serverInfo.name
+            val now = System.currentTimeMillis()
+            if (now - (lastMessagesSent[name] ?: 0L) < MESSAGES_DEBOUNCE_MILLIS) return
+            if (deliver(server, Messages(loaded.language, loaded.yaml))) {
+                lastMessagesSent[name] = now
+            }
+        }
     }
 
     @Subscribe
@@ -91,6 +234,7 @@ class XaliFriends(
         val who = locate(player) ?: return
         // The server that now has a player to carry it learns where everyone is; every server learns of the change.
         deliver(server, snapshot())
+        shareMessages(server)
         val first = present.add(player.uniqueId)
         broadcast(if (first) Joined(who) else Moved(who))
     }
@@ -213,6 +357,9 @@ class XaliFriends(
     }
 
     companion object {
-        private val secretFileRegex = Regex("""(?m)^\s*forwarding-secret-file\s*=\s*"([^"]*)"""")
+        const val COMMAND = "xalifriendsv"
+        val COMMAND_ALIASES = arrayOf("friendsv", "xfriendsv")
+        const val PERMISSION_RELOAD = "xalifriendsv.reload"
+        private const val MESSAGES_DEBOUNCE_MILLIS = 5_000L
     }
 }

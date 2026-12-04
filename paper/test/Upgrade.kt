@@ -18,8 +18,8 @@ class Upgrade {
             connection.createStatement().use { stmt ->
                 stmt.executeUpdate(
                     "CREATE TABLE xalifriends_player(uuid BLOB NOT NULL PRIMARY KEY, name VARCHAR(24) NOT NULL, name_lower VARCHAR(24) NOT NULL, " +
-                        "invites BOOLEAN DEFAULT 1 NOT NULL, notifies BOOLEAN DEFAULT 1 NOT NULL, show_last_seen BOOLEAN DEFAULT 1 NOT NULL, " +
-                        "msgs TINYINT DEFAULT 1 NOT NULL, last_seen BIGINT NULL, status VARCHAR(64) NULL)",
+                        "invites BOOLEAN DEFAULT 1 NOT NULL, notifications BOOLEAN DEFAULT 1 NOT NULL, show_last_seen BOOLEAN DEFAULT 1 NOT NULL, " +
+                        "messages TINYINT DEFAULT 1 NOT NULL, last_seen BIGINT NULL, status VARCHAR(64) NULL)",
                 )
                 stmt.executeUpdate("INSERT INTO xalifriends_player(uuid, name, name_lower, invites) VALUES (x'11111111111111111111111111111111', 'Old', 'old', 0)")
             }

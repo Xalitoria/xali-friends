@@ -1,10 +1,12 @@
 package mc.xalitoria.friends.paper.data.db.repository
 
+import com.xalitoria.friends.model.MessagePrivacy
+import com.xalitoria.friends.model.SettingKey
+import com.xalitoria.friends.model.Settings
+import com.xalitoria.util.serial.toUuidOrNull
 import mc.xalitoria.friends.paper.data.db.DatabaseManager.dbTransaction
 import mc.xalitoria.friends.paper.data.db.tables.PlayerTable
 import mc.xalitoria.friends.paper.data.model.Profile
-import mc.xalitoria.friends.paper.data.model.SettingState
-import mc.xalitoria.friends.paper.data.model.Settings
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
@@ -16,28 +18,14 @@ import java.util.UUID
 import kotlin.uuid.toJavaUuid
 import kotlin.uuid.toKotlinUuid
 
-/** The settings a player can change; the key is how `/friend toggle` and the menus name them. */
-enum class SettingKey(val key: String) {
-    INVITES("invites"),
-    NOTIFIES("notifies"),
-    MSGS("msgs"),
-    LAST_SEEN("lastseen"),
-    JUMP("jump"),
-    SERVER("server");
-
-    companion object {
-        fun of(key: String): SettingKey? = entries.firstOrNull { it.key.equals(key, ignoreCase = true) }
-    }
-}
-
 object PlayerRepository {
     internal fun ResultRow.toProfile(): Profile = Profile(
         uuid = this[PlayerTable.uuid].toJavaUuid(),
         name = this[PlayerTable.name],
         settings = Settings(
             invites = this[PlayerTable.invites],
-            notifies = this[PlayerTable.notifies],
-            msgs = SettingState.of(this[PlayerTable.msgs].toInt()) ?: SettingState.FRIENDS_ONLY,
+            notifications = this[PlayerTable.notifications],
+            messages = MessagePrivacy.of(this[PlayerTable.messages].toInt()) ?: MessagePrivacy.FRIENDS_ONLY,
             showLastSeen = this[PlayerTable.showLastSeen],
             jump = this[PlayerTable.jump],
             showServer = this[PlayerTable.showServer],
@@ -53,7 +41,7 @@ object PlayerRepository {
 
     /** A player by UUID or by name in any case. */
     suspend fun find(uuidOrName: String): Profile? {
-        val uuid = runCatching { UUID.fromString(uuidOrName) }.getOrNull()
+        val uuid = uuidOrName.toUuidOrNull()
         return if (uuid != null) get(uuid) else dbTransaction {
             PlayerTable.selectAll().where { PlayerTable.nameLower eq uuidOrName.lowercase() }.firstOrNull()?.toProfile()
         }
@@ -81,21 +69,22 @@ object PlayerRepository {
                     it[PlayerTable.name] = name
                     it[nameLower] = name.lowercase()
                     it[invites] = defaults.invites
-                    it[notifies] = defaults.notifies
-                    it[msgs] = defaults.msgs.id.toByte()
+                    it[notifications] = defaults.notifications
+                    it[messages] = defaults.messages.id.toByte()
                     it[showLastSeen] = defaults.showLastSeen
                     it[jump] = defaults.jump
                     it[showServer] = defaults.showServer
                     it[lastSeen] = now
                 }
+                Profile(uuid, name, defaults, Instant.ofEpochMilli(now), status = null)
             } else {
                 PlayerTable.update({ PlayerTable.uuid eq id }) {
                     it[PlayerTable.name] = name
                     it[nameLower] = name.lowercase()
                     it[lastSeen] = now
                 }
+                existing.toProfile().copy(name = name, lastSeen = Instant.ofEpochMilli(now))
             }
-            PlayerTable.selectAll().where { PlayerTable.uuid eq id }.single().toProfile()
         }
 
     suspend fun seen(uuid: UUID) {
@@ -111,18 +100,44 @@ object PlayerRepository {
         }
     }
 
-    /** Stores [key]'s new value: a state for the messages, on or off for the others. */
-    suspend fun set(uuid: UUID, key: SettingKey, on: Boolean = false, state: SettingState = SettingState.FRIENDS_ONLY) {
+    /** Persists the column corresponding to [key] from [settings]. */
+    suspend fun saveSetting(uuid: UUID, key: SettingKey, settings: Settings) {
         dbTransaction {
             PlayerTable.update({ PlayerTable.uuid eq uuid.toKotlinUuid() }) {
                 when (key) {
-                    SettingKey.INVITES -> it[invites] = on
-                    SettingKey.NOTIFIES -> it[notifies] = on
-                    SettingKey.MSGS -> it[msgs] = state.id.toByte()
-                    SettingKey.LAST_SEEN -> it[showLastSeen] = on
-                    SettingKey.JUMP -> it[jump] = on
-                    SettingKey.SERVER -> it[showServer] = on
+                    SettingKey.INVITES -> it[invites] = settings.invites
+                    SettingKey.NOTIFICATIONS -> it[notifications] = settings.notifications
+                    SettingKey.MESSAGES -> it[messages] = settings.messages.id.toByte()
+                    SettingKey.LAST_SEEN -> it[showLastSeen] = settings.showLastSeen
+                    SettingKey.JUMP -> it[jump] = settings.jump
+                    SettingKey.SERVER -> it[showServer] = settings.showServer
                 }
+            }
+        }
+    }
+
+    /** Stores a boolean toggle setting ([key] must not be [SettingKey.MESSAGES]). */
+    suspend fun setBooleanSetting(uuid: UUID, key: SettingKey, enabled: Boolean) {
+        require(key != SettingKey.MESSAGES) { "Use setMessagePrivacy for SettingKey.MESSAGES" }
+        dbTransaction {
+            PlayerTable.update({ PlayerTable.uuid eq uuid.toKotlinUuid() }) {
+                when (key) {
+                    SettingKey.INVITES -> it[invites] = enabled
+                    SettingKey.NOTIFICATIONS -> it[notifications] = enabled
+                    SettingKey.LAST_SEEN -> it[showLastSeen] = enabled
+                    SettingKey.JUMP -> it[jump] = enabled
+                    SettingKey.SERVER -> it[showServer] = enabled
+                    SettingKey.MESSAGES -> error("Unreachable")
+                }
+            }
+        }
+    }
+
+    /** Stores who may send [uuid] private messages. */
+    suspend fun setMessagePrivacy(uuid: UUID, privacy: MessagePrivacy) {
+        dbTransaction {
+            PlayerTable.update({ PlayerTable.uuid eq uuid.toKotlinUuid() }) {
+                it[messages] = privacy.id.toByte()
             }
         }
     }

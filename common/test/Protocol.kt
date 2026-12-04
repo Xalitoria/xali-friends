@@ -1,9 +1,11 @@
+import com.xalitoria.friends.config.MessageConfig
 import com.xalitoria.friends.protocol.Located
 import com.xalitoria.friends.protocol.Message
 import com.xalitoria.friends.protocol.Protocol
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -101,5 +103,22 @@ class Protocol {
         val inner = Message.Locations(true, listOf(Located(a, "Alice", "lobby"))).encode()
         val mac = javax.crypto.Mac.getInstance("HmacSHA256").apply { init(javax.crypto.spec.SecretKeySpec(secret.trim().toByteArray(), "HmacSHA256")) }.doFinal(inner)
         assertNull(Protocol.open(secret, mac + inner))
+    }
+
+    @Test
+    fun `locale messages survive the trip compressed and fit well within a plugin frame`() {
+        val yaml = MessageConfig.encode()
+        val frame = Protocol.seal(secret, Message.Messages("en-us", yaml))
+        assertTrue(frame.size < Protocol.MAX_BYTES / 4, "gzipped locale frame should be compact, was ${frame.size} bytes")
+        val decoded = assertIs<Message.Messages>(Protocol.open(secret, frame))
+        assertEquals("en-us", decoded.language)
+        assertEquals(yaml, decoded.yaml)
+        assertEquals(MessageConfig(), MessageConfig.decode(decoded.yaml))
+    }
+
+    @Test
+    fun `oversized locale yaml is refused before encoding`() {
+        val huge = "x".repeat(Message.Messages.MAX_YAML_BYTES + 1)
+        assertFailsWith<IllegalArgumentException> { Message.Messages("en-us", huge).encode() }
     }
 }

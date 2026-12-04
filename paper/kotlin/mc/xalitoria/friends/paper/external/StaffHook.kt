@@ -1,13 +1,10 @@
 package mc.xalitoria.friends.paper.external
 
-import com.xalitoria.util.color.applyColors
-import com.xalitoria.util.color.componentColors
 import com.xalitoria.util.message.FAIL_COLOR
-import com.xalitoria.util.message.MINI
 import com.xalitoria.util.message.PASS_COLOR
 import com.xalitoria.util.message.send
-import mc.xalitoria.friends.paper.XaliFriends
-import net.kyori.adventure.text.Component
+import com.xalitoria.util.message.toComponent
+import mc.xalitoria.friends.paper.FriendsRuntime
 import net.xalitoria.staff.StaffChannels
 import net.xalitoria.staff.channel.StaffChannelInfo
 import org.bukkit.entity.Player
@@ -24,33 +21,31 @@ object StaffHook {
     private const val OWNER = "XaliFriends"
     const val CHANNEL = "friends"
 
-    fun declare(plugin: XaliFriends) {
+    fun declare(plugin: FriendsRuntime) {
         val channels = channels(plugin) ?: return
         channels.declare(OWNER, listOf(StaffChannelInfo.of(CHANNEL, "Friends")))
     }
 
-    fun clear(plugin: XaliFriends) {
+    fun clear(plugin: FriendsRuntime) {
         val channels = channels(plugin) ?: return
         channels.undeclare(OWNER)
     }
 
-    fun send(plugin: XaliFriends, target: Player, message: String) {
+    fun send(plugin: FriendsRuntime, target: Player, message: String) {
         val channels = channels(plugin)
         if (channels == null || !channels.hasMod(target)) {
             target send message
             return
         }
-        channels.post(target.uniqueId, CHANNEL, message.render())
+        channels.post(target.uniqueId, CHANNEL, message.toComponent())
     }
 
-    fun pass(plugin: XaliFriends, target: Player, message: String) = send(plugin, target, PASS_COLOR + message)
+    fun pass(plugin: FriendsRuntime, target: Player, message: String) = send(plugin, target, PASS_COLOR + message)
 
-    fun fail(plugin: XaliFriends, target: Player, message: String) = send(plugin, target, FAIL_COLOR + message)
+    fun fail(plugin: FriendsRuntime, target: Player, message: String) = send(plugin, target, FAIL_COLOR + message)
 
-    private fun channels(plugin: XaliFriends): StaffChannels? {
-        if (!plugin.server.pluginManager.isPluginEnabled(PLUGIN)) return null
-        return plugin.server.servicesManager.load(StaffChannels::class.java)
+    private fun channels(plugin: FriendsRuntime): StaffChannels? {
+        if (!plugin.bukkitServer.pluginManager.isPluginEnabled(PLUGIN)) return null
+        return plugin.bukkitServer.servicesManager.load(StaffChannels::class.java)
     }
-
-    private fun String.render(): Component = MINI.deserialize(applyColors(true).componentColors())
 }

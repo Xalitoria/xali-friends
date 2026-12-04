@@ -2,51 +2,51 @@ info:
   namespace: friendsystem
  
 font_images:
-  friends:
+  xfriends_friends:
     show_in_gui: true
     path: friends/ui/friends.png
     symbol: ᛧ
     scale_ratio: 256
     y_position: 37
 
-  anvil:
+  xfriends_change_status:
     show_in_gui: true
-    path: friends/ui/anvil.png
+    path: friends/ui/change_status.png
     symbol: ᛨ
     scale_ratio: 256
     y_position: 40
 
-  profile:
+  xfriends_profile:
     show_in_gui: true
     path: friends/ui/profile.png
     symbol: ᛫
     scale_ratio: 256
     y_position: 37
 
-  requests:
+  xfriends_requests:
     show_in_gui: true
     path: friends/ui/requests.png
     symbol: ᛬
     scale_ratio: 256
     y_position: 37
 
-  settings:
+  xfriends_settings_1:
     show_in_gui: true
-    path: friends/ui/settings.png
+    path: friends/ui/settings_1.png
     symbol: ᛭
     scale_ratio: 256
     y_position: 37
 
-  settings_teleport:
+  xfriends_settings_1_teleport:
     show_in_gui: true
-    path: friends/ui/settings_teleport.png
+    path: friends/ui/settings_1_teleport.png
     symbol: ᛴ
     scale_ratio: 256
     y_position: 37
     
-  settings2:
+  xfriends_settings_2:
     show_in_gui: true
-    path: friends/ui/settings2.png
+    path: friends/ui/settings_2.png
     symbol: ᛸ
     scale_ratio: 256
     y_position: 37

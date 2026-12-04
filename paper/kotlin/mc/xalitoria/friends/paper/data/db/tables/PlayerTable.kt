@@ -1,5 +1,6 @@
 package mc.xalitoria.friends.paper.data.db.tables
 
+import com.xalitoria.friends.model.MessagePrivacy
 import mc.xalitoria.friends.paper.data.db.DatabaseManager
 import org.jetbrains.exposed.v1.core.Table
 
@@ -12,13 +13,13 @@ object PlayerTable : Table(DatabaseManager.tableName("player")) {
     val name = varchar("name", 24)
     val nameLower = varchar("name_lower", 24).index()
     val invites = bool("invites").default(true)
-    val notifies = bool("notifies").default(true)
+    val notifications = bool("notifications").default(true)
     val showLastSeen = bool("show_last_seen").default(true)
     val jump = bool("jump").default(true)
     val showServer = bool("show_server").default(true)
 
-    /** 0 nobody, 1 friends only, 2 everyone. */
-    val msgs = byte("msgs").default(1)
+    /** 0 nobody, 1 friends only, 2 everyone (see [MessagePrivacy]). */
+    val messages = byte("messages").default(MessagePrivacy.FRIENDS_ONLY.id.toByte())
     val lastSeen = long("last_seen").nullable()
     val status = varchar("status", 64).nullable()
 

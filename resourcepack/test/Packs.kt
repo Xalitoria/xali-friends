@@ -201,6 +201,10 @@ class Packs {
             Glyph(glyph.text("char")!!, glyph.text("texture")!!, glyph.text("ascent")!!.toInt(), glyph.text("height")!!.toInt())
         }
         for (glyph in ours) assertTrue(File(nexo, "pack/assets/minecraft/textures/${glyph.file}").isFile, "glyph texture ${glyph.file}")
+        val nexoIds = yaml(File(nexo, "glyphs/friends.yml")).entries.keys.map { it.content }.toSet()
+        val itemsAdderIds = yaml(File(itemsAdder, "contents/friendsystem/configs/items.yml")).map("font_images")!!.entries.keys.map { it.content }.toSet()
+        assertEquals(nexoIds, itemsAdderIds, "Nexo and ItemsAdder name the glyphs the same")
+        assertTrue(nexoIds.all { it.startsWith("xfriends_") }, "glyph ids are prefixed: $nexoIds")
         fun Glyph.key() = "$char $ascent $height ${file.removeSuffix(".png")}"
         assertEquals(uiGlyphs().map { it.key() }.toSet(), ours.map { it.key() }.toSet())
     }

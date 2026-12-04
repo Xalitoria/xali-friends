@@ -55,9 +55,9 @@ class Migration {
         assertEquals("OldTimer", oldTimer[PlayerTable.name])
         assertEquals("oldtimer", oldTimer[PlayerTable.nameLower])
         assertEquals(false, oldTimer[PlayerTable.invites], "stored as 0")
-        assertEquals(true, oldTimer[PlayerTable.notifies], "stored as 2, which the original reads as true")
+        assertEquals(true, oldTimer[PlayerTable.notifications], "stored as 2, which the original reads as true")
         assertEquals(false, oldTimer[PlayerTable.showLastSeen])
-        assertEquals(2, oldTimer[PlayerTable.msgs].toInt())
+        assertEquals(2, oldTimer[PlayerTable.messages].toInt())
         assertEquals("away", oldTimer[PlayerTable.status])
         assertEquals(Instant.parse("2024-09-01T12:30:15Z").toEpochMilli(), oldTimer[PlayerTable.lastSeen])
 
@@ -69,7 +69,7 @@ class Migration {
 
         assertNull(players.getValue(friend)[PlayerTable.status])
         assertNull(players.getValue(asker)[PlayerTable.status], "an empty status is no status")
-        assertEquals(0, players.getValue(asker)[PlayerTable.msgs].toInt(), "nobody stays nobody")
+        assertEquals(0, players.getValue(asker)[PlayerTable.messages].toInt(), "nobody stays nobody")
     }
 
     @Test

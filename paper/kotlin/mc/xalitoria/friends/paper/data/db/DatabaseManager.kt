@@ -1,8 +1,8 @@
 package mc.xalitoria.friends.paper.data.db
 
+import com.xalitoria.util.config.DatabaseConfig
 import com.xalitoria.util.database.Databases
 import com.xalitoria.util.database.inTransaction
-import com.xalitoria.util.config.DatabaseConfig
 import com.zaxxer.hikari.HikariDataSource
 import mc.xalitoria.friends.paper.XaliFriends
 import mc.xalitoria.friends.paper.XaliFriends.Companion.debug
@@ -26,14 +26,14 @@ object DatabaseManager {
     fun tableName(name: String): String = tablePrefix + name
 
     fun connect(plugin: XaliFriends, config: DatabaseConfig) {
-        attach(Databases.openPool("XaliFriends-DB", plugin.dataFolder, config), config)
+        attach(Databases.openPool("XaliFriends-DB", plugin.dataFolder, config, minimumRemotePool = 2), config)
     }
 
     /** Sets up the schema on [source]. The prefix is set first, as table objects read it once. */
     internal fun attach(source: HikariDataSource, config: DatabaseConfig) {
         dataSource = source
         tablePrefix = DatabaseConfig.checkPrefix(config.tablePrefix)
-        database = Databases.connect(source)
+        database = Databases.connect(source, retry = Databases.Retry(attempts = 8, minDelayMillis = 5, maxDelayMillis = 60))
         debug("Attaching database: prefix='{0}'", tablePrefix)
 
         Databases.migrate(database, PlayerTable, FriendTable, RequestTable, MetaTable) { debug("Schema statement: {0}", it) }

@@ -11,13 +11,14 @@ plugins {
 subprojects {
     // Named for the package of what the module holds, see the Packages section of the root README.
     group = when (name) {
+        "api" -> "net.xalitoria.friends"
         "common" -> "com.xalitoria.friends"
         "paper" -> "mc.xalitoria.friends.paper"
         "velocity" -> "mc.xalitoria.friends.velocity"
         "resourcepack" -> "com.xalitoria.friends"
         else -> error("No group for $path")
     }
-    version = "0.5.0"
+    version = "0.6.0"
 }
 
 tasks.named("build") {
@@ -40,6 +41,9 @@ paper {
         register("XaliMenu") { load = RelativeLoad.BEFORE; required = false }
         register("XaliChat") { load = RelativeLoad.BEFORE; required = false }
         register("XaliStaff") { load = RelativeLoad.BEFORE; required = false }
+        register("PremiumVanish") { load = RelativeLoad.BEFORE; required = false }
+        register("SuperVanish") { load = RelativeLoad.BEFORE; required = false }
+        register("ConditionalEvents") { required = false }
         // The pack installer writes into whichever of these packs.handler names, so it has to have enabled.
         register("Nexo") { load = RelativeLoad.BEFORE; required = false }
         register("ItemsAdder") { load = RelativeLoad.BEFORE; required = false }

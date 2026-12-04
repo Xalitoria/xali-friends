@@ -1,37 +1,8 @@
 package mc.xalitoria.friends.paper.data.model
 
+import com.xalitoria.friends.model.Settings
 import java.time.Instant
 import java.util.UUID
-
-/** Who may send a player private messages; stored as 0, 1 and 2, as the original plugin did. */
-enum class SettingState(val id: Int) {
-    DISABLED(0),
-    FRIENDS_ONLY(1),
-    ENABLED(2);
-
-    /** Cycles through the three privacy levels: no one -> friends only -> everyone -> no one. */
-    fun toggled(): SettingState = when (this) {
-        DISABLED -> FRIENDS_ONLY
-        FRIENDS_ONLY -> ENABLED
-        ENABLED -> DISABLED
-    }
-
-    companion object {
-        fun of(id: Int?): SettingState? = entries.firstOrNull { it.id == id }
-    }
-}
-
-/** What a player chose. */
-data class Settings(
-    val invites: Boolean = true,
-    val notifies: Boolean = true,
-    val msgs: SettingState = SettingState.FRIENDS_ONLY,
-    val showLastSeen: Boolean = true,
-    /** Whether friends may jump to this player's server. */
-    val jump: Boolean = true,
-    /** Whether friends are told which server this player is on. */
-    val showServer: Boolean = true,
-)
 
 /** A row of the player table. */
 data class Profile(

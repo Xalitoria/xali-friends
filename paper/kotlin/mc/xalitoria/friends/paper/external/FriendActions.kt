@@ -1,18 +1,19 @@
 package mc.xalitoria.friends.paper.external
 
+import com.xalitoria.friends.model.SettingKey
 import com.xalitoria.util.message.fail
+import com.xalitoria.util.serial.toUuidOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import mc.xalitoria.friends.paper.XaliFriends
 import mc.xalitoria.friends.paper.data.constants.Permissions
-import mc.xalitoria.friends.paper.data.db.repository.SettingKey
+import mc.xalitoria.friends.paper.service.Listings
 import net.xalitoria.menu.Action
 import net.xalitoria.menu.ActionType
 import net.xalitoria.menu.MenuContext
 import net.xalitoria.menu.Settings
 import net.xalitoria.menu.XaliMenuApi
 import org.bukkit.entity.Player
-import java.util.UUID
 
 /** What an action does once its work is done: drawn again, closed, left alone, or replaced by another menu. */
 sealed interface After {
@@ -33,90 +34,70 @@ sealed interface After {
     }
 }
 
-/** The settings and the work of each action [FriendActions] adds. */
+/** Actions that operate on another player named in `player`, along with their default [After] behavior. */
+enum class TargetedAction(val key: String, val defaultAfter: After = After.Refresh) {
+    ADD("add"),
+    ACCEPT("accept"),
+    DENY("deny"),
+    REMOVE("remove"),
+    FAVORITE("favorite"),
+    JUMP("jump", After.Close),
+}
+
+/** The settings and validation rules for each action [FriendActions] registers. */
 object FriendActionKinds {
     const val PREFIX = "xalifriends:"
 
-    /** The actions that name another player in `player` (a UUID, a name or, for the answers, `all`), with what they do afterwards when `after` is not written. */
-    val TARGETED = mapOf(
-        "add" to After.Refresh,
-        "accept" to After.Refresh,
-        "deny" to After.Refresh,
-        "remove" to After.Refresh,
-        "favorite" to After.Refresh,
-        "jump" to After.Close,
-    )
+    val TARGETED: Map<String, After> = TargetedAction.entries.associate { it.key to it.defaultAfter }
 
-    val LISTS = listOf("friends", "requests")
-    val MOVES = listOf("next", "previous", "first")
+    fun list(text: String): Listings.Kind = Listings.Kind.of(text)
+        ?: throw IllegalArgumentException("'list' is '$text'; it is friends or requests")
 
-    fun list(text: String): Boolean = when (text.lowercase()) {
-        "friends" -> true
-        "requests" -> false
-        else -> throw IllegalArgumentException("'list' is '$text'; it is friends or requests")
-    }
-
-    fun move(text: String): String = text.lowercase().also {
-        require(it in MOVES) { "'move' is '$text'; it is next, previous or first" }
-    }
+    fun move(text: String): Listings.Move = Listings.Move.of(text)
+        ?: throw IllegalArgumentException("'move' is '$text'; it is next, previous or first")
 
     fun setting(text: String): SettingKey = SettingKey.of(text)
-        ?: throw IllegalArgumentException("'setting' is '$text'; it is one of ${SettingKey.entries.joinToString { it.key }}")
+        ?: throw IllegalArgumentException("'setting' is '$text'; it is one of ${SettingKey.canonicalNames().joinToString()}")
 }
 
 /**
- * XaliMenu's actions for the friend menus. Each does what the `/xfriend` subcommand of the same name does, in the
- * background, and then draws the menu again (or closes it, or opens another: `after`), so a menu needs neither a command
- * nor a guess at how long the change takes.
- *
- * | Action | Keys |
- * |---|---|
- * | `xalifriends:add` | `player`: a name or UUID; placeholders and `{input}` are filled in |
- * | `xalifriends:accept`, `deny` | `player`: a UUID, a name or `all`; placeholders are filled in |
- * | `xalifriends:remove`, `favorite`, `jump` | `player` |
- * | `xalifriends:toggle` | `setting`: `invites`, `notifies`, `msgs`, `lastseen`, `jump` or `server` |
- * | `xalifriends:status` | `text`: the new status (empty clears it); placeholders and `{input}` are filled in |
- * | `xalifriends:clear-status` | |
- * | `xalifriends:select` | `player`: a friend's UUID or name (`{uuid}` from a catalog), or `place`: 1-based place in legacy menus |
- * | `xalifriends:page` | `list`: `friends` or `requests`; `move`: `next`, `previous` or `first` (for legacy menus) |
- *
- * `after` is `refresh` (the default, `close` for `jump`), `close`, `none` or `open:<menu>`. `select` and `page` only set
- * what the next draw shows, so they run at once and draw the menu again themselves.
+ * XaliMenu's actions for the friend menus. Placeholders and `{input}` are parsed on the player's region thread
+ * before handing DB/network work to `Dispatchers.IO`, then [After] runs back on the player's region thread.
  */
 class FriendActions(private val plugin: XaliFriends, private val api: XaliMenuApi) {
     fun register() {
-        for (entry in FriendActionKinds.TARGETED) {
-            val kind = entry.key
-            val default = entry.value
-            api.registerAction(plugin, FriendActionKinds.PREFIX + kind, ActionType { settings ->
-                val player = settings.requireString("player")
-                val after = after(settings, default)
-                when (kind) {
-                    "add" -> background(after) { actor, ctx -> plugin.service.add(actor, ctx.parse(player)) }
-                    "accept" -> background(after) { actor, ctx ->
-                        val target = ctx.parse(player)
-                        if (target.equals("all", ignoreCase = true)) plugin.service.answerAll(actor, accept = true) else plugin.service.accept(actor, target)
+        for (action in TargetedAction.entries) {
+            api.registerAction(plugin, FriendActionKinds.PREFIX + action.key, ActionType { settings ->
+                val playerExpr = settings.requireString("player")
+                val stateExpr = if (action == TargetedAction.FAVORITE) settings.string("state") else null
+                val after = after(settings, action.defaultAfter)
+                background(after, resolve = { ctx -> ctx.parse(playerExpr) to stateExpr?.let(ctx::parse) }) { actor, [target, rawState] ->
+                    when (action) {
+                        TargetedAction.ADD -> plugin.service.add(actor, target)
+                        TargetedAction.ACCEPT -> answer(actor, target, accept = true)
+                        TargetedAction.DENY -> answer(actor, target, accept = false)
+                        TargetedAction.REMOVE -> plugin.service.remove(actor, target)
+                        TargetedAction.FAVORITE -> plugin.service.favorite(actor, target, rawState?.let(SettingKey::parseBoolean))
+                        TargetedAction.JUMP -> plugin.service.jump(actor, target)
                     }
-                    "deny" -> background(after) { actor, ctx ->
-                        val target = ctx.parse(player)
-                        if (target.equals("all", ignoreCase = true)) plugin.service.answerAll(actor, accept = false) else plugin.service.deny(actor, target)
-                    }
-                    "remove" -> background(after) { actor, ctx -> plugin.service.remove(actor, ctx.parse(player)) }
-                    "favorite" -> background(after) { actor, ctx -> plugin.service.favorite(actor, ctx.parse(player)) }
-                    else -> background(after) { actor, ctx -> plugin.service.jump(actor, ctx.parse(player)) }
                 }
             })
         }
         api.registerAction(plugin, FriendActionKinds.PREFIX + "toggle", ActionType { settings ->
             val key = FriendActionKinds.setting(settings.requireString("setting"))
-            background(after(settings, After.Refresh)) { actor, _ -> plugin.service.toggle(actor, key) }
+            val valueExpr = settings.string("value")
+            background(after(settings, After.Refresh), resolve = { ctx -> valueExpr?.let(ctx::parse) }) { actor, value ->
+                plugin.service.toggle(actor, key, value)
+            }
         })
         api.registerAction(plugin, FriendActionKinds.PREFIX + "status", ActionType { settings ->
-            val text = settings.requireString("text")
-            background(after(settings, After.Refresh)) { actor, ctx -> plugin.service.status(actor, ctx.parse(text)) }
+            val textExpr = settings.requireString("text")
+            background(after(settings, After.Refresh), resolve = { ctx -> ctx.parse(textExpr) }) { actor, text ->
+                plugin.service.status(actor, text)
+            }
         })
         api.registerAction(plugin, FriendActionKinds.PREFIX + "clear-status", ActionType { settings ->
-            background(after(settings, After.Refresh)) { actor, _ -> plugin.service.status(actor, "") }
+            background(after(settings, After.Refresh), resolve = {}) { actor, _ -> plugin.service.status(actor, "") }
         })
         api.registerAction(plugin, FriendActionKinds.PREFIX + "select", ActionType { settings ->
             val target = settings.string("player")
@@ -127,7 +108,7 @@ class FriendActions(private val plugin: XaliFriends, private val api: XaliMenuAp
                 val player = ctx.player
                 plugin.cache.state(player.uniqueId).selected = if (target != null) {
                     val value = ctx.parse(target).trim()
-                    runCatching { UUID.fromString(value) }.getOrNull()
+                    value.toUuidOrNull()
                         ?: plugin.cache.get(player.uniqueId)?.friends?.firstOrNull { it.profile.name.equals(value, ignoreCase = true) }?.profile?.uuid
                 } else {
                     plugin.listings.friendAt(player, place!!)?.profile?.uuid
@@ -135,13 +116,19 @@ class FriendActions(private val plugin: XaliFriends, private val api: XaliMenuAp
             }
         })
         api.registerAction(plugin, FriendActionKinds.PREFIX + "page", ActionType { settings ->
-            val friends = FriendActionKinds.list(settings.requireString("list"))
-            val move = FriendActionKinds.move(settings.string("move", "next"))
+            val kind = FriendActionKinds.list(settings.requireString("list"))
+            val move = FriendActionKinds.move(settings.string("move", Listings.Move.NEXT.key))
             immediate { ctx ->
-                plugin.listings.turnPage(ctx.player.uniqueId, friends, move)
+                plugin.listings.turnPage(ctx.player.uniqueId, kind, move)
                 ctx.refresh()
             }
         })
+    }
+
+    private suspend fun answer(actor: Player, target: String, accept: Boolean) {
+        if (target.equals("all", ignoreCase = true)) plugin.service.answerAll(actor, accept)
+        else if (accept) plugin.service.accept(actor, target)
+        else plugin.service.deny(actor, target)
     }
 
     private fun after(settings: Settings, default: After): After = settings.string("after")?.let(After::parse) ?: default
@@ -149,7 +136,7 @@ class FriendActions(private val plugin: XaliFriends, private val api: XaliMenuAp
     /** Whether the viewer may use the friend commands; they are told when not. */
     private fun allowed(ctx: MenuContext): Boolean {
         if (ctx.player.hasPermission(Permissions.FRIEND)) return true
-        ctx.player fail plugin.messageConfig.data.commands.noPermission
+        ctx.player fail plugin.messages.commands.noPermission
         return false
     }
 
@@ -160,15 +147,19 @@ class FriendActions(private val plugin: XaliFriends, private val api: XaliMenuAp
         }
     }
 
-    /** Runs [work] off the region thread, then does [after] on it, whether the work went through or not. */
-    private fun background(after: After, work: suspend (Player, MenuContext) -> Unit): Action = immediate { ctx ->
+    /**
+     * Evaluates [resolve] on the player's region thread (Folia-safe for `ctx.parse`), runs [work] off-thread on
+     * `Dispatchers.IO`, and executes [after] back on the player's region thread.
+     */
+    private fun <T> background(after: After, resolve: (MenuContext) -> T, work: suspend (Player, T) -> Unit): Action = immediate { ctx ->
         val player = ctx.player
+        val input = resolve(ctx)
         plugin.scope.launch(Dispatchers.IO) {
             try {
-                work(player, ctx)
+                work(player, input)
             } catch (e: Exception) {
                 plugin.logger.fail("Failed to run a friend menu action for ${player.name}", e)
-                player fail plugin.messageConfig.data.commands.unexpectedError
+                player fail plugin.messages.commands.unexpectedError
             } finally {
                 ctx.runLater(1) { finish(ctx, after) }
             }

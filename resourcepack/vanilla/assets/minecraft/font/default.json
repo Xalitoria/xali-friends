@@ -13,7 +13,7 @@
       "chars": [
         "ᛨ"
       ],
-      "file": "friends/ui/anvil.png",
+      "file": "friends/ui/change_status.png",
       "ascent": 40,
       "height": 256,
       "type": "bitmap"
@@ -40,7 +40,7 @@
       "chars": [
         "᛭"
       ],
-      "file": "friends/ui/settings.png",
+      "file": "friends/ui/settings_1.png",
       "ascent": 37,
       "height": 256,
       "type": "bitmap"
@@ -49,7 +49,7 @@
       "chars": [
         "ᛴ"
       ],
-      "file": "friends/ui/settings_teleport.png",
+      "file": "friends/ui/settings_1_teleport.png",
       "ascent": 37,
       "height": 256,
       "type": "bitmap"
@@ -58,7 +58,7 @@
       "chars": [
         "ᛸ"
       ],
-      "file": "friends/ui/settings2.png",
+      "file": "friends/ui/settings_2.png",
       "ascent": 37,
       "height": 256,
       "type": "bitmap"

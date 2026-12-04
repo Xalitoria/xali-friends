@@ -1,11 +1,15 @@
 package mc.xalitoria.friends.paper.data.config
 
+import com.charleskorn.kaml.MultiLineStringStyle
+import com.charleskorn.kaml.Yaml
 import com.charleskorn.kaml.YamlComment
+import com.charleskorn.kaml.YamlConfiguration
+import com.xalitoria.friends.model.MessagePrivacy
+import com.xalitoria.friends.model.Settings
 import com.xalitoria.util.config.DatabaseConfig
+import com.xalitoria.util.redis.RedisConfig
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import mc.xalitoria.friends.paper.data.model.SettingState
-import mc.xalitoria.friends.paper.data.model.Settings
 
 @Serializable
 data class MainConfig(
@@ -24,7 +28,7 @@ data class MainConfig(
     val packs: Packs = Packs(),
     @YamlComment(
         "Each player's friends and settings are kept in memory while they are online, which is what private messages are",
-        "checked against. Changes made on another server show up after this many seconds.",
+        "checked against. Changes made on another server show up after this many seconds (or immediately with Redis/Velocity).",
     )
     val cache: Cache = Cache(),
     val database: DatabaseConfig = DatabaseConfig(
@@ -33,10 +37,17 @@ data class MainConfig(
         mysql = DatabaseConfig.Mysql(database = "friends"),
     ),
     @YamlComment(
+        "Optional Redis pub/sub for instant cross-server cache invalidations, notifications without a Velocity carrier,",
+        "and shared locale syncing across servers with zero players online. Disabled by default.",
+    )
+    val redis: RedisConfig = RedisConfig(prefix = "xalifriends"),
+    @YamlComment(
         "The proxy plugin (XaliFriends on Velocity) tells the servers where players are. It needs Velocity's modern",
         "forwarding: the secret is read from Paper's config/paper-global.yml. Without it everything works for this server alone.",
     )
     val proxy: Proxy = Proxy(),
+    @YamlComment("Optional authenticated outgoing and incoming HTTP webhooks for dashboards, bots, and Discord logging.")
+    val webhooks: Webhooks = Webhooks(),
     @YamlComment(
         "Moving the original FriendSystem's data in. It happens once, on the first start that finds its tables, and the",
         "original's tables are DROPPED afterwards: back the database up before that start.",
@@ -85,7 +96,7 @@ data class MainConfig(
         val notifications: Boolean = true,
         @YamlComment("ENABLED (everyone), FRIENDS_ONLY or DISABLED (nobody).")
         @SerialName("private-messages")
-        val privateMessages: SettingState = SettingState.FRIENDS_ONLY,
+        val privateMessages: MessagePrivacy = MessagePrivacy.FRIENDS_ONLY,
         @SerialName("show-last-seen")
         val showLastSeen: Boolean = true,
         @YamlComment("Whether friends may jump to a player's server (with the proxy plugin).")
@@ -96,8 +107,8 @@ data class MainConfig(
     ) {
         fun settings(): Settings = Settings(
             invites = friendRequests,
-            notifies = notifications,
-            msgs = privateMessages,
+            notifications = notifications,
+            messages = privateMessages,
             showLastSeen = showLastSeen,
             jump = jump,
             showServer = showServer,
@@ -173,6 +184,12 @@ data class MainConfig(
         val enabled: Boolean = true,
         @YamlComment("Whether /friend jump is on: a friend may be followed to their server.")
         val jump: Boolean = true,
+        @SerialName("sync-messages")
+        @YamlComment(
+            "Use the language messages pushed by the Velocity proxy (plugins/xalifriends/language/<lang>.yml on Velocity)",
+            "instead of managing language files on every server. Cached in proxy-messages.yml across restarts.",
+        )
+        val syncMessages: Boolean = true,
         @YamlComment("How a server is called to players, by the name it has on the proxy: survival: \"Survival\". Others show as they are.")
         @SerialName("server-names")
         val serverNames: Map<String, String> = emptyMap(),
@@ -183,6 +200,78 @@ data class MainConfig(
         @SerialName("refresh-seconds")
         val refreshSeconds: Int = 30,
     )
+
+    @Serializable
+    data class Webhooks(
+        val outgoing: Outgoing = Outgoing(),
+        val incoming: Incoming = Incoming(),
+    ) {
+        @Serializable
+        enum class Format {
+            @SerialName("json") JSON,
+            @SerialName("discord") DISCORD,
+        }
+
+        @Serializable
+        enum class AuthType {
+            @SerialName("none") NONE,
+            @SerialName("bearer") BEARER,
+            @SerialName("header") HEADER,
+            @SerialName("basic") BASIC,
+            @SerialName("hmac-sha256") HMAC_SHA256,
+        }
+
+        @Serializable
+        data class Auth(
+            @YamlComment("Authentication method: none, bearer, header, basic, or hmac-sha256.")
+            val type: AuthType = AuthType.NONE,
+            @YamlComment("Token used for bearer or header auth.")
+            val token: String = "",
+            @SerialName("header-name")
+            @YamlComment("Header name used when type is header (e.g. X-API-Key).")
+            val headerName: String = "X-API-Key",
+            @YamlComment("Username for basic auth.")
+            val username: String = "",
+            @YamlComment("Password for basic auth.")
+            val password: String = "",
+            @YamlComment("Shared signing secret for hmac-sha256 (sends X-XaliFriends-Timestamp and X-XaliFriends-Signature: sha256=<hex>).")
+            val secret: String = "",
+        ) {
+            override fun toString(): String = "Auth(type=$type, headerName=$headerName)"
+        }
+
+        @Serializable
+        data class Outgoing(
+            val enabled: Boolean = false,
+            @YamlComment("Destination HTTPS URL (or Discord webhook URL when format is discord).")
+            val url: String = "",
+            @SerialName("allow-insecure-http")
+            @YamlComment("Allow plain http:// URLs (for local/internal services only).")
+            val allowInsecureHttp: Boolean = false,
+            @YamlComment("Payload format: json (structured event payload) or discord (embed message).")
+            val format: Format = Format.JSON,
+            val auth: Auth = Auth(),
+            @YamlComment("Event types to send (empty sends all): request_sent, request_accepted, request_denied, friend_removed, favorite_toggled, setting_toggled, status_changed, friend_jumped.")
+            val events: List<String> = [],
+            @SerialName("timeout-seconds")
+            val timeoutSeconds: Int = 10,
+            @SerialName("max-retries")
+            val maxRetries: Int = 3,
+        )
+
+        @Serializable
+        data class Incoming(
+            val enabled: Boolean = false,
+            @YamlComment("Interface to bind. Keep 127.0.0.1 unless behind a reverse proxy or firewall.")
+            val host: String = "127.0.0.1",
+            val port: Int = 8193,
+            @YamlComment("Required authentication for incoming requests: bearer, header, or hmac-sha256 (none is refused when enabled).")
+            val auth: Auth = Auth(type = AuthType.BEARER),
+            @SerialName("max-timestamp-skew-seconds")
+            @YamlComment("Maximum clock skew accepted for hmac-sha256 X-XaliFriends-Timestamp headers.")
+            val maxTimestampSkewSeconds: Long = 300,
+        )
+    }
 
     @Serializable
     data class Migration(
@@ -209,4 +298,16 @@ data class MainConfig(
         @SerialName("batch-size")
         val batchSize: Int = 1000,
     )
+
+    companion object {
+        /** YAML codec for config.yml without column-80 scalar wrapping. */
+        val YAML: Yaml = Yaml(
+            configuration = YamlConfiguration(
+                strictMode = false,
+                encodeDefaults = true,
+                breakScalarsAt = Int.MAX_VALUE,
+                multiLineStringStyle = MultiLineStringStyle.Literal,
+            ),
+        )
+    }
 }

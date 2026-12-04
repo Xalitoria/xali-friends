@@ -1,3 +1,4 @@
+import com.xalitoria.friends.model.MessagePrivacy
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import kotlinx.coroutines.runBlocking
@@ -7,7 +8,6 @@ import mc.xalitoria.friends.paper.data.db.legacy.LegacyMigration
 import mc.xalitoria.friends.paper.data.db.legacy.LegacyTables
 import mc.xalitoria.friends.paper.data.db.repository.FriendRepository
 import mc.xalitoria.friends.paper.data.db.repository.PlayerRepository
-import mc.xalitoria.friends.paper.data.model.SettingState
 import org.junit.jupiter.api.MethodOrderer
 import org.junit.jupiter.api.Order
 import org.junit.jupiter.api.TestMethodOrder
@@ -43,9 +43,9 @@ class MysqlMigration {
 
         val oldTimer = PlayerRepository.get(old)!!
         assertEquals("OldTimer", oldTimer.name)
-        assertEquals(SettingState.ENABLED, oldTimer.settings.msgs)
+        assertEquals(MessagePrivacy.ENABLED, oldTimer.settings.messages)
         assertEquals(false, oldTimer.settings.invites)
-        assertEquals(true, oldTimer.settings.notifies)
+        assertEquals(true, oldTimer.settings.notifications)
         assertEquals("away", oldTimer.status)
         assertEquals(true, oldTimer.settings.jump)
         assertEquals(false, PlayerRepository.get(friend)!!.settings.jump)
@@ -70,7 +70,7 @@ class MysqlMigration {
         assertEquals("binary(16)", type("xalifriends_friend", "low"))
         assertEquals("binary(16)", type("xalifriends_friend", "high"))
         assertEquals("bigint(20)", type("xalifriends_friend", "since"))
-        assertEquals("tinyint(4)", type("xalifriends_player", "msgs"))
+        assertEquals("tinyint(4)", type("xalifriends_player", "messages"))
         assertEquals(
             "2",
             query("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = 'friends_migration' AND table_name = 'xalifriends_friend' AND column_name IN ('low', 'high') AND seq_in_index = 1"),
