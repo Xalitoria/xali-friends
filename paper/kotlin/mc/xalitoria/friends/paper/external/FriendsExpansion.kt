@@ -1,5 +1,6 @@
 package mc.xalitoria.friends.paper.external
 
+import com.xalitoria.util.message.verbatim
 import com.xalitoria.friends.model.SettingKey
 import mc.xalitoria.friends.paper.XaliFriends
 import mc.xalitoria.friends.paper.data.model.FriendEntry
@@ -54,8 +55,8 @@ class FriendsExpansion(private val plugin: XaliFriends) : PlaceholderExpansion()
             key == "friends" -> snapshot.friends.size.toString()
             key == "online" -> snapshot.friends.count { view.isOnline(viewer, it.profile) }.toString()
             key == "requests" -> snapshot.requests.size.toString()
-            key == "status" -> view.status(snapshot.profile)
-            key == "status_raw" -> snapshot.profile.status.orEmpty()
+            key == "status" -> status(snapshot.profile)
+            key == "status_raw" -> snapshot.profile.status?.verbatim().orEmpty()
             key.startsWith("setting_") && key.endsWith("_state") ->
                 SettingKey.of(key.removePrefix("setting_").removeSuffix("_state"))?.let(snapshot.settings::stateOf)
             key.startsWith("setting_") ->
@@ -65,6 +66,12 @@ class FriendsExpansion(private val plugin: XaliFriends) : PlaceholderExpansion()
             else -> null
         }
     }
+
+    /**
+     * What [profile] says they are up to, or `words.no-status`. A player typed it, and what asks for a placeholder may read tags in it,
+     * so it carries no formatting of its own.
+     */
+    private fun status(profile: Profile): String = profile.status?.verbatim() ?: plugin.messages.words.noStatus
 
     private fun isMenu(key: String): Boolean = MENU_KEYS.any { key.startsWith(it) }
 
@@ -124,7 +131,7 @@ class FriendsExpansion(private val plugin: XaliFriends) : PlaceholderExpansion()
         return when (field) {
             "name" -> friend.name
             "uuid" -> friend.uuid.toString()
-            "status" -> view.status(friend)
+            "status" -> status(friend)
             "online" -> view.isOnline(viewer, friend).toString()
             "state" -> view.onlineWord(view.isOnline(viewer, friend))
             "seen" -> if (view.isOnline(viewer, friend)) view.online(friend, viewer) else view.lastSeen(friend)

@@ -262,7 +262,7 @@ nobody has asked for ten minutes. The ones about the menu (`page_`, `pages_`, `h
 | Placeholder | Meaning |
 |---|---|
 | `name` | The player's own name. |
-| `friends`, `online`, `requests` | Counts. `status` is the player's own status (`words.no-status` when unset); `status_raw` is empty when unset. |
+| `friends`, `online`, `requests` | Counts. `status` is the player's own status (`words.no-status` when unset); `status_raw` is empty when unset. A status carries no colors or tags of its own, here and in `friend_<n>_status`: a player typed it. |
 | `page_friends`, `pages_friends`, `page_requests`, `pages_requests` | The page a legacy menu is on, and how many there are. |
 | `has_next_friends`, `has_previous_friends`, `has_next_requests`, `has_previous_requests` | `true` or `false` (for legacy menus). |
 | `setting_invites`, `setting_notifications`, `setting_messages`, `setting_lastseen`, `setting_jump`, `setting_server` | A setting as a word (from `words` in the language file); shorthands (`invs`/`inv`, `notifs`/`notify`, `msgs`/`msg`) are also accepted. With `_state` appended (`setting_messages_state`): fixed machine values (`on`/`off`, and `everyone`/`friends`/`nobody` for `messages`). |
