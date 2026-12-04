@@ -54,14 +54,14 @@ class Presentation(private val plugin: FriendsRuntime) {
     /** "Online", and where when that is known. */
     fun online(friend: Profile, viewer: Player? = null): String {
         val server = server(friend, viewer)
-        return if (server.isEmpty()) words.online else "${words.online} ${words.onServer(server)}"
+        return if (server.isEmpty()) words.online else "${words.online} ${words.onServer(plugin.filler, server)}"
     }
 
     fun onlineWord(online: Boolean): String = if (online) words.online else words.offline
 
     /** "Last seen: <date>", or that it's hidden when the friend chose to hide it. */
     fun lastSeen(friend: Profile): String =
-        if (friend.settings.showLastSeen) words.lastSeen(date(friend.lastSeen)) else words.lastSeenHidden
+        if (friend.settings.showLastSeen) words.lastSeen(plugin.filler, date(friend.lastSeen)) else words.lastSeenHidden
 
     /** Just the last-seen date (or `words.hidden` when hidden, `words.never` when never recorded). */
     fun lastSeenDate(friend: Profile): String =

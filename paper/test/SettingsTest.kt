@@ -1,3 +1,4 @@
+import com.xalitoria.util.message.SafeFiller
 import com.xalitoria.friends.config.MessageConfig
 import com.xalitoria.friends.model.MessagePrivacy
 import com.xalitoria.friends.model.SettingKey
@@ -121,7 +122,7 @@ class SettingsTest {
         val custom = MessageConfig(
             commands = MessageConfig.Commands(
                 noPermission = "{#15803D>}&lFRIENDS{#4ADE80<} &8| &cYou don't have permission to use this command.",
-                unknownSetting = "{#15803D>}&lFRIENDS{#4ADE80<} &8| &cUnknown setting '{0}'. Available settings: invites, notifications, messages, lastseen, jump, server.",
+                unknownSetting = "{#15803D>}&lFRIENDS{#4ADE80<} &8| &cUnknown setting '{setting}'. Available settings: invites, notifications, messages, lastseen, jump, server.",
             ),
         )
         val encoded = MessageConfig.encode(custom)
@@ -134,13 +135,13 @@ class SettingsTest {
         val yaml = """
             friend:
               request:
-                to-sender: "Friend request sent to {0}."
+                to-sender: "Friend request sent to {player}."
                 to-target: |-
-                  &a{0} &chas sent you a friend request.
-                    <click:run_command:"/friend accept {0}">&a&l[ACCEPT]</click> <click:run_command:"/friend deny {0}">&c&l[DENY]</click>
+                  &a{player} &chas sent you a friend request.
+                    <click:run_command:"/friend accept {player}">&a&l[ACCEPT]</click> <click:run_command:"/friend deny {player}">&c&l[DENY]</click>
         """.trimIndent()
         val decoded = MessageConfig.decode(yaml)
-        val rendered = decoded.friend.received("Alice")!!.toComponent()
+        val rendered = decoded.friend.received(SafeFiller(java.util.Locale.US), "Alice")!!.toComponent()
         val plain = PLAIN.serialize(rendered)
         assertTrue("Alice has sent you a friend request." in plain, plain)
         assertTrue("[ACCEPT]" in plain, plain)
@@ -169,7 +170,7 @@ class SettingsTest {
             val langFile = dir.resolve("en-us.yml")
             val oldLegacy = """
                 friend:
-                  accepted: "&aYou are now friends with {0}."
+                  accepted: "&aYou are now friends with {player}."
             """.trimIndent() + "\n"
             langFile.writeText(oldLegacy)
 

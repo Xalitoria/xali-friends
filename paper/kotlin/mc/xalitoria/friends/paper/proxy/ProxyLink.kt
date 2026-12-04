@@ -6,7 +6,6 @@ import com.xalitoria.friends.protocol.Protocol
 import com.xalitoria.util.bukkit.seesVanished
 import com.xalitoria.util.message.fail
 import com.xalitoria.util.message.info
-import com.xalitoria.util.message.verbatim
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import mc.xalitoria.friends.paper.XaliFriends
@@ -114,12 +113,11 @@ class ProxyLink(private val plugin: XaliFriends, val secret: String) : PluginMes
         val player = plugin.server.getPlayer(result.player) ?: return
         val friend = jumping.remove(result.player) ?: return
         val msg = plugin.messages.friend
-        val safeFriend = friend.verbatim()
         when (result.status) {
-            Message.JumpResult.Status.SENT -> player info msg.jumping(safeFriend, displayName(result.server).verbatim())
-            Message.JumpResult.Status.OFFLINE -> player fail msg.jumpOffline(safeFriend)
-            Message.JumpResult.Status.SAME_SERVER -> player info msg.jumpSame(safeFriend)
-            Message.JumpResult.Status.UNAVAILABLE -> player fail msg.jumpFailed(safeFriend)
+            Message.JumpResult.Status.SENT -> player info msg.jumping(plugin.filler, friend, displayName(result.server))
+            Message.JumpResult.Status.OFFLINE -> player fail msg.jumpOffline(plugin.filler, friend)
+            Message.JumpResult.Status.SAME_SERVER -> player info msg.jumpSame(plugin.filler, friend)
+            Message.JumpResult.Status.UNAVAILABLE -> player fail msg.jumpFailed(plugin.filler, friend)
         }
     }
 

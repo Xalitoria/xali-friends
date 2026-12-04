@@ -9,6 +9,7 @@ import com.xalitoria.friends.model.SettingKey
 import com.xalitoria.util.bukkit.CommandResult
 import com.xalitoria.util.bukkit.hasAnyPermission
 import com.xalitoria.util.bukkit.suggestMatching
+import com.xalitoria.util.message.PageMeta
 import com.xalitoria.util.message.LocalizedPlaceholders
 import com.xalitoria.util.message.Placeholderable
 import com.xalitoria.util.message.fail
@@ -67,13 +68,13 @@ class FriendCommand(private val plugin: FriendsRuntime) {
         .executes { ctx ->
             val sender = ctx.source.sender
             if (sender !is Player) {
-                sender send cmdMsg.help("friend", admin = hasAdmin(sender))
+                sender send cmdMsg.help(plugin.filler, "friend", admin = hasAdmin(sender))
                 CommandResult.PASS()
             } else run(ctx) { player -> openMenu(player) }
         }
         .then(Commands.literal("help").executes { ctx ->
             val sender = ctx.source.sender
-            sender send cmdMsg.help("friend", admin = hasAdmin(sender))
+            sender send cmdMsg.help(plugin.filler, "friend", admin = hasAdmin(sender))
             CommandResult.PASS()
         })
         .then(Commands.literal("menu")
@@ -128,7 +129,7 @@ class FriendCommand(private val plugin: FriendsRuntime) {
                             val raw = StringArgumentType.getString(ctx, "state")
                             val parsed = SettingKey.parseBoolean(raw)
                             if (parsed == null) {
-                                player fail cmdMsg.invalidValue(raw.verbatim(), "favorite", SettingKey.BOOLEAN_SUGGESTIONS.joinToString("|"))
+                                player fail cmdMsg.invalidValue(plugin.filler, raw, "favorite", SettingKey.BOOLEAN_SUGGESTIONS.joinToString("|"))
                                 CommandResult.PASS()
                             } else run(ctx) { actor -> plugin.service.favorite(actor, name, parsed) }
                         },
@@ -140,7 +141,7 @@ class FriendCommand(private val plugin: FriendsRuntime) {
         .requires { it.sender.hasPermission(Permissions.FRIEND) }
         .executes { ctx ->
             val sender = guard(ctx) ?: return@executes CommandResult.PASS()
-            sender info cmdMsg.toggleUsage("friend")
+            sender info cmdMsg.toggleUsage(plugin.filler, "friend")
             CommandResult.PASS()
         }
         .then(
@@ -151,7 +152,7 @@ class FriendCommand(private val plugin: FriendsRuntime) {
                     val name = StringArgumentType.getString(ctx, "setting")
                     val key = SettingKey.of(name)
                     if (key == null) {
-                        player fail cmdMsg.unknownSetting(name.verbatim())
+                        player fail cmdMsg.unknownSetting(plugin.filler, name)
                         CommandResult.PASS()
                     } else run(ctx) { actor -> plugin.service.toggle(actor, key) }
                 }
@@ -168,7 +169,7 @@ class FriendCommand(private val plugin: FriendsRuntime) {
                             val rawValue = StringArgumentType.getString(ctx, "value")
                             val key = SettingKey.of(name)
                             if (key == null) {
-                                player fail cmdMsg.unknownSetting(name.verbatim())
+                                player fail cmdMsg.unknownSetting(plugin.filler, name)
                                 CommandResult.PASS()
                             } else run(ctx) { actor -> plugin.service.toggle(actor, key, rawValue) }
                         },
@@ -178,7 +179,7 @@ class FriendCommand(private val plugin: FriendsRuntime) {
     private fun admin(): LiteralArgumentBuilder<CommandSourceStack> = Commands.literal("admin")
         .requires { hasAdmin(it.sender) }
         .executes { ctx ->
-            ctx.source.sender send cmdMsg.help("friend", admin = true)
+            ctx.source.sender send cmdMsg.help(plugin.filler, "friend", admin = true)
             CommandResult.PASS()
         }
         .then(Commands.literal("reload")
@@ -191,7 +192,7 @@ class FriendCommand(private val plugin: FriendsRuntime) {
                         sender pass cmdMsg.reload.pass
                     } catch (e: Exception) {
                         plugin.log.fail("Failed to reload XaliFriends configuration", e)
-                        sender fail cmdMsg.reload.fail(e.message.orEmpty().verbatim())
+                        sender fail cmdMsg.reload.fail(plugin.filler, e.message.orEmpty())
                     }
                 }
             }
@@ -253,12 +254,12 @@ class FriendCommand(private val plugin: FriendsRuntime) {
                 "vanilla" -> MainConfig.Gui.Style.VANILLA
                 "nexo" -> MainConfig.Gui.Style.NEXO
                 else -> {
-                    sender fail cmdMsg.menus.badStyle(styleName.verbatim())
+                    sender fail cmdMsg.menus.badStyle(plugin.filler, styleName)
                     return@runAdmin
                 }
             }
             if (name != null && name !in DefaultMenus.all(style)) {
-                sender fail cmdMsg.menus.unknown(name.verbatim(), DefaultMenus.all(style).keys.joinToString())
+                sender fail cmdMsg.menus.unknown(plugin.filler, name, DefaultMenus.all(style).keys.joinToString())
                 return@runAdmin
             }
             val written = hook.resetMenus(style, name)
@@ -268,7 +269,7 @@ class FriendCommand(private val plugin: FriendsRuntime) {
                 hook.registerMenus()
                 plugin.runOwned(sender) {
                     if (written.isEmpty()) sender info cmdMsg.menus.current
-                    else sender pass cmdMsg.menus.written(written.joinToString(), style.name.lowercase())
+                    else sender pass cmdMsg.menus.written(plugin.filler, written.joinToString(), style.name.lowercase())
                 }
             }
         }
@@ -279,11 +280,11 @@ class FriendCommand(private val plugin: FriendsRuntime) {
         val menu = plugin.menu
         if (menu != null && menu.hasMenu()) menu.open(player)
         else if (plugin.config.data.gui.enabled) player fail msg.noMenu
-        else player send cmdMsg.help("friend", admin = hasAdmin(player))
+        else player send cmdMsg.help(plugin.filler, "friend", admin = hasAdmin(player))
     }
 
     internal fun statusHint(player: Player) {
-        player info msg.statusHint(FriendService.MAX_STATUS)
+        player info msg.statusHint(plugin.filler, FriendService.MAX_STATUS)
     }
 
     internal suspend fun list(player: Player, page: Int) {
@@ -293,7 +294,7 @@ class FriendCommand(private val plugin: FriendsRuntime) {
         val pager = plugin.listings.pagerOf(rows, page, plugin.config.data.friends.perPage)
         player send msg.list.setPlaceholders(pager).trimEnd('\n', '\r')
         if (pager.currentPage < pager.totalPages) {
-            player send pager.setPlaceholders(msg.pageFooter("friend list", pager.currentPage + 1))
+            player send msg.pageFooter(plugin.filler, PageMeta.of(pager), "friend list")
         }
     }
 
@@ -304,7 +305,7 @@ class FriendCommand(private val plugin: FriendsRuntime) {
         val pager = plugin.listings.pagerOf(rows, page, plugin.config.data.friends.perPage)
         player send msg.requests.setPlaceholders(pager).trimEnd('\n', '\r')
         if (pager.currentPage < pager.totalPages) {
-            player send pager.setPlaceholders(msg.pageFooter("friend requests", pager.currentPage + 1))
+            player send msg.pageFooter(plugin.filler, PageMeta.of(pager), "friend requests")
         }
     }
 
@@ -321,7 +322,7 @@ class FriendCommand(private val plugin: FriendsRuntime) {
             val online = plugin.presentation.isOnline(viewer, entry.profile)
             val detail = if (online) plugin.presentation.online(entry.profile, viewer) else plugin.presentation.lastSeen(entry.profile)
             return LocalizedPlaceholders()
-                .with("marker" to marker, "name" to name, "detail" to detail, "0" to marker, "1" to name, "2" to detail)
+                .with("marker" to marker, "name" to name, "detail" to detail)
                 .fill(message, prefix)
         }
     }
@@ -334,7 +335,7 @@ class FriendCommand(private val plugin: FriendsRuntime) {
             val name = request.profile.name.verbatim()
             val date = plugin.presentation.date(request.date)
             return LocalizedPlaceholders()
-                .with("name" to name, "date" to date, "0" to name, "1" to date)
+                .with("name" to name, "date" to date)
                 .fill(message, prefix)
         }
     }

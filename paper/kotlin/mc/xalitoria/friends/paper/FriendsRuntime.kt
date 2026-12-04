@@ -1,5 +1,7 @@
 package mc.xalitoria.friends.paper
 
+import com.xalitoria.util.message.SafeFiller
+import com.xalitoria.util.message.localeOf
 import com.xalitoria.friends.config.MessageConfig
 import com.xalitoria.util.config.YamlFile
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +31,9 @@ interface FriendsRuntime {
     val scope: CoroutineScope
     val config: YamlFile<MainConfig>
     val messages: MessageConfig
+
+    /** Fills the `{name}`s of [messages], writing numbers the way the language does. */
+    val filler: SafeFiller get() = SafeFiller(localeOf(config.data.language))
     val cache: FriendCache
     val service: FriendService
     val presentation: Presentation

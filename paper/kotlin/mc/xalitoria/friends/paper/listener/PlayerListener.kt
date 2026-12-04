@@ -73,8 +73,8 @@ class PlayerListener(private val plugin: XaliFriends) : Listener {
         val snapshot = plugin.cache.get(player.uniqueId) ?: return
         val counts = plugin.config.data.notifications
         val onlineFriends = snapshot.friends.count { plugin.presentation.isOnline(player, it.profile) }
-        if (onlineFriends > 0 && onlineFriends >= counts.onlineFriendsMinimum) player send notifications.onlineFriends(onlineFriends)
-        if (snapshot.requests.isNotEmpty() && snapshot.requests.size >= counts.requestsMinimum) player send notifications.waitingRequests(snapshot.requests.size)
+        if (onlineFriends > 0 && onlineFriends >= counts.onlineFriendsMinimum) player send notifications.onlineFriends(plugin.filler, onlineFriends)
+        if (snapshot.requests.isNotEmpty() && snapshot.requests.size >= counts.requestsMinimum) player send notifications.waitingRequests(plugin.filler, snapshot.requests.size)
         debug("{0} joined with {1} friends and {2} requests", player.name, snapshot.friends.size, snapshot.requests.size)
     }
 

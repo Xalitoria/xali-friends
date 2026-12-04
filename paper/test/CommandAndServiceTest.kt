@@ -376,7 +376,7 @@ class CommandAndServiceTest {
                 header: "Friends {current_page}/{last_page} (total {elements}, per {per_page})"
                 element: "#{line} {marker} {name} - {detail}"
                 footer: "--- Page {current_page} of {last_page} ---"
-              page-footer: "Next: /{0} {1} ({current_page}/{last_page})"
+              page-footer: "Next: /{command} {next_page} ({current_page}/{last_page})"
             """.trimIndent(),
         )
         alice.clear()
@@ -589,7 +589,7 @@ class CommandAndServiceTest {
                 false: null
             notifications:
               presence:
-                true: "{0} arrived."
+                true: "{player} arrived."
                 false: null
             """.trimIndent(),
         )

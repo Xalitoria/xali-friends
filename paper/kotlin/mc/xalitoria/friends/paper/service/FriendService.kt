@@ -4,11 +4,9 @@ import com.xalitoria.friends.model.SettingKey
 import com.xalitoria.friends.protocol.Message.Notify
 import com.xalitoria.util.bukkit.seesVanished
 import com.xalitoria.util.message.fail
-import com.xalitoria.util.message.formatArgs
 import com.xalitoria.util.message.info
 import com.xalitoria.util.message.pass
 import com.xalitoria.util.message.send
-import com.xalitoria.util.message.verbatim
 import com.xalitoria.util.serial.message.Recipient
 import com.xalitoria.util.serial.message.toSender
 import com.xalitoria.util.serial.message.toTarget
@@ -46,17 +44,17 @@ class FriendService(private val plugin: FriendsRuntime) {
 
     suspend fun add(actor: Player, target: String) = withTarget(actor, target) { me, other ->
         val ownSide = cache.get(actor.uniqueId) ?: return@withTarget
-        val safeOther = other.name.verbatim()
+        val otherName = other.name
         when {
             other.uuid in ownSide.friendIds || FriendRepository.areFriends(actor.uniqueId, other.uuid) ->
-                actor.fail(msg.alreadyFriends(safeOther))
+                actor.fail(msg.alreadyFriends(plugin.filler, otherName))
             ownSide.requests.any { it.profile.uuid == other.uuid } ||
                 FriendRepository.hasRequest(actor.uniqueId, other.uuid, plugin.requestCutoff()) ->
-                actor.fail(msg.alreadyReceived(safeOther))
+                actor.fail(msg.alreadyReceived(plugin.filler, otherName))
             FriendRepository.hasRequest(other.uuid, actor.uniqueId, plugin.requestCutoff()) ->
-                actor.fail(msg.alreadyRequested(safeOther))
-            atLimit(actor, ownSide) -> actor.fail(msg.friendLimit(limitOf(actor) ?: 0))
-            !other.settings.invites -> actor.fail(msg.invitesOff(safeOther))
+                actor.fail(msg.alreadyRequested(plugin.filler, otherName))
+            atLimit(actor, ownSide) -> actor.fail(msg.friendLimit(plugin.filler, limitOf(actor) ?: 0))
+            !other.settings.invites -> actor.fail(msg.invitesOff(plugin.filler, otherName))
             else -> {
                 if (fireCanceled(FriendRequestSendEvent(actor, other.uuid, other.name))) return@withTarget
                 FriendRepository.addRequest(actor.uniqueId, other.uuid)
@@ -71,9 +69,9 @@ class FriendService(private val plugin: FriendsRuntime) {
 
     suspend fun remove(actor: Player, target: String) = withTarget(actor, target) { me, other ->
         val ownSide = cache.get(actor.uniqueId)
-        val safeOther = other.name.verbatim()
+        val otherName = other.name
         if (ownSide != null && other.uuid !in ownSide.friendIds && !FriendRepository.areFriends(actor.uniqueId, other.uuid)) {
-            return@withTarget actor.fail(msg.notFriends(safeOther))
+            return@withTarget actor.fail(msg.notFriends(plugin.filler, otherName))
         }
         if (fireCanceled(FriendRemoveEvent(actor, other.uuid, other.name))) return@withTarget
         if (FriendRepository.remove(actor.uniqueId, other.uuid)) {
@@ -82,19 +80,19 @@ class FriendService(private val plugin: FriendsRuntime) {
             tell(Notify.Kind.REMOVED, other.uuid, me)
             plugin.redis?.publish(RedisFriendEvent.REMOVED, me.uuid, me.name, other.uuid)
             plugin.webhooks?.emit("friend_removed", me.uuid.toString(), me.name, other.uuid.toString(), other.name)
-        } else actor.fail(msg.notFriends(safeOther))
+        } else actor.fail(msg.notFriends(plugin.filler, otherName))
     }
 
     suspend fun accept(actor: Player, target: String) = withTarget(actor, target) { me, other ->
         val ownSide = cache.get(actor.uniqueId) ?: return@withTarget
-        val safeOther = other.name.verbatim()
+        val otherName = other.name
         when {
             other.uuid in ownSide.friendIds || FriendRepository.areFriends(actor.uniqueId, other.uuid) ->
-                actor.fail(msg.alreadyFriends(safeOther))
+                actor.fail(msg.alreadyFriends(plugin.filler, otherName))
             ownSide.requests.none { it.profile.uuid == other.uuid } &&
                 !FriendRepository.hasRequest(actor.uniqueId, other.uuid, plugin.requestCutoff()) ->
-                actor.fail(msg.noRequest(safeOther))
-            atLimit(actor, ownSide) -> actor.fail(msg.friendLimit(limitOf(actor) ?: 0))
+                actor.fail(msg.noRequest(plugin.filler, otherName))
+            atLimit(actor, ownSide) -> actor.fail(msg.friendLimit(plugin.filler, limitOf(actor) ?: 0))
             else -> {
                 if (fireCanceled(FriendRequestAcceptEvent(actor, other.uuid, other.name))) return@withTarget
                 if (FriendRepository.accept(actor.uniqueId, other.uuid)) {
@@ -103,18 +101,18 @@ class FriendService(private val plugin: FriendsRuntime) {
                     tell(Notify.Kind.ACCEPTED, other.uuid, me)
                     plugin.redis?.publish(RedisFriendEvent.ACCEPTED, me.uuid, me.name, other.uuid)
                     plugin.webhooks?.emit("request_accepted", me.uuid.toString(), me.name, other.uuid.toString(), other.name)
-                } else actor.fail(msg.noRequest(safeOther))
+                } else actor.fail(msg.noRequest(plugin.filler, otherName))
             }
         }
     }
 
     suspend fun deny(actor: Player, target: String) = withTarget(actor, target) { me, other ->
         val ownSide = cache.get(actor.uniqueId)
-        val safeOther = other.name.verbatim()
+        val otherName = other.name
         if (ownSide != null && ownSide.requests.none { it.profile.uuid == other.uuid } &&
             !FriendRepository.hasRequest(actor.uniqueId, other.uuid, plugin.requestCutoff())
         ) {
-            return@withTarget actor.fail(msg.noRequest(safeOther))
+            return@withTarget actor.fail(msg.noRequest(plugin.filler, otherName))
         }
         if (fireCanceled(FriendRequestDenyEvent(actor, other.uuid, other.name))) return@withTarget
         if (FriendRepository.deny(actor.uniqueId, other.uuid)) {
@@ -123,7 +121,7 @@ class FriendService(private val plugin: FriendsRuntime) {
             tell(Notify.Kind.DENIED, other.uuid, me)
             plugin.redis?.publish(RedisFriendEvent.DENIED, me.uuid, me.name, other.uuid)
             plugin.webhooks?.emit("request_denied", me.uuid.toString(), me.name, other.uuid.toString(), other.name)
-        } else actor.fail(msg.noRequest(safeOther))
+        } else actor.fail(msg.noRequest(plugin.filler, otherName))
     }
 
     /** `accept all` and `deny all`: answers each request that is waiting. */
@@ -135,7 +133,7 @@ class FriendService(private val plugin: FriendsRuntime) {
             if (accept) {
                 val current = cache.get(actor.uniqueId)
                 if (current != null && atLimit(actor, current)) {
-                    actor.fail(msg.friendLimit(limitOf(actor) ?: 0))
+                    actor.fail(msg.friendLimit(plugin.filler, limitOf(actor) ?: 0))
                     return
                 }
                 accept(actor, request.profile.uuid.toString())
@@ -146,26 +144,26 @@ class FriendService(private val plugin: FriendsRuntime) {
     }
 
     suspend fun favorite(actor: Player, target: String, state: Boolean? = null) = withTarget(actor, target) { me, other ->
-        val safeOther = other.name.verbatim()
+        val otherName = other.name
         repeat(2) {
             val current = FriendRepository.favoriteState(actor.uniqueId, other.uuid)
-                ?: return@withTarget actor.fail(msg.notFriends(safeOther))
+                ?: return@withTarget actor.fail(msg.notFriends(plugin.filler, otherName))
             val desired = state ?: !current
             if (desired == current) {
-                if (desired) actor.info(msg.favoriteAlready(safeOther)) else actor.info(msg.favoriteNot(safeOther))
+                if (desired) actor.info(msg.favoriteAlready(plugin.filler, otherName)) else actor.info(msg.favoriteNot(plugin.filler, otherName))
                 return@withTarget
             }
             if (fireCanceled(FriendFavoriteToggleEvent(actor, other.uuid, other.name, desired))) return@withTarget
             if (FriendRepository.setFavoriteIf(actor.uniqueId, other.uuid, expected = current, desired = desired)) {
                 reload(actor.uniqueId)
-                actor send msg.favorite(desired, safeOther)
+                actor send msg.favorite(plugin.filler, desired, otherName)
                 plugin.redis?.publish(RedisFriendEvent.PROFILE_UPDATED, me.uuid, me.name)
                 plugin.webhooks?.emit("favorite_toggled", me.uuid.toString(), me.name, other.uuid.toString(), other.name, desired.toString())
                 return@withTarget
             }
         }
         reload(actor.uniqueId)
-        if (!FriendRepository.areFriends(actor.uniqueId, other.uuid)) actor.fail(msg.notFriends(safeOther))
+        if (!FriendRepository.areFriends(actor.uniqueId, other.uuid)) actor.fail(msg.notFriends(plugin.filler, otherName))
         else actor.fail(plugin.messages.commands.unexpectedError)
     }
 
@@ -177,7 +175,7 @@ class FriendService(private val plugin: FriendsRuntime) {
         } else {
             stored.withValue(key, rawValue)
                 ?: return actor.fail(
-                    plugin.messages.commands.invalidValue(rawValue.verbatim(), key.key, key.suggestedValues().joinToString("|")),
+                    plugin.messages.commands.invalidValue(plugin.filler, rawValue, key.key, key.suggestedValues().joinToString("|")),
                 )
         }
         val oldState = stored.stateOf(key)
@@ -197,7 +195,7 @@ class FriendService(private val plugin: FriendsRuntime) {
     }
 
     private fun sendToggleFeedback(actor: Player, key: SettingKey, settings: com.xalitoria.friends.model.Settings) {
-        if (key == SettingKey.MESSAGES) actor pass msg.toggleMessages(view.messages(settings.messages))
+        if (key == SettingKey.MESSAGES) actor pass msg.toggleMessages(plugin.filler, view.messages(settings.messages))
         else actor send msg.toggle(key, settings.isEnabled(key))
     }
 
@@ -214,14 +212,13 @@ class FriendService(private val plugin: FriendsRuntime) {
                 if (found.uuid == actor.uniqueId) return actor.fail(msg.self)
                 if (FriendRepository.areFriends(actor.uniqueId, found.uuid)) found else null
             }
-            ?: return actor.fail(msg.notFriends(target.verbatim()))
+            ?: return actor.fail(msg.notFriends(plugin.filler, target))
         val name = friendProfile.name
-        val safeName = name.verbatim()
         val server = if (view.isOnline(actor, friendProfile)) link.serverOf(friendProfile.uuid, actor) else null
         when {
-            server == null -> actor.fail(msg.jumpOffline(safeName))
-            !friendProfile.settings.jump -> actor.fail(msg.jumpDenied(safeName))
-            server == link.serverOf(actor.uniqueId) -> actor.info(msg.jumpSame(safeName))
+            server == null -> actor.fail(msg.jumpOffline(plugin.filler, name))
+            !friendProfile.settings.jump -> actor.fail(msg.jumpDenied(plugin.filler, name))
+            server == link.serverOf(actor.uniqueId) -> actor.info(msg.jumpSame(plugin.filler, name))
             else -> {
                 if (fireCanceled(FriendJumpEvent(actor, friendProfile.uuid, name, server))) return
                 link.jump(actor, friendProfile.uuid, name)
@@ -242,7 +239,7 @@ class FriendService(private val plugin: FriendsRuntime) {
     /** Tells the players on this server who are friends with [uuid] that they [joined] the network (or the server, with no proxy plugin) or left it. */
     fun announce(uuid: UUID, name: String, joined: Boolean, hiddenFrom: Set<UUID> = emptySet(), vanished: Boolean = false) {
         val local = plugin.bukkitServer.getPlayer(uuid)
-        val line = plugin.messages.notifications.presence(joined, name.verbatim())
+        val line = plugin.messages.notifications.presence(plugin.filler, joined, name)
         val async = !plugin.bukkitServer.isPrimaryThread
         for (online in plugin.bukkitServer.onlinePlayers) {
             if (online.uniqueId == uuid || online.uniqueId in hiddenFrom) continue
@@ -286,15 +283,10 @@ class FriendService(private val plugin: FriendsRuntime) {
         }
     }
 
-    /** Sends [Recipient.toSender] to [actor], filling `{0}`, `{sender_name}`, `{target_name}` and any relational player placeholders on [actor]'s region thread. */
+    /** Sends [Recipient.toSender] to [actor], filling `{player}`, `{sender_name}`, `{target_name}` and any relational player placeholders on [actor]'s region thread. */
     private fun sendToSender(recipient: Recipient, actor: Player, other: Profile) {
         val template = recipient.toSender ?: return
-        val safeActor = actor.name.verbatim()
-        val safeOther = other.name.verbatim()
-        val prefilled = template
-            .replace("{sender_name}", safeActor)
-            .replace("{target_name}", safeOther)
-            .formatArgs(safeOther)
+        val prefilled = plugin.filler.fill(template, "player" to other.name, "sender_name" to actor.name, "target_name" to other.name)
         if (!prefilled.contains("{sender_") && !prefilled.contains("{target_") && !prefilled.contains("%")) {
             actor pass prefilled
             return
@@ -306,7 +298,7 @@ class FriendService(private val plugin: FriendsRuntime) {
         }
     }
 
-    /** Sends [Recipient.toTarget] to [target], filling `{0}`, `{sender_name}`, `{target_name}` and any relational player placeholders on [target]'s region thread. */
+    /** Sends [Recipient.toTarget] to [target], filling `{player}`, `{sender_name}`, `{target_name}` and any relational player placeholders on [target]'s region thread. */
     private fun sendToTarget(
         recipient: Recipient,
         target: Player,
@@ -315,12 +307,7 @@ class FriendService(private val plugin: FriendsRuntime) {
         deliver: (Player, String) -> Unit,
     ) {
         val template = recipient.toTarget ?: return
-        val safeFrom = fromName.verbatim()
-        val safeTarget = target.name.verbatim()
-        val prefilled = template
-            .replace("{sender_name}", safeFrom)
-            .replace("{target_name}", safeTarget)
-            .formatArgs(safeFrom)
+        val prefilled = plugin.filler.fill(template, "player" to fromName, "sender_name" to fromName, "target_name" to target.name)
         if (!prefilled.contains("{sender_") && !prefilled.contains("{target_") && !prefilled.contains("%")) {
             deliver(target, prefilled)
             return
@@ -335,16 +322,16 @@ class FriendService(private val plugin: FriendsRuntime) {
     /** Sets what [actor] is up to; an empty [text] clears it. */
     suspend fun status(actor: Player, text: String) {
         val initial = text.trim()
-        if (initial.length > MAX_STATUS) return actor.fail(msg.statusTooLong(MAX_STATUS))
+        if (initial.length > MAX_STATUS) return actor.fail(msg.statusTooLong(plugin.filler, MAX_STATUS))
         val oldStatus = (cache.get(actor.uniqueId) ?: cache.load(actor.uniqueId))?.profile?.status.orEmpty()
         if (initial.isEmpty() && oldStatus.isEmpty()) return actor.info(msg.statusEmpty)
         val event = FriendStatusChangeEvent(actor, oldStatus, initial)
         if (fireCanceled(event)) return
         val status = event.getNewStatus().trim()
-        if (status.length > MAX_STATUS) return actor.fail(msg.statusTooLong(MAX_STATUS))
+        if (status.length > MAX_STATUS) return actor.fail(msg.statusTooLong(plugin.filler, MAX_STATUS))
         PlayerRepository.setStatus(actor.uniqueId, status)
         reload(actor.uniqueId)
-        if (status.isEmpty()) actor.pass(msg.statusRemoved) else actor.pass(msg.statusUpdated(status.verbatim()))
+        if (status.isEmpty()) actor.pass(msg.statusRemoved) else actor.pass(msg.statusUpdated(plugin.filler, status))
         plugin.redis?.publish(RedisFriendEvent.PROFILE_UPDATED, actor.uniqueId, actor.name)
         plugin.webhooks?.emit("status_changed", actor.uniqueId.toString(), actor.name, detail = status)
     }
@@ -377,7 +364,7 @@ class FriendService(private val plugin: FriendsRuntime) {
         if (isSelf(actor, target)) return actor.fail(msg.self)
         val own = (cache.get(actor.uniqueId) ?: cache.load(actor.uniqueId))?.profile
             ?: return actor.fail(plugin.messages.commands.unexpectedError)
-        val other = PlayerRepository.find(target) ?: return actor.fail(msg.targetInvalid(target.verbatim()))
+        val other = PlayerRepository.find(target) ?: return actor.fail(msg.targetInvalid(plugin.filler, target))
         if (other.uuid == own.uuid) return actor.fail(msg.self)
         block(own, other)
     }

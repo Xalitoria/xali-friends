@@ -147,17 +147,28 @@ go to someone who is offline.
 
 Messages in `language/<language>.yml` support legacy `&` codes, hex (`&#RRGGBB`, `&x&R&R&G&G&B&B`), named colors
 (`{#gold}`), CMI gradients (`{#15803D>}text{#4ADE80<}`) and MiniMessage tags (such as
-`<click:run_command:"/friend accept {0}">&a&l[ACCEPT]</click>`), rendered through `util/color` the same way XaliChat
+`<click:run_command:"/friend accept {player}">&a&l[ACCEPT]</click>`), rendered through `util/color` the same way XaliChat
 does. Multi-line entries use YAML literal blocks (`|-`), and structured entries use `com.xalitoria.util.serial.message`:
 
 - `Recipient` (`to-sender` / `to-target`, either nullable to silence a side) for `friend.request`, `friend.accepted`,
-  `friend.denied`, and `friend.removed` — supports `{0}` plus relational `{sender_name}` / `{target_name}` (and Paper
+  `friend.denied`, and `friend.removed` — supports `{player}` (the other player) plus relational `{sender_name}` / `{target_name}` (and Paper
   `{sender_*}` / `{target_*}` placeholders when both players are on the same server).
 - `State` (`true` green / `false` red, either nullable to silence) for `friend.favorite`, the boolean `friend.toggle-*`
   settings, `notifications.presence`, and `words.toggle`.
 - `StringList` (`header`, `element`, optional `footer`) paired with `Pager` for `friend.list` and `friend.requests` —
   headers/footers support `{current_page}`, `{last_page}`, `{per_page}`, `{elements}`, and elements support `{line}`,
-  `{marker}`, `{name}`, `{detail}`, `{date}` (plus legacy `{0}`, `{1}`, `{2}`).
+  `{marker}`, `{name}`, `{detail}`, `{date}`.
+
+A message names its values, and the comment above it in the language file lists the names it takes: `You are already friends with
+{player}.` A translation can use them in any order. `{count|number}` writes a number in the language's digits and
+`{count|plural:friend,friends}` picks a form, see "Filling a message" in the [util README](../util/README.md). `friend.page-footer` takes
+`{command}`, `{previous_page}`, `{next_page}`, `{current_page}`, `{last_page}`, `{per_page}` and `{elements}`. Names and text that players
+typed cannot add formatting or click actions of their own.
+
+> [!IMPORTANT]
+> Up to 0.6 messages were filled by position (`{0}`, `{1}`), and `notifications` had separate `online-friends-one` and
+> `waiting-requests-one` texts. A `{0}` now shows as written and the `-one` keys are ignored. Edit the language file, or rename it and
+> reload to get a fresh one (on the proxy when it is the master file).
 
 ### Friends-only messages
 
@@ -565,6 +576,7 @@ Sources are under `friends/<submodule>/kotlin`, tests under `friends/<submodule>
 | `friends/paper` `MenuActions` | The menu actions' `after` forms, the keys checked when a menu is read, and the written menus clicking through registered actions. |
 | `friends/paper` `Migration` | The import on SQLite: favorites on either side, one-sided friendships, rows that cannot be carried, time zones, doing it twice, a stopped lock, and the original's tables dropped only after a good copy. |
 | `friends/paper` `MysqlMigration` | The same on MariaDB, plus the column types and the cascades. Runs only when `XALI_TEST_MYSQL` is set. |
+| `friends/paper` `Messages` | The language file: values filled by name, plurals, the page footer, player text made harmless. |
 | `friends/paper` `PackInstall` | The pack installer: checksum files, unpacking into the handler's folder, refused names and mismatches, and the downloader's redirects and size limit. |
 | `friends/resourcepack` `Packs` | The packs, see the [pack README](resourcepack/README.md). |
 

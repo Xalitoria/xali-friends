@@ -1,12 +1,13 @@
 package com.xalitoria.friends.config
 
+import com.xalitoria.util.message.SafeFiller
 import com.charleskorn.kaml.MultiLineStringStyle
 import com.charleskorn.kaml.Yaml
 import com.charleskorn.kaml.YamlComment
 import com.charleskorn.kaml.YamlConfiguration
 import com.charleskorn.kaml.YamlMultiLineStringStyle
 import com.xalitoria.friends.model.SettingKey
-import com.xalitoria.util.message.formatArgs
+import com.xalitoria.util.message.PageMeta
 import com.xalitoria.util.serial.message.Recipient
 import com.xalitoria.util.serial.message.State
 import com.xalitoria.util.serial.message.StringList
@@ -32,136 +33,163 @@ data class MessageConfig(
         val playerCommandOnly: String = "You must be a player to use this command.",
         @SerialName("unexpected-error")
         val unexpectedError: String = "An unexpected error occurred. Please try again.",
+        @YamlComment("Placeholders: {setting}")
         @SerialName("unknown-setting")
-        private val unknownSetting: String = "Unknown setting '{0}'. Available settings: invites, notifications, messages, lastseen, jump, server.",
+        private val unknownSetting: String = "Unknown setting '{setting}'. Available settings: invites, notifications, messages, lastseen, jump, server.",
+        @YamlComment("Placeholders: {value}, {setting}, {valid}")
         @SerialName("invalid-value")
-        private val invalidValue: String = "Invalid value '{0}' for {1}. Valid values: {2}.",
+        private val invalidValue: String = "Invalid value '{value}' for {setting}. Valid values: {valid}.",
+        @YamlComment("Placeholders: {label}")
         @SerialName("toggle-usage")
-        private val toggleUsage: String = "Usage: /{0} toggle <invites|notifications|messages|lastseen|jump|server> [value]",
+        private val toggleUsage: String = "Usage: /{label} toggle <invites|notifications|messages|lastseen|jump|server> [value]",
         @YamlMultiLineStringStyle(MultiLineStringStyle.Literal)
+        @YamlComment("Placeholders: {label}")
         private val help: String = """
             $HEAD &dHELP
-            &d/{0} &7- Open the friends menu
-            &d/{0} &radd|remove|accept|deny <player> &7- Manage friends (accept/deny also take 'all')
-            &d/{0} &rfavorite <friend> [true|false] &7- Favorite or unfavorite a friend
-            &d/{0} &rlist [page] &7- View your friends list
-            &d/{0} &rrequests [page] &7- View pending friend requests
-            &d/{0} &rstatus <text> &7- Set your status (&r/{0} removestatus&7 to clear)
-            &d/{0} &rjump <friend> &7- Join the server a friend is on
-            &d/{0} &rtoggle <invites|notifications|messages|lastseen|jump|server> [value] &7- Change a setting
+            &d/{label} &7- Open the friends menu
+            &d/{label} &radd|remove|accept|deny <player> &7- Manage friends (accept/deny also take 'all')
+            &d/{label} &rfavorite <friend> [true|false] &7- Favorite or unfavorite a friend
+            &d/{label} &rlist [page] &7- View your friends list
+            &d/{label} &rrequests [page] &7- View pending friend requests
+            &d/{label} &rstatus <text> &7- Set your status (&r/{label} removestatus&7 to clear)
+            &d/{label} &rjump <friend> &7- Join the server a friend is on
+            &d/{label} &rtoggle <invites|notifications|messages|lastseen|jump|server> [value] &7- Change a setting
         """.trimIndent(),
         @SerialName("admin-help")
+        @YamlComment("Placeholders: {label}")
         @YamlMultiLineStringStyle(MultiLineStringStyle.Literal)
         private val adminHelp: String = """
-            &d/{0} &radmin reload &7- Reload configuration and messages
-            &d/{0} &radmin pack update &7- Download and install the menu resource pack
-            &d/{0} &radmin menus reset [auto|vanilla|nexo] [menu] &7- Reset shipped menus (keeps existing files as .conf.bak)
+            &d/{label} &radmin reload &7- Reload configuration and messages
+            &d/{label} &radmin pack update &7- Download and install the menu resource pack
+            &d/{label} &radmin menus reset [auto|vanilla|nexo] [menu] &7- Reset shipped menus (keeps existing files as .conf.bak)
         """.trimIndent(),
         val reload: Reload = Reload(),
         val pack: Pack = Pack(),
         val menus: Menus = Menus(),
     ) {
-        fun unknownSetting(setting: String): String = unknownSetting.formatArgs(setting)
-        fun invalidValue(value: String, target: String, expected: String): String = invalidValue.formatArgs(value, target, expected)
-        fun toggleUsage(label: String): String = toggleUsage.formatArgs(label)
-        fun help(label: String, admin: Boolean = false): String =
-            help.formatArgs(label) + if (admin) "\n" + adminHelp.formatArgs(label) else ""
+        fun unknownSetting(filler: SafeFiller, setting: String): String = filler.fill(unknownSetting, "setting" to setting)
+        fun invalidValue(filler: SafeFiller, value: String, target: String, expected: String): String =
+            filler.fill(invalidValue, "value" to value, "setting" to target, "valid" to expected)
+        fun toggleUsage(filler: SafeFiller, label: String): String = filler.fill(toggleUsage, "label" to label)
+        fun help(filler: SafeFiller, label: String, admin: Boolean = false): String =
+            filler.fill(help, "label" to label) + if (admin) "\n" + filler.fill(adminHelp, "label" to label) else ""
 
         @Serializable
         data class Pack(
             val disabled: String = "No resource pack handler is configured (set packs.handler in config.yml).",
+            @YamlComment("Placeholders: {plugin}")
             @SerialName("not-installed")
-            private val notInstalled: String = "Resource pack handler {0} is not installed.",
+            private val notInstalled: String = "Resource pack handler {plugin} is not installed.",
+            @YamlComment("Placeholders: {url}")
             @SerialName("bad-url")
-            private val badUrl: String = "Invalid packs.url '{0}': URL must start with https://.",
-            private val installed: String = "Installed {0} ({1}). Reload {2} to apply.",
-            private val current: String = "{0} is already up to date.",
-            private val failed: String = "Failed to install {0}: {1}",
+            private val badUrl: String = "Invalid packs.url '{url}': URL must start with https://.",
+            @YamlComment("Placeholders: {file}, {detail}, {reload}")
+            private val installed: String = "Installed {file} ({detail}). Reload {reload} to apply.",
+            @YamlComment("Placeholders: {file}")
+            private val current: String = "{file} is already up to date.",
+            @YamlComment("Placeholders: {file}, {reason}")
+            private val failed: String = "Failed to install {file}: {reason}",
         ) {
-            fun notInstalled(plugin: String): String = notInstalled.formatArgs(plugin)
-            fun badUrl(url: String): String = badUrl.formatArgs(url)
-            fun installed(file: String, detail: String, reload: String): String = installed.formatArgs(file, detail, reload)
-            fun current(file: String): String = current.formatArgs(file)
-            fun failed(file: String, reason: String): String = failed.formatArgs(file, reason)
+            fun notInstalled(filler: SafeFiller, plugin: String): String = filler.fill(notInstalled, "plugin" to plugin)
+            fun badUrl(filler: SafeFiller, url: String): String = filler.fill(badUrl, "url" to url)
+            fun installed(filler: SafeFiller, file: String, detail: String, reload: String): String =
+                filler.fill(installed, "file" to file, "detail" to detail, "reload" to reload)
+            fun current(filler: SafeFiller, file: String): String = filler.fill(current, "file" to file)
+            fun failed(filler: SafeFiller, file: String, reason: String): String = filler.fill(failed, "file" to file, "reason" to reason)
         }
 
         @Serializable
         data class Reload(
             val pass: String = "Configuration reloaded.",
-            private val fail: String = "Reload failed (previous configuration kept): {0}",
+            @YamlComment("Placeholders: {reason}")
+            private val fail: String = "Reload failed (previous configuration kept): {reason}",
         ) {
-            fun fail(reason: String): String = fail.formatArgs(reason)
+            fun fail(filler: SafeFiller, reason: String): String = filler.fill(fail, "reason" to reason)
         }
 
         @Serializable
         data class Menus(
             val unavailable: String = "Friend menus are unavailable (XaliMenu is not installed or gui.enabled is false).",
+            @YamlComment("Placeholders: {style}")
             @SerialName("bad-style")
-            private val badStyle: String = "Unknown menu style '{0}'. Available styles: auto, vanilla, nexo.",
-            private val written: String = "Reset shipped menus ({1} style): {0}. Previous files were backed up as .conf.bak.",
+            private val badStyle: String = "Unknown menu style '{style}'. Available styles: auto, vanilla, nexo.",
+            @YamlComment("Placeholders: {menus}, {style}")
+            private val written: String = "Reset shipped menus ({style} style): {menus}. Previous files were backed up as .conf.bak.",
             val current: String = "All selected menus already match the shipped defaults.",
-            private val unknown: String = "Unknown menu '{0}'. Available menus: {1}.",
+            @YamlComment("Placeholders: {menu}, {available}")
+            private val unknown: String = "Unknown menu '{menu}'. Available menus: {available}.",
         ) {
-            fun badStyle(style: String): String = badStyle.formatArgs(style)
-            fun written(menus: String, style: String): String = written.formatArgs(menus, style)
-            fun unknown(name: String, menus: String): String = unknown.formatArgs(name, menus)
+            fun badStyle(filler: SafeFiller, style: String): String = filler.fill(badStyle, "style" to style)
+            fun written(filler: SafeFiller, menus: String, style: String): String = filler.fill(written, "menus" to menus, "style" to style)
+            fun unknown(filler: SafeFiller, name: String, menus: String): String = filler.fill(unknown, "menu" to name, "available" to menus)
         }
     }
 
     @Serializable
     data class Friend(
+        @YamlComment("Placeholders: {player}")
         @SerialName("target-invalid")
-        private val targetInvalid: String = "Player '{0}' has never joined the server.",
+        private val targetInvalid: String = "Player '{player}' has never joined the server.",
         val self: String = "You can't do that with yourself.",
-        @YamlComment("Two-sided friend request messages. Supports {0} (the other player) and relational {sender_*}/{target_*} placeholders. Set either side to null to silence it.")
+        @YamlComment("Two-sided friend request messages. Placeholders: {player} (the other player) and the relational {sender_*}/{target_*} ones, here and in `accepted`, `denied` and `removed`. Set either side to null to silence it.")
         val request: Recipient = Recipient(
-            toSender = "Friend request sent to {0}.",
+            toSender = "Friend request sent to {player}.",
             toTarget = """
-                &a{0} &7sent you a friend request.
-                  <click:run_command:"/friend accept {0}">&a&l[ACCEPT]</click> <click:run_command:"/friend deny {0}">&c&l[DENY]</click>
+                &a{player} &7sent you a friend request.
+                  <click:run_command:"/friend accept {player}">&a&l[ACCEPT]</click> <click:run_command:"/friend deny {player}">&c&l[DENY]</click>
             """.trimIndent(),
         ),
+        @YamlComment("Placeholders: {player}")
         @SerialName("already-friends")
-        private val alreadyFriends: String = "You are already friends with {0}.",
+        private val alreadyFriends: String = "You are already friends with {player}.",
+        @YamlComment("Placeholders: {player}")
         @SerialName("already-received")
-        private val alreadyReceived: String = "{0} already sent you a friend request. <click:run_command:\"/friend accept {0}\">&d[Click to accept]</click>",
+        private val alreadyReceived: String = "{player} already sent you a friend request. <click:run_command:\"/friend accept {player}\">&d[Click to accept]</click>",
+        @YamlComment("Placeholders: {player}")
         @SerialName("already-requested")
-        private val alreadyRequested: String = "You already sent a friend request to {0}.",
+        private val alreadyRequested: String = "You already sent a friend request to {player}.",
+        @YamlComment("Placeholders: {player}")
         @SerialName("invites-off")
-        private val invitesOff: String = "{0} is not accepting friend requests.",
+        private val invitesOff: String = "{player} is not accepting friend requests.",
+        @YamlComment("Placeholders: {limit}")
         @SerialName("friend-limit")
-        private val friendLimit: String = "You have reached your limit of {0} friends.",
+        private val friendLimit: String = "You have reached your limit of {limit|number} {limit|plural:friend,friends}.",
         val accepted: Recipient = Recipient(
-            toSender = "You are now friends with {0}.",
-            toTarget = "{0} accepted your friend request.",
+            toSender = "You are now friends with {player}.",
+            toTarget = "{player} accepted your friend request.",
         ),
+        @YamlComment("Placeholders: {player}")
         @SerialName("no-request")
-        private val noRequest: String = "You don't have a pending friend request from {0}.",
+        private val noRequest: String = "You don't have a pending friend request from {player}.",
         val denied: Recipient = Recipient(
-            toSender = "Denied {0}'s friend request.",
-            toTarget = "{0} denied your friend request.",
+            toSender = "Denied {player}'s friend request.",
+            toTarget = "{player} denied your friend request.",
         ),
         val removed: Recipient = Recipient(
-            toSender = "Removed {0} from your friends list.",
-            toTarget = "{0} removed you from their friends list.",
+            toSender = "Removed {player} from your friends list.",
+            toTarget = "{player} removed you from their friends list.",
         ),
+        @YamlComment("Placeholders: {player}")
         @SerialName("not-friends")
-        private val notFriends: String = "{0} is not on your friends list.",
-        @YamlComment("Shown when a friend is added to (true, green) or removed from (false, red) favorites.")
+        private val notFriends: String = "{player} is not on your friends list.",
+        @YamlComment("Shown when a friend is added to (true, green) or removed from (false, red) favorites. Placeholders: {player}")
         val favorite: State = State(
-            `true` = "Added {0} to your favorites.",
-            `false` = "Removed {0} from your favorites.",
+            `true` = "Added {player} to your favorites.",
+            `false` = "Removed {player} from your favorites.",
         ),
+        @YamlComment("Placeholders: {player}")
         @SerialName("favorite-already")
-        private val favoriteAlready: String = "{0} is already in your favorites.",
+        private val favoriteAlready: String = "{player} is already in your favorites.",
+        @YamlComment("Placeholders: {player}")
         @SerialName("favorite-not")
-        private val favoriteNot: String = "{0} is not in your favorites.",
+        private val favoriteNot: String = "{player} is not in your favorites.",
         @SerialName("toggle-invites")
         val toggleInvites: State = State("Friend requests enabled.", "Friend requests disabled."),
         @SerialName("toggle-notifications")
         val toggleNotifications: State = State("Friend notifications enabled.", "Friend notifications disabled."),
+        @YamlComment("Placeholders: {setting}")
         @SerialName("toggle-messages")
-        private val toggleMessages: String = "Private messages: {0}",
+        private val toggleMessages: String = "Private messages: {setting}",
         @SerialName("toggle-last-seen")
         val toggleLastSeen: State = State("Last seen visibility enabled.", "Last seen visibility disabled."),
         @SerialName("toggle-jump")
@@ -170,40 +198,48 @@ data class MessageConfig(
         val toggleServer: State = State("Current server visibility enabled.", "Current server visibility disabled."),
         @SerialName("jump-unavailable")
         val jumpUnavailable: String = "Jumping to friends is not available on this server.",
+        @YamlComment("Placeholders: {player}")
         @SerialName("jump-offline")
-        private val jumpOffline: String = "{0} is currently offline.",
+        private val jumpOffline: String = "{player} is currently offline.",
+        @YamlComment("Placeholders: {player}")
         @SerialName("jump-denied")
-        private val jumpDenied: String = "{0} does not allow friends to jump to them.",
+        private val jumpDenied: String = "{player} does not allow friends to jump to them.",
+        @YamlComment("Placeholders: {player}")
         @SerialName("jump-same")
-        private val jumpSame: String = "You are already on {0}'s server.",
-        private val jumping: String = "Jumping to {0} on {1}...",
+        private val jumpSame: String = "You are already on {player}'s server.",
+        @YamlComment("Placeholders: {player}, {server}")
+        private val jumping: String = "Jumping to {player} on {server}...",
+        @YamlComment("Placeholders: {player}")
         @SerialName("jump-failed")
-        private val jumpFailed: String = "Could not connect you to {0}'s server.",
+        private val jumpFailed: String = "Could not connect you to {player}'s server.",
+        @YamlComment("Placeholders: {status}")
         @SerialName("status-updated")
-        private val statusUpdated: String = "Status updated to '{0}'.",
-        @YamlComment("{0} is the maximum status length. Supports legacy &, hex, CMI gradients and MiniMessage click/hover tags.")
+        private val statusUpdated: String = "Status updated to '{status}'.",
+        @YamlComment("{max} is the maximum status length. Supports legacy &, hex, CMI gradients and MiniMessage click/hover tags.")
         @SerialName("status-hint")
-        private val statusHint: String = "Set your status with /friend status <text> (max {0} characters). <click:suggest_command:\"/friend status \">&d[Click to type]</click>",
+        private val statusHint: String = "Set your status with /friend status <text> (max {max} characters). <click:suggest_command:\"/friend status \">&d[Click to type]</click>",
         @SerialName("status-removed")
         val statusRemoved: String = "Your status has been cleared.",
         @SerialName("status-empty")
         val statusEmpty: String = "You don't have a status set.",
+        @YamlComment("Placeholders: {max}")
         @SerialName("status-too-long")
-        private val statusTooLong: String = "Your status cannot exceed {0} characters.",
-        @YamlComment("Paged /friend list layout. Supports {current_page}, {last_page}, {per_page}, {elements}, {line}, {marker}, {name}, {detail} (and {0}/{1}/{2}).")
+        private val statusTooLong: String = "Your status cannot exceed {max} characters.",
+        @YamlComment("Paged /friend list layout. Placeholders: {current_page}, {last_page}, {per_page}, {elements}, {line}, {marker}, {name}, {detail}.")
         val list: StringList = StringList(
             element = "{marker} &f{name} &7- {detail}",
             header = "$HEAD &dFriends &7(Page {current_page}/{last_page})",
             footer = null,
         ),
-        @YamlComment("Paged /friend requests layout. Supports {current_page}, {last_page}, {per_page}, {elements}, {line}, {name}, {date} (and {0}/{1}).")
+        @YamlComment("Paged /friend requests layout. Placeholders: {current_page}, {last_page}, {per_page}, {elements}, {line}, {name}, {date}.")
         val requests: StringList = StringList(
             element = "&7- &f{name} &7- {date}",
             header = "$HEAD &dFriend Requests &7(Page {current_page}/{last_page})",
             footer = null,
         ),
         @SerialName("page-footer")
-        private val pageFooter: String = "&7Run <click:run_command:\"/{0} {1}\">&d/{0} {1}</click> &7for the next page.",
+        @YamlComment("Placeholders: {command}, {previous_page}, {current_page}, {next_page}, {last_page}, {per_page}, {elements}")
+        private val pageFooter: String = "&7Run <click:run_command:\"/{command} {next_page}\">&d/{command} {next_page}</click> &7for the next page.",
         @SerialName("no-friends")
         val noFriends: String = "You don't have any friends yet.",
         @SerialName("no-requests")
@@ -211,26 +247,26 @@ data class MessageConfig(
         @SerialName("no-menu")
         val noMenu: String = "The friends menu is unavailable here. Use /friend help.",
     ) {
-        fun targetInvalid(name: String) = targetInvalid.formatArgs(name)
-        fun sent(name: String): String? = request.formatSender(name)
-        fun received(name: String): String? = request.formatTarget(name)
-        fun alreadyFriends(name: String) = alreadyFriends.formatArgs(name)
-        fun alreadyReceived(name: String) = alreadyReceived.formatArgs(name)
-        fun alreadyRequested(name: String) = alreadyRequested.formatArgs(name)
-        fun invitesOff(name: String) = invitesOff.formatArgs(name)
-        fun friendLimit(limit: Int) = friendLimit.formatArgs(limit)
-        fun accepted(name: String): String? = accepted.formatSender(name)
-        fun acceptedOther(name: String): String? = accepted.formatTarget(name)
-        fun noRequest(name: String) = noRequest.formatArgs(name)
-        fun denied(name: String): String? = denied.formatSender(name)
-        fun deniedOther(name: String): String? = denied.formatTarget(name)
-        fun removed(name: String): String? = removed.formatSender(name)
-        fun removedOther(name: String): String? = removed.formatTarget(name)
-        fun notFriends(name: String) = notFriends.formatArgs(name)
-        fun favorite(added: Boolean, name: String): String? = favorite.get(added)?.formatArgs(name)
-        fun favoriteAlready(name: String) = favoriteAlready.formatArgs(name)
-        fun favoriteNot(name: String) = favoriteNot.formatArgs(name)
-        fun toggleMessages(state: String): String = toggleMessages.formatArgs(state)
+        fun targetInvalid(filler: SafeFiller, name: String): String = filler.fill(targetInvalid, "player" to name)
+        fun sent(filler: SafeFiller, name: String): String? = side(filler, request.toSender, name)
+        fun received(filler: SafeFiller, name: String): String? = side(filler, request.toTarget, name)
+        fun alreadyFriends(filler: SafeFiller, name: String): String = filler.fill(alreadyFriends, "player" to name)
+        fun alreadyReceived(filler: SafeFiller, name: String): String = filler.fill(alreadyReceived, "player" to name)
+        fun alreadyRequested(filler: SafeFiller, name: String): String = filler.fill(alreadyRequested, "player" to name)
+        fun invitesOff(filler: SafeFiller, name: String): String = filler.fill(invitesOff, "player" to name)
+        fun friendLimit(filler: SafeFiller, limit: Int): String = filler.fill(friendLimit, "limit" to limit)
+        fun accepted(filler: SafeFiller, name: String): String? = side(filler, accepted.toSender, name)
+        fun acceptedOther(filler: SafeFiller, name: String): String? = side(filler, accepted.toTarget, name)
+        fun noRequest(filler: SafeFiller, name: String): String = filler.fill(noRequest, "player" to name)
+        fun denied(filler: SafeFiller, name: String): String? = side(filler, denied.toSender, name)
+        fun deniedOther(filler: SafeFiller, name: String): String? = side(filler, denied.toTarget, name)
+        fun removed(filler: SafeFiller, name: String): String? = side(filler, removed.toSender, name)
+        fun removedOther(filler: SafeFiller, name: String): String? = side(filler, removed.toTarget, name)
+        fun notFriends(filler: SafeFiller, name: String): String = filler.fill(notFriends, "player" to name)
+        fun favorite(filler: SafeFiller, added: Boolean, name: String): String? = favorite.get(added)?.let { filler.fill(it, "player" to name) }
+        fun favoriteAlready(filler: SafeFiller, name: String): String = filler.fill(favoriteAlready, "player" to name)
+        fun favoriteNot(filler: SafeFiller, name: String): String = filler.fill(favoriteNot, "player" to name)
+        fun toggleMessages(filler: SafeFiller, state: String): String = filler.fillExcept(toggleMessages, setOf("setting"), "setting" to state)
         fun toggle(key: SettingKey, enabled: Boolean): String? = when (key) {
             SettingKey.INVITES -> toggleInvites.get(enabled)
             SettingKey.NOTIFICATIONS -> toggleNotifications.get(enabled)
@@ -239,36 +275,36 @@ data class MessageConfig(
             SettingKey.SERVER -> toggleServer.get(enabled)
             SettingKey.MESSAGES -> null
         }
-        fun jumpOffline(name: String) = jumpOffline.formatArgs(name)
-        fun jumpDenied(name: String) = jumpDenied.formatArgs(name)
-        fun jumpSame(name: String) = jumpSame.formatArgs(name)
-        fun jumping(name: String, server: String) = jumping.formatArgs(name, server)
-        fun jumpFailed(name: String) = jumpFailed.formatArgs(name)
-        fun statusUpdated(status: String) = statusUpdated.formatArgs(status)
-        fun statusTooLong(max: Int) = statusTooLong.formatArgs(max)
-        fun statusHint(max: Int) = statusHint.formatArgs(max)
-        fun pageFooter(command: String, next: Int) = pageFooter.formatArgs(command, next)
+        fun jumpOffline(filler: SafeFiller, name: String): String = filler.fill(jumpOffline, "player" to name)
+        fun jumpDenied(filler: SafeFiller, name: String): String = filler.fill(jumpDenied, "player" to name)
+        fun jumpSame(filler: SafeFiller, name: String): String = filler.fill(jumpSame, "player" to name)
+        fun jumping(filler: SafeFiller, name: String, server: String): String = filler.fill(jumping, "player" to name, "server" to server)
+        fun jumpFailed(filler: SafeFiller, name: String): String = filler.fill(jumpFailed, "player" to name)
+        fun statusUpdated(filler: SafeFiller, status: String): String = filler.fill(statusUpdated, "status" to status)
+        fun statusTooLong(filler: SafeFiller, max: Int): String = filler.fill(statusTooLong, "max" to max)
+        fun statusHint(filler: SafeFiller, max: Int): String = filler.fill(statusHint, "max" to max)
+        fun pageFooter(filler: SafeFiller, page: PageMeta, command: String): String = filler.fillPage(pageFooter, page, command)
+
+        private fun side(filler: SafeFiller, template: String?, player: String): String? = template?.let { filler.fill(it, "player" to player) }
     }
 
     @Serializable
     data class Notifications(
-        @YamlComment("Friend join (true, green) and leave (false, red) notifications. Set either side to null to disable it.")
+        @YamlComment("Friend join (true, green) and leave (false, red) notifications. Placeholders: {player}. Set either side to null to disable it.")
         val presence: State = State(
-            `true` = "{0} &7joined.",
-            `false` = "{0} &7left.",
+            `true` = "{player} &7joined.",
+            `false` = "{player} &7left.",
         ),
-        @SerialName("online-friends-one")
-        val onlineFriendsOne: String = "&7You have &f1 &7friend online.",
         @SerialName("online-friends")
-        private val onlineFriends: String = "&7You have &f{0} &7friends online.",
-        @SerialName("waiting-requests-one")
-        val waitingRequestsOne: String = "&7You have &f1 &7pending friend request. <click:run_command:\"/friend requests\">&d[View]</click>",
+        @YamlComment("Placeholders: {count}")
+        private val onlineFriends: String = "&7You have &f{count|number} &7{count|plural:friend,friends} online.",
         @SerialName("waiting-requests")
-        private val waitingRequests: String = "&7You have &f{0} &7pending friend requests. <click:run_command:\"/friend requests\">&d[View]</click>",
+        @YamlComment("Placeholders: {count}")
+        private val waitingRequests: String = "&7You have &f{count|number} &7pending friend {count|plural:request,requests}. <click:run_command:\"/friend requests\">&d[View]</click>",
     ) {
-        fun presence(joined: Boolean, name: String): String? = presence.get(joined)?.formatArgs(name)
-        fun onlineFriends(count: Int) = if (count == 1) onlineFriendsOne else onlineFriends.formatArgs(count)
-        fun waitingRequests(count: Int) = if (count == 1) waitingRequestsOne else waitingRequests.formatArgs(count)
+        fun presence(filler: SafeFiller, joined: Boolean, name: String): String? = presence.get(joined)?.let { filler.fill(it, "player" to name) }
+        fun onlineFriends(filler: SafeFiller, count: Int): String = filler.fill(onlineFriends, "count" to count)
+        fun waitingRequests(filler: SafeFiller, count: Int): String = filler.fill(waitingRequests, "count" to count)
     }
 
     /** Short words that go into the messages and the menus' placeholders. */
@@ -281,10 +317,12 @@ data class MessageConfig(
         val nobody: String = "&cNo One",
         val online: String = "&aOnline",
         val offline: String = "&7Offline",
+        @YamlComment("Placeholders: {date}")
         @SerialName("last-seen")
-        private val lastSeen: String = "Last seen: &f{0}",
+        private val lastSeen: String = "Last seen: &f{date}",
+        @YamlComment("Placeholders: {server}")
         @SerialName("on-server")
-        private val onServer: String = "on {0}",
+        private val onServer: String = "on {server}",
         @SerialName("last-seen-hidden")
         val lastSeenHidden: String = "Last seen: &fHidden",
         val hidden: String = "Hidden",
@@ -296,8 +334,8 @@ data class MessageConfig(
         @SerialName("plain-marker")
         val plainMarker: String = "&7-",
     ) {
-        fun lastSeen(date: String) = lastSeen.formatArgs(date)
-        fun onServer(server: String) = onServer.formatArgs(server)
+        fun lastSeen(filler: SafeFiller, date: String): String = filler.fill(lastSeen, "date" to date)
+        fun onServer(filler: SafeFiller, server: String): String = filler.fillExcept(onServer, setOf("server"), "server" to server)
     }
 
     companion object {

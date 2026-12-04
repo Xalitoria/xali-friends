@@ -1,3 +1,4 @@
+import com.xalitoria.util.message.SafeFiller
 import com.charleskorn.kaml.Yaml
 import com.charleskorn.kaml.YamlMap
 import com.xalitoria.friends.config.MessageConfig
@@ -189,21 +190,22 @@ class MenuActions {
     @Test
     fun `messages separate admin help and handle singular counts`() {
         val messages = MessageConfig()
-        val playerHelp = messages.commands.help("friend", admin = false)
+        val filler = SafeFiller(java.util.Locale.US)
+        val playerHelp = messages.commands.help(filler, "friend", admin = false)
         assertTrue("/friend" in playerHelp)
         assertTrue("notifications|messages" in playerHelp)
         assertTrue("admin reload" !in playerHelp)
 
-        val adminHelp = messages.commands.help("friend", admin = true)
+        val adminHelp = messages.commands.help(filler, "friend", admin = true)
         assertTrue("/friend &radmin reload" in adminHelp)
         assertTrue("/friend &radmin pack update" in adminHelp)
         assertTrue("/friend &radmin menus reset" in adminHelp)
 
-        assertTrue("1 &7friend online." in messages.notifications.onlineFriends(1))
-        assertTrue("3 &7friends online." in messages.notifications.onlineFriends(3))
-        assertTrue("1 &7pending friend request." in messages.notifications.waitingRequests(1))
-        assertTrue("2 &7pending friend requests." in messages.notifications.waitingRequests(2))
-        assertTrue(messages.words.lastSeen("2026-11-21").startsWith("Last seen:"))
+        assertTrue("1 &7friend online." in messages.notifications.onlineFriends(filler, 1))
+        assertTrue("3 &7friends online." in messages.notifications.onlineFriends(filler, 3))
+        assertTrue("1 &7pending friend request." in messages.notifications.waitingRequests(filler, 1))
+        assertTrue("2 &7pending friend requests." in messages.notifications.waitingRequests(filler, 2))
+        assertTrue(messages.words.lastSeen(filler, "2026-11-21").startsWith("Last seen:"))
         assertEquals("&cNo One", messages.words.nobody)
         assertEquals("&eFriends Only", messages.words.friendsOnly)
     }

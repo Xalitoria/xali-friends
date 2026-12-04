@@ -11,7 +11,6 @@ import com.xalitoria.util.message.fail
 import com.xalitoria.util.message.formatArgs
 import com.xalitoria.util.message.info
 import com.xalitoria.util.message.pass
-import com.xalitoria.util.message.verbatim
 import com.xalitoria.util.message.warn
 import com.xalitoria.util.redis.RedisLog
 import com.xalitoria.util.serial.toUuidOrNull
@@ -230,16 +229,16 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
             sender?.info(msg.disabled)
             return
         }
-        if (!packs.url.startsWith("https://")) return fail(msg.badUrl(packs.url.verbatim()))
-        if (server.pluginManager.getPlugin(handler.folder) == null) return warn(msg.notInstalled(handler.folder))
+        if (!packs.url.startsWith("https://")) return fail(msg.badUrl(filler, packs.url))
+        if (server.pluginManager.getPlugin(handler.folder) == null) return warn(msg.notInstalled(filler, handler.folder))
 
         val installer = PackInstaller(HttpDownloader(), server.pluginsFolder.toPath(), dataPath.resolve("packs"))
         val reload = if (handler == MainConfig.Packs.Handler.NEXO) "Nexo (/nexo reload)" else "ItemsAdder (/iazip)"
         for (result in installer.install(handler, packs.url, packs.install)) {
             when (result.status) {
-                PackInstaller.Status.INSTALLED -> pass(msg.installed(result.pack, result.detail, reload))
-                PackInstaller.Status.CURRENT -> sender?.info(msg.current(result.pack))
-                PackInstaller.Status.FAILED -> fail(msg.failed(result.pack, result.detail.verbatim()))
+                PackInstaller.Status.INSTALLED -> pass(msg.installed(filler, result.pack, result.detail, reload))
+                PackInstaller.Status.CURRENT -> sender?.info(msg.current(filler, result.pack))
+                PackInstaller.Status.FAILED -> fail(msg.failed(filler, result.pack, result.detail))
             }
             debug("Pack {0}: {1} ({2})", result.pack, result.status, result.detail)
         }
