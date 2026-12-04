@@ -1,8 +1,8 @@
 {
 	"credit": "Made with Blockbench",
 	"textures": {
-		"0": "friendsystem:friends/buttons/items/invite",
-		"particle": "friendsystem:friends/buttons/items/invite"
+		"0": "xalifriends:friends/buttons/items/deny",
+		"particle": "xalifriends:friends/buttons/items/deny"
 	},
 	"elements": [
 		{

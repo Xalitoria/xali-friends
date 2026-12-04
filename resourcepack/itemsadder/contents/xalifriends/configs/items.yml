@@ -1,50 +1,50 @@
 info:
-  namespace: friendsystem
+  namespace: xalifriends
  
 font_images:
-  xfriends_friends:
+  friends:
     show_in_gui: true
     path: friends/ui/friends.png
     symbol: ᛧ
     scale_ratio: 256
     y_position: 37
 
-  xfriends_change_status:
+  change_status:
     show_in_gui: true
     path: friends/ui/change_status.png
     symbol: ᛨ
     scale_ratio: 256
     y_position: 40
 
-  xfriends_profile:
+  profile:
     show_in_gui: true
     path: friends/ui/profile.png
     symbol: ᛫
     scale_ratio: 256
     y_position: 37
 
-  xfriends_requests:
+  requests:
     show_in_gui: true
     path: friends/ui/requests.png
     symbol: ᛬
     scale_ratio: 256
     y_position: 37
 
-  xfriends_settings_1:
+  settings_1:
     show_in_gui: true
     path: friends/ui/settings_1.png
     symbol: ᛭
     scale_ratio: 256
     y_position: 37
 
-  xfriends_settings_1_teleport:
+  settings_1_teleport:
     show_in_gui: true
     path: friends/ui/settings_1_teleport.png
     symbol: ᛴ
     scale_ratio: 256
     y_position: 37
     
-  xfriends_settings_2:
+  settings_2:
     show_in_gui: true
     path: friends/ui/settings_2.png
     symbol: ᛸ

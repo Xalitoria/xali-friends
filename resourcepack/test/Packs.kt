@@ -202,9 +202,9 @@ class Packs {
         }
         for (glyph in ours) assertTrue(File(nexo, "pack/assets/minecraft/textures/${glyph.file}").isFile, "glyph texture ${glyph.file}")
         val nexoIds = yaml(File(nexo, "glyphs/friends.yml")).entries.keys.map { it.content }.toSet()
-        val itemsAdderIds = yaml(File(itemsAdder, "contents/friendsystem/configs/items.yml")).map("font_images")!!.entries.keys.map { it.content }.toSet()
-        assertEquals(nexoIds, itemsAdderIds, "Nexo and ItemsAdder name the glyphs the same")
-        assertTrue(nexoIds.all { it.startsWith("xfriends_") }, "glyph ids are prefixed: $nexoIds")
+        val itemsAdderIds = yaml(File(itemsAdder, "contents/xalifriends/configs/items.yml")).map("font_images")!!.entries.keys.map { it.content }.toSet()
+        assertTrue(nexoIds.all { it.startsWith("xfriends_") }, "Nexo glyph ids are prefixed: $nexoIds")
+        assertEquals(nexoIds.map { it.removePrefix("xfriends_") }.toSet(), itemsAdderIds, "Nexo (xfriends_ prefix) and ItemsAdder (xalifriends namespace) name the glyphs the same")
         fun Glyph.key() = "$char $ascent $height ${file.removeSuffix(".png")}"
         assertEquals(uiGlyphs().map { it.key() }.toSet(), ours.map { it.key() }.toSet())
     }
@@ -240,8 +240,9 @@ class Packs {
 
     @Test
     fun itemsAdderItemsAndGlyphsHaveTheirFiles() {
-        val config = yaml(File(itemsAdder, "contents/friendsystem/configs/items.yml"))
-        val textures = File(itemsAdder, "contents/friendsystem/textures")
+        val config = yaml(File(itemsAdder, "contents/xalifriends/configs/items.yml"))
+        assertEquals("xalifriends", config.map("info")?.text("namespace"), "ItemsAdder namespace should be xalifriends")
+        val textures = File(itemsAdder, "contents/xalifriends/textures")
         val images = config.map("font_images")!!.entries.values.map { it as YamlMap }
         // ItemsAdder provides its own shift offsets; the font_images here are the vanilla GUI glyphs.
         for (image in images) assertTrue(File(textures, image.text("path")!!).isFile, "font image ${image.text("path")}")
@@ -252,17 +253,18 @@ class Packs {
         for ((key, value) in config.map("items")!!.entries) {
             val resource = (value as YamlMap).map("resource") ?: error("${key.content} has no resource")
             resource.list("textures").forEach { assertTrue(File(textures, it).isFile, "${key.content}: texture $it") }
-            resource.text("model_path")?.let { assertTrue(File(itemsAdder, "contents/friendsystem/models/$it").isFile, "${key.content}: model $it") }
+            resource.text("model_path")?.let { assertTrue(File(itemsAdder, "contents/xalifriends/models/$it").isFile, "${key.content}: model $it") }
         }
     }
 
     @Test
     fun itemsAdderModelsHaveTheirTextures() {
-        for (file in jsonFiles(File(itemsAdder, "contents/friendsystem/models"))) {
+        for (file in jsonFiles(File(itemsAdder, "contents/xalifriends/models"))) {
             for (texture in json(file).jsonObject["textures"]?.jsonObject.orEmpty().values) {
                 val value = texture.jsonPrimitive.content
                 if (value.startsWith("#") || vanillaTexturePrefixes.any { name(value).startsWith(it) }) continue
-                assertTrue(File(itemsAdder, "contents/friendsystem/textures/${name(value)}.png").isFile, "${file.name}: texture $value")
+                assertEquals("xalifriends", value.substringBefore(':'), "${file.name}: texture $value should use xalifriends namespace")
+                assertTrue(File(itemsAdder, "contents/xalifriends/textures/${name(value)}.png").isFile, "${file.name}: texture $value")
             }
         }
     }

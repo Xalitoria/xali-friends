@@ -23,7 +23,7 @@ There is one pack per place it can be installed:
 |---|---|---|
 | `vanilla` | `friends-gui-vanilla.zip` | A resource pack: host it and set it in `server.properties`, or send it from a plugin. |
 | `nexo` | `friends-gui-nexo.zip` | Unpacked into `plugins/Nexo` (`items/`, `glyphs/`, `pack/`). |
-| `itemsadder` | `friends-gui-itemsadder.zip` | Unpacked into `plugins/ItemsAdder` (`contents/friendsystem/`). |
+| `itemsadder` | `friends-gui-itemsadder.zip` | Unpacked into `plugins/ItemsAdder` (`contents/xalifriends/`). |
 
 XaliFriends can install the Nexo and ItemsAdder packs itself, see
 [The resource pack](../README.md#the-resource-pack). The vanilla pack is installed by hand.
@@ -49,19 +49,17 @@ in its `config.yml` is `nexo` or `itemsadder` (the default is `none`, which down
 
 ### Glyphs
 
-The menu backgrounds have the same ids in Nexo (`glyphs/friends.yml`, used as `<glyph:id>`) and ItemsAdder
-(`font_images`, in the namespace `friendsystem`). The vanilla pack has no ids, only the characters. The textures are in
-`friends/ui`, named like the id without `xfriends_`.
+The menu backgrounds use the `xfriends_` prefix in Nexo (`glyphs/friends.yml`, used as `<glyph:xfriends_id>`, since Nexo glyph ids are not namespaced) and the `xalifriends` namespace in ItemsAdder (`font_images` in `contents/xalifriends/configs/items.yml`, used as `:xalifriends:id:` or `<glyph:xalifriends:id>`). The vanilla pack has no ids, only the characters. The textures are in `friends/ui`, named like the unprefixed id.
 
-| Glyph | Character | Background | Shipped Nexo menus that draw it |
-|---|---|---|---|
-| `xfriends_friends` | `ᛧ` | Friend list | `xalifriends:friends` |
-| `xfriends_profile` | `᛫` | A friend's profile | `xalifriends:profile`, `xalifriends:remove` |
-| `xfriends_requests` | `᛬` | Friend requests | `xalifriends:requests` |
-| `xfriends_settings_1` | `᛭` | Settings, page 1 (with jumping) | `xalifriends:settings-1` |
-| `xfriends_settings_2` | `ᛸ` | Settings, page 2 | `xalifriends:settings-2` |
-| `xfriends_settings_1_teleport` | `ᛴ` | Settings, page 1 labeled "teleport requests" instead of jumping | none |
-| `xfriends_change_status` | `ᛨ` | Anvil screen for changing the status | none |
+| Nexo glyph | ItemsAdder font image | Character | Background | Shipped Nexo menus that draw it |
+|---|---|---|---|---|
+| `xfriends_friends` | `xalifriends:friends` | `ᛧ` | Friend list | `xalifriends:friends` |
+| `xfriends_profile` | `xalifriends:profile` | `᛫` | A friend's profile | `xalifriends:profile`, `xalifriends:remove` |
+| `xfriends_requests` | `xalifriends:requests` | `᛬` | Friend requests | `xalifriends:requests` |
+| `xfriends_settings_1` | `xalifriends:settings_1` | `᛭` | Settings, page 1 (with jumping) | `xalifriends:settings-1` |
+| `xfriends_settings_2` | `xalifriends:settings_2` | `ᛸ` | Settings, page 2 | `xalifriends:settings-2` |
+| `xfriends_settings_1_teleport` | `xalifriends:settings_1_teleport` | `ᛴ` | Settings, page 1 labeled "teleport requests" instead of jumping | none |
+| `xfriends_change_status` | `xalifriends:change_status` | `ᛨ` | Anvil screen for changing the status | none |
 
 ### Pack formats
 
@@ -144,9 +142,10 @@ differs by format: `range_dispatch` on `custom_model_data` and the `items` atlas
   `pack/assets/minecraft/` rather than Oraxen's `pack/textures` and `pack/models`, which Nexo converts only from an actual
   Oraxen folder. Item ids are the original's with a `friend_` prefix (`friend_like`, `friend_empty`, ...), so they do not
   clash with other Nexo items.
+- **ItemsAdder**: moved from the original's `friendsystem` namespace to `xalifriends` (`contents/xalifriends/`), so glyphs and items use `xalifriends:<id>` without needing a prefix.
 - **No party**: the original's party screens (the `party` and `member` glyphs) are gone, and so are the two backgrounds with a
-  party button or a party setting. `xfriends_friends` and `xfriends_settings_2` are the original's `friends_no_party` and `settings2_no_party`.
-- **Glyphs**: renamed, see [Glyphs](#glyphs). The original packs disagreed about `anvil` (now `xfriends_change_status`): 40 in the vanilla font, 37 in Oraxen's and ItemsAdder's. All
+  party button or a party setting. `xfriends_friends` (`xalifriends:friends`) and `xfriends_settings_2` (`xalifriends:settings_2`) are the original's `friends_no_party` and `settings2_no_party`.
+- **Glyphs**: renamed, see [Glyphs](#glyphs). The original packs disagreed about `anvil` (now `xfriends_change_status` / `xalifriends:change_status`): 40 in the vanilla font, 37 in Oraxen's and ItemsAdder's. All
   three use 40 now. In the vanilla pack the glyphs are in `minecraft:default`. **Nexo puts them in its `nexo:default`
   font**, so text that uses them needs `"font": "nexo:default"` there. ItemsAdder puts them in its own font as well.
 

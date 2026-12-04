@@ -90,13 +90,13 @@ class PackInstall {
     @Test
     fun itemsAdderGetsItsOwnFolderAndFile() {
         val requests = mutableListOf<String>()
-        val bytes = zip("contents/friendsystem/configs/items.yml" to "x")
+        val bytes = zip("contents/xalifriends/configs/items.yml" to "x")
         val downloader = Downloader { url ->
             requests += url
             if (url.endsWith(".sha256")) "${PackInstaller.sha256(bytes)}  f\n".toByteArray() else bytes
         }
         assertEquals(Status.INSTALLED, install(downloader, Handler.ITEMSADDER).single().status)
-        assertTrue(plugins.resolve("ItemsAdder/contents/friendsystem/configs/items.yml").exists())
+        assertTrue(plugins.resolve("ItemsAdder/contents/xalifriends/configs/items.yml").exists())
         assertEquals("$base/friends-gui-itemsadder.zip.sha256", requests.first())
     }
 
