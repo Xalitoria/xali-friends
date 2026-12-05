@@ -218,11 +218,10 @@ class FriendService(private val plugin: FriendsRuntime) {
         when {
             server == null -> actor.fail(msg.jumpOffline(plugin.filler, name))
             !friendProfile.settings.jump -> actor.fail(msg.jumpDenied(plugin.filler, name))
-            server == link.serverOf(actor.uniqueId) -> actor.info(msg.jumpSame(plugin.filler, name))
+            server == link.serverOf(actor.uniqueId, actor) -> actor.info(msg.jumpSame(plugin.filler, name))
             else -> {
                 if (fireCanceled(FriendJumpEvent(actor, friendProfile.uuid, name, server))) return
                 link.jump(actor, friendProfile.uuid, name)
-                plugin.webhooks?.emit("friend_jumped", actor.uniqueId.toString(), actor.name, friendProfile.uuid.toString(), name, server)
             }
         }
     }
@@ -233,7 +232,7 @@ class FriendService(private val plugin: FriendsRuntime) {
         if (!plugin.config.data.proxy.jump || !friend.settings.jump || !actor.hasPermission(Permissions.JUMP)) return false
         if (!view.isOnline(actor, friend)) return false
         val server = link.serverOf(friend.uuid, actor) ?: return false
-        return server != link.serverOf(actor.uniqueId)
+        return server != link.serverOf(actor.uniqueId, actor)
     }
 
     /** Tells the players on this server who are friends with [uuid] that they [joined] the network (or the server, with no proxy plugin) or left it. */
@@ -243,14 +242,14 @@ class FriendService(private val plugin: FriendsRuntime) {
         val async = !plugin.bukkitServer.isPrimaryThread
         for (online in plugin.bukkitServer.onlinePlayers) {
             if (online.uniqueId == uuid || online.uniqueId in hiddenFrom) continue
-            if (local != null && !plugin.vanish.canSee(online, local)) continue
-            if (vanished && !online.seesVanished() && !online.hasPermission(Permissions.VANISH_BYPASS)) continue
             val snapshot = cache.get(online.uniqueId) ?: continue
             if (uuid !in snapshot.friendIds || !snapshot.settings.notifications) continue
+            if (local != null && !plugin.vanish.canSee(online, local)) continue
+            if (vanished && !online.seesVanished() && !online.hasPermission(Permissions.VANISH_BYPASS)) continue
             val event = FriendOnlineNotifyEvent(online, uuid, name, joined, async)
             plugin.bukkitServer.pluginManager.callEvent(event)
             if (event.isCancelled) continue
-            if (line != null) StaffHook.send(plugin, online, line)
+            if (!line.isNullOrBlank()) StaffHook.send(plugin, online, line)
         }
     }
 
@@ -285,15 +284,16 @@ class FriendService(private val plugin: FriendsRuntime) {
 
     /** Sends [Recipient.toSender] to [actor], filling `{player}`, `{sender_name}`, `{target_name}` and any relational player placeholders on [actor]'s region thread. */
     private fun sendToSender(recipient: Recipient, actor: Player, other: Profile) {
-        val template = recipient.toSender ?: return
+        val template = recipient.toSender?.takeIf { it.isNotBlank() } ?: return
         val prefilled = plugin.filler.fill(template, "player" to other.name, "sender_name" to actor.name, "target_name" to other.name)
+        if (prefilled.isBlank()) return
         if (!prefilled.contains("{sender_") && !prefilled.contains("{target_") && !prefilled.contains("%")) {
             actor pass prefilled
             return
         }
         val localTarget = plugin.bukkitServer.getPlayer(other.uuid)
         plugin.runOwned(actor) {
-            val resolved = Recipient(toSender = prefilled, toTarget = null).toSender(actor, localTarget) ?: return@runOwned
+            val resolved = Recipient(toSender = prefilled, toTarget = null).toSender(actor, localTarget)?.takeIf { it.isNotBlank() } ?: return@runOwned
             actor pass resolved
         }
     }
@@ -306,15 +306,16 @@ class FriendService(private val plugin: FriendsRuntime) {
         fromUuid: UUID?,
         deliver: (Player, String) -> Unit,
     ) {
-        val template = recipient.toTarget ?: return
+        val template = recipient.toTarget?.takeIf { it.isNotBlank() } ?: return
         val prefilled = plugin.filler.fill(template, "player" to fromName, "sender_name" to fromName, "target_name" to target.name)
+        if (prefilled.isBlank()) return
         if (!prefilled.contains("{sender_") && !prefilled.contains("{target_") && !prefilled.contains("%")) {
             deliver(target, prefilled)
             return
         }
         val localSender = fromUuid?.let(plugin.bukkitServer::getPlayer)
         plugin.runOwned(target) {
-            val resolved = Recipient(toSender = null, toTarget = prefilled).toTarget(localSender, target) ?: return@runOwned
+            val resolved = Recipient(toSender = null, toTarget = prefilled).toTarget(localSender, target)?.takeIf { it.isNotBlank() } ?: return@runOwned
             deliver(target, resolved)
         }
     }

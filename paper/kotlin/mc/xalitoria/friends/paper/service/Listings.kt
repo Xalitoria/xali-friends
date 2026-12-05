@@ -30,12 +30,15 @@ class Listings(private val plugin: FriendsRuntime) {
     }
 
     /** Favorites first, then those online, then by name. */
-    fun friends(viewer: Player?, snapshot: Snapshot): List<FriendEntry> =
-        snapshot.friends.sortedWith(
+    fun friends(viewer: Player?, snapshot: Snapshot): List<FriendEntry> {
+        val online = HashMap<UUID, Boolean>(snapshot.friends.size * 2)
+        for (entry in snapshot.friends) online[entry.profile.uuid] = plugin.presentation.isOnline(viewer, entry.profile)
+        return snapshot.friends.sortedWith(
             compareByDescending<FriendEntry> { it.favorite }
-                .thenByDescending { plugin.presentation.isOnline(viewer, it.profile) }
+                .thenByDescending { online[it.profile.uuid] == true }
                 .thenBy { it.profile.name.lowercase() },
         )
+    }
 
     fun requests(snapshot: Snapshot): List<RequestEntry> = snapshot.requests
 

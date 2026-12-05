@@ -26,11 +26,18 @@ import java.util.concurrent.ConcurrentHashMap
 class ProxyLink(private val plugin: XaliFriends, val secret: String) : PluginMessageListener {
     private val located = ConcurrentHashMap<UUID, Located>()
 
+    private data class PendingJump(val uuid: UUID, val name: String)
+
     /** Who asked to jump to whom, until the proxy answers: the answer only knows the player. */
-    private val jumping = ConcurrentHashMap<UUID, String>()
+    private val jumping = ConcurrentHashMap<UUID, PendingJump>()
 
     /** When each player was last announced as arriving on the network, so a server switch isn't taken for an arrival. */
     private val arrivals = ConcurrentHashMap<UUID, Long>()
+
+    fun forget(uuid: UUID) {
+        jumping.remove(uuid)
+        arrivals.remove(uuid)
+    }
 
     /** Whether [uuid] arrived on the network just now (once: it answers true for the first ask only). */
     fun consumeArrival(uuid: UUID): Boolean {
@@ -114,16 +121,19 @@ class ProxyLink(private val plugin: XaliFriends, val secret: String) : PluginMes
         val friend = jumping.remove(result.player) ?: return
         val msg = plugin.messages.friend
         when (result.status) {
-            Message.JumpResult.Status.SENT -> player info msg.jumping(plugin.filler, friend, displayName(result.server))
-            Message.JumpResult.Status.OFFLINE -> player fail msg.jumpOffline(plugin.filler, friend)
-            Message.JumpResult.Status.SAME_SERVER -> player info msg.jumpSame(plugin.filler, friend)
-            Message.JumpResult.Status.UNAVAILABLE -> player fail msg.jumpFailed(plugin.filler, friend)
+            Message.JumpResult.Status.SENT -> {
+                player info msg.jumping(plugin.filler, friend.name, displayName(result.server))
+                plugin.webhooks?.emit("friend_jumped", player.uniqueId.toString(), player.name, friend.uuid.toString(), friend.name, result.server)
+            }
+            Message.JumpResult.Status.OFFLINE -> player fail msg.jumpOffline(plugin.filler, friend.name)
+            Message.JumpResult.Status.SAME_SERVER -> player info msg.jumpSame(plugin.filler, friend.name)
+            Message.JumpResult.Status.UNAVAILABLE -> player fail msg.jumpFailed(plugin.filler, friend.name)
         }
     }
 
     /** Asks the proxy to send [player] to the server [friend] is on. */
     fun jump(player: Player, friend: UUID, friendName: String) {
-        jumping[player.uniqueId] = friendName
+        jumping[player.uniqueId] = PendingJump(friend, friendName)
         send(player, Message.Jump(player.uniqueId, friend))
     }
 
@@ -140,7 +150,10 @@ class ProxyLink(private val plugin: XaliFriends, val secret: String) : PluginMes
 
     /** Signs [message] and sends it to the proxy by way of [carrier], who has to be on this server. */
     private fun send(carrier: Player, message: Message) {
-        carrier.sendPluginMessage(plugin, Protocol.CHANNEL, Protocol.seal(secret, message))
+        val bytes = Protocol.seal(secret, message)
+        plugin.runOwned(carrier) {
+            if (carrier.isOnline) carrier.sendPluginMessage(plugin, Protocol.CHANNEL, bytes)
+        }
     }
 
     companion object {

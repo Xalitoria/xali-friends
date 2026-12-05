@@ -334,9 +334,26 @@ class XaliFriends(
     private fun snapshot(): List<Message> {
         val invisible = invisibleIds()
         val everyone = proxy.allPlayers.mapNotNull { locate(it, invisible) }
-        val parts = everyone.chunked(Locations.PART).ifEmpty { listOf(emptyList()) }
+        if (everyone.isEmpty()) return listOf(Locations(true, emptyList()))
+        val parts = ArrayList<List<Located>>()
+        var current = ArrayList<Located>()
+        var currentBytes = LOCATIONS_HEADER_BYTES
+        for (who in everyone) {
+            val size = estimatedBytes(who)
+            if (current.isNotEmpty() && (current.size >= Locations.PART || currentBytes + size > LOCATIONS_BUDGET_BYTES)) {
+                parts += current
+                current = ArrayList()
+                currentBytes = LOCATIONS_HEADER_BYTES
+            }
+            current += who
+            currentBytes += size
+        }
+        if (current.isNotEmpty()) parts += current
         return parts.mapIndexed { index, players -> Locations(index == 0, players) }
     }
+
+    private fun estimatedBytes(who: Located): Int =
+        16 + (2 + who.name.length * 3) + (2 + who.server.length * 3) + 4 + who.hiddenFrom.size * 16 + 1
 
     private fun refreshLocations() {
         val messages = snapshot()
@@ -361,5 +378,7 @@ class XaliFriends(
         val COMMAND_ALIASES = arrayOf("friendsv", "xfriendsv")
         const val PERMISSION_RELOAD = "xalifriendsv.reload"
         private const val MESSAGES_DEBOUNCE_MILLIS = 5_000L
+        private const val LOCATIONS_HEADER_BYTES = 16
+        private const val LOCATIONS_BUDGET_BYTES = 24_000
     }
 }

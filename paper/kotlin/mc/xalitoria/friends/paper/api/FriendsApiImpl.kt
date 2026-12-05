@@ -49,6 +49,10 @@ class FriendsApiImpl(private val plugin: FriendsRuntime) : XaliFriendsApi {
         MessageRule.allows(plugin.cache.get(receiver), sender)
 
     override fun isVisibleOnline(viewer: Player?, target: UUID): Boolean {
+        val local = plugin.bukkitServer.getPlayer(target)
+        if (local != null) return plugin.vanish.canSee(viewer, local)
+        val link = plugin.link
+        if (link != null) return link.isOnline(target, viewer)
         val profile = plugin.cache.peek(target)?.profile ?: return false
         return plugin.presentation.isOnline(viewer, profile)
     }

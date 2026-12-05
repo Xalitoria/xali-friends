@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mc.xalitoria.friends.paper.XaliFriends
 import mc.xalitoria.friends.paper.XaliFriends.Companion.debug
+import mc.xalitoria.friends.paper.data.db.DatabaseManager.dbTransaction
 import mc.xalitoria.friends.paper.data.db.repository.PlayerRepository
 import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
@@ -29,8 +30,10 @@ class PlayerListener(private val plugin: XaliFriends) : Listener {
         if (event.loginResult != AsyncPlayerPreLoginEvent.Result.ALLOWED) return
         try {
             runBlocking {
-                val profile = PlayerRepository.join(event.uniqueId, event.name, plugin.config.data.defaults.settings())
-                plugin.cache.put(event.uniqueId, profile)
+                dbTransaction {
+                    val profile = PlayerRepository.join(event.uniqueId, event.name, plugin.config.data.defaults.settings())
+                    plugin.cache.put(event.uniqueId, profile)
+                }
             }
         } catch (e: Exception) {
             // They may still play; with no data their messages aren't filtered until the next refresh.
@@ -84,6 +87,7 @@ class PlayerListener(private val plugin: XaliFriends) : Listener {
         if (plugin.link == null) {
             plugin.service.announce(player.uniqueId, player.name, joined = false, vanished = plugin.vanish.isVanished(player))
         }
+        plugin.link?.forget(player.uniqueId)
         plugin.cache.drop(player.uniqueId)
         seen(player)
     }

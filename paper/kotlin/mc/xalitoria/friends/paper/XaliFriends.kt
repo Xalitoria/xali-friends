@@ -2,8 +2,10 @@ package mc.xalitoria.friends.paper
 
 import com.xalitoria.friends.config.MessageConfig
 import com.xalitoria.friends.model.SettingKey
+import com.xalitoria.friends.protocol.Message.Notify
 import com.xalitoria.util.bukkit.coroutineScope
 import com.xalitoria.util.bukkit.forwardingSecret
+import com.xalitoria.util.bukkit.onGlobalThread
 import com.xalitoria.util.bukkit.runOwned as utilRunOwned
 import com.xalitoria.util.bukkit.runTask
 import com.xalitoria.util.config.YamlFile
@@ -58,6 +60,7 @@ import org.bukkit.permissions.Permission
 import org.bukkit.permissions.PermissionDefault
 import org.bukkit.plugin.ServicePriority
 import org.bukkit.plugin.java.JavaPlugin
+import java.nio.file.Files
 import java.nio.file.Path
 import java.util.UUID
 import java.util.logging.Logger
@@ -313,6 +316,20 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
     }
 
     private fun restartIntegrations() {
+        if (config.data.proxy.enabled && hasVelocitySecret) {
+            if (link == null) {
+                val secret = forwardingSecret { debug("Could not read the Velocity secret from paper-global.yml: {0}", it) }
+                if (secret.isNotEmpty()) {
+                    link = ProxyLink(this, secret).also { it.start() }
+                    logger.info("Velocity forwarding enabled on reload: proxy relay started")
+                }
+            }
+        } else if (link != null) {
+            link?.stop()
+            link = null
+            logger.info("Proxy relay stopped on reload")
+        }
+
         redis?.close()
         redis = null
         if (config.data.redis.enable) {
@@ -326,11 +343,26 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
                 },
                 onEvent = { event -> handleRedisEvent(event) },
                 onLocale = { language, yaml ->
-                    if (language.equals(config.data.language, ignoreCase = true)) {
+                    if (config.data.proxy.syncMessages && language.equals(config.data.language, ignoreCase = true)) {
                         applySyncedMessages(language, yaml, source = "redis", sourceLabel = "Redis")
                     }
                 },
-            ).also { it.start() }
+            ).also { sync ->
+                sync.start()
+                if (config.data.proxy.syncMessages) {
+                    val activeLanguage = config.data.language
+                    val localeFile = MessageConfig.resolveFile(dataPath.resolve("language"), activeLanguage)
+                    scope.launch(Dispatchers.IO) {
+                        if (localeFile.exists()) {
+                            val yaml = runCatching { localeFile.readText(Charsets.UTF_8) }.getOrNull() ?: return@launch
+                            val age = runCatching {
+                                (System.currentTimeMillis() - Files.getLastModifiedTime(localeFile).toMillis()).coerceAtLeast(0L)
+                            }.getOrDefault(0L)
+                            sync.publishLocale(activeLanguage, yaml, age)
+                        }
+                    }
+                }
+            }
         }
 
         webhooks?.close()
@@ -388,27 +420,60 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
         override suspend fun action(request: IncomingActionRequest): IncomingActionResponse =
             when (request.action.lowercase()) {
                 "reload" -> {
-                    runTask { reload() }
-                    IncomingActionResponse(true, "Reload scheduled")
+                    try {
+                        onGlobalThread { reload() }
+                        IncomingActionResponse(true, "Reloaded")
+                    } catch (e: Exception) {
+                        logger.fail("Incoming webhook reload failed", e)
+                        IncomingActionResponse(false, "Reload failed: ${e.message ?: e::class.simpleName}")
+                    }
                 }
                 "add" -> {
                     val actor = PlayerRepository.find(request.actor) ?: return IncomingActionResponse(false, "Unknown actor")
                     val target = PlayerRepository.find(request.target) ?: return IncomingActionResponse(false, "Unknown target")
                     if (actor.uuid == target.uuid) return IncomingActionResponse(false, "Cannot add self")
+                    val cutoff = requestCutoff()
+                    if (FriendRepository.areFriends(actor.uuid, target.uuid)) return IncomingActionResponse(false, "Already friends")
+                    if (FriendRepository.hasRequest(actor.uuid, target.uuid, cutoff)) return IncomingActionResponse(false, "Target already requested actor")
+                    if (FriendRepository.hasRequest(target.uuid, actor.uuid, cutoff)) return IncomingActionResponse(false, "Already requested")
+                    if (!target.settings.invites) return IncomingActionResponse(false, "Target has invites disabled")
+                    val limitCfg = config.data.friends.limit
+                    if (limitCfg.enabled) {
+                        val onlineActor = server.getPlayer(actor.uuid)
+                        val limit = if (onlineActor != null) service.limitOf(onlineActor) else limitCfg.groups[limitCfg.defaultGroup]
+                        if (limit != null && FriendRepository.friendCount(actor.uuid) >= limit) {
+                            return IncomingActionResponse(false, "Actor at friend limit ($limit)")
+                        }
+                    }
                     FriendRepository.addRequest(actor.uuid, target.uuid)
                     if (cache.get(actor.uuid) != null) cache.load(actor.uuid)
                     if (cache.get(target.uuid) != null) cache.load(target.uuid)
+                    notifyTarget(Notify.Kind.REQUESTED, target.uuid, actor.uuid, actor.name)
                     redis?.publish(RedisFriendEvent.REQUESTED, actor.uuid, actor.name, target.uuid)
+                    webhooks?.emit("request_sent", actor.uuid.toString(), actor.name, target.uuid.toString(), target.name)
                     IncomingActionResponse(true, "Request added")
                 }
                 "accept" -> {
                     val actor = PlayerRepository.find(request.actor) ?: return IncomingActionResponse(false, "Unknown actor")
                     val target = PlayerRepository.find(request.target) ?: return IncomingActionResponse(false, "Unknown target")
+                    if (!FriendRepository.hasRequest(actor.uuid, target.uuid, requestCutoff())) {
+                        return IncomingActionResponse(false, "No pending request")
+                    }
+                    val limitCfg = config.data.friends.limit
+                    if (limitCfg.enabled) {
+                        val onlineActor = server.getPlayer(actor.uuid)
+                        val limit = if (onlineActor != null) service.limitOf(onlineActor) else limitCfg.groups[limitCfg.defaultGroup]
+                        if (limit != null && FriendRepository.friendCount(actor.uuid) >= limit) {
+                            return IncomingActionResponse(false, "Actor at friend limit ($limit)")
+                        }
+                    }
                     val ok = FriendRepository.accept(actor.uuid, target.uuid)
                     if (ok) {
                         if (cache.get(actor.uuid) != null) cache.load(actor.uuid)
                         if (cache.get(target.uuid) != null) cache.load(target.uuid)
+                        notifyTarget(Notify.Kind.ACCEPTED, target.uuid, actor.uuid, actor.name)
                         redis?.publish(RedisFriendEvent.ACCEPTED, actor.uuid, actor.name, target.uuid)
+                        webhooks?.emit("request_accepted", actor.uuid.toString(), actor.name, target.uuid.toString(), target.name)
                     }
                     IncomingActionResponse(ok, if (ok) "Accepted" else "No pending request")
                 }
@@ -418,7 +483,9 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
                     val ok = FriendRepository.deny(actor.uuid, target.uuid)
                     if (ok) {
                         if (cache.get(actor.uuid) != null) cache.load(actor.uuid)
+                        notifyTarget(Notify.Kind.DENIED, target.uuid, actor.uuid, actor.name)
                         redis?.publish(RedisFriendEvent.DENIED, actor.uuid, actor.name, target.uuid)
+                        webhooks?.emit("request_denied", actor.uuid.toString(), actor.name, target.uuid.toString(), target.name)
                     }
                     IncomingActionResponse(ok, if (ok) "Denied" else "No pending request")
                 }
@@ -429,7 +496,9 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
                     if (ok) {
                         if (cache.get(actor.uuid) != null) cache.load(actor.uuid)
                         if (cache.get(target.uuid) != null) cache.load(target.uuid)
+                        notifyTarget(Notify.Kind.REMOVED, target.uuid, actor.uuid, actor.name)
                         redis?.publish(RedisFriendEvent.REMOVED, actor.uuid, actor.name, target.uuid)
+                        webhooks?.emit("friend_removed", actor.uuid.toString(), actor.name, target.uuid.toString(), target.name)
                     }
                     IncomingActionResponse(ok, if (ok) "Removed" else "Not friends")
                 }
@@ -437,9 +506,11 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
                     val actor = PlayerRepository.find(request.actor) ?: return IncomingActionResponse(false, "Unknown actor")
                     val text = request.value.trim()
                     if (text.length > FriendService.MAX_STATUS) return IncomingActionResponse(false, "Status too long")
+                    if (text.any { it.isISOControl() }) return IncomingActionResponse(false, "Status contains control characters")
                     PlayerRepository.setStatus(actor.uuid, text)
                     if (cache.get(actor.uuid) != null) cache.load(actor.uuid)
                     redis?.publish(RedisFriendEvent.PROFILE_UPDATED, actor.uuid, actor.name)
+                    webhooks?.emit("status_changed", actor.uuid.toString(), actor.name, detail = text)
                     IncomingActionResponse(true, "Status updated")
                 }
                 "toggle" -> {
@@ -454,10 +525,19 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
                     PlayerRepository.saveSetting(actor.uuid, key, updated)
                     if (cache.get(actor.uuid) != null) cache.load(actor.uuid)
                     redis?.publish(RedisFriendEvent.PROFILE_UPDATED, actor.uuid, actor.name)
+                    webhooks?.emit("setting_toggled", actor.uuid.toString(), actor.name, detail = "${key.key}=${updated.stateOf(key)}")
                     IncomingActionResponse(true, "${key.key}=${updated.stateOf(key)}")
                 }
                 else -> IncomingActionResponse(false, "Unknown action '${request.action}'")
             }
+    }
+
+    private suspend fun notifyTarget(kind: Notify.Kind, target: UUID, from: UUID, fromName: String) {
+        if (server.getPlayer(target) != null) {
+            service.receive(kind, target, fromName, from)
+        } else {
+            link?.takeIf { it.isOnline(target) }?.notify(kind, target, from, fromName)
+        }
     }
 
     /**
@@ -506,7 +586,7 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
 
     private fun loadCachedProxyMessages(backupBroken: Boolean = false): MessageConfig? {
         val proxyEligible = config.data.proxy.enabled && config.data.proxy.syncMessages && hasVelocitySecret
-        val redisEligible = config.data.redis.enable
+        val redisEligible = config.data.redis.enable && config.data.proxy.syncMessages
         if (!proxyEligible && !redisEligible) return null
         val file = proxyMessagesFile
         if (!file.exists()) return null

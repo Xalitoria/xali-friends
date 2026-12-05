@@ -50,7 +50,12 @@ class MenuHook(private val plugin: XaliFriends) {
     fun fireRequestActivator(recipient: Player, fromName: String, fromUuid: UUID? = null) {
         val values = buildMap {
             put("from", fromName)
-            if (fromUuid != null) put("from_uuid", fromUuid.toString())
+            put("sender", fromName)
+            if (fromUuid != null) {
+                val id = fromUuid.toString()
+                put("from_uuid", id)
+                put("sender_uuid", id)
+            }
         }
         requestActivator.fire(recipient, values)
     }

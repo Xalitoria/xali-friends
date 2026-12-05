@@ -62,24 +62,30 @@ class FriendCommand(private val plugin: FriendsRuntime) {
         if (taken.isNotEmpty()) plugin.log.info("/${taken.joinToString(", /")} now run XaliFriends' /$LABEL instead of another plugin's command.")
     }
 
+    private fun invokedLabel(ctx: CommandContext<CommandSourceStack>): String {
+        val raw = ctx.input.trimStart().removePrefix("/").substringBefore(' ').substringAfter(':')
+        return if (raw.isBlank() || raw.equals(LABEL, ignoreCase = true)) "friend" else raw
+    }
+
     fun builder(): LiteralArgumentBuilder<CommandSourceStack> = Commands
         .literal(LABEL)
         .requires { it.sender.hasAnyPermission(Permissions.FRIEND, Permissions.RELOAD, Permissions.PACK) }
         .executes { ctx ->
             val sender = ctx.source.sender
+            val label = invokedLabel(ctx)
             if (sender !is Player) {
-                sender send cmdMsg.help(plugin.filler, "friend", admin = hasAdmin(sender))
+                cmdMsg.help(plugin.filler, label, admin = hasAdmin(sender)).takeIf { it.isNotBlank() }?.let { sender send it }
                 CommandResult.PASS()
-            } else run(ctx) { player -> openMenu(player) }
+            } else run(ctx) { player -> openMenu(player, label) }
         }
         .then(Commands.literal("help").executes { ctx ->
             val sender = ctx.source.sender
-            sender send cmdMsg.help(plugin.filler, "friend", admin = hasAdmin(sender))
+            cmdMsg.help(plugin.filler, invokedLabel(ctx), admin = hasAdmin(sender)).takeIf { it.isNotBlank() }?.let { sender send it }
             CommandResult.PASS()
         })
         .then(Commands.literal("menu")
             .requires { it.sender.hasPermission(Permissions.FRIEND) }
-            .executes { ctx -> run(ctx) { player -> openMenu(player) } }
+            .executes { ctx -> val label = invokedLabel(ctx); run(ctx) { player -> openMenu(player, label) } }
         )
         .then(withPlayer("add", online = true) { player, name -> plugin.service.add(player, name) })
         .then(withPlayer("remove", friends = true) { player, name -> plugin.service.remove(player, name) })
@@ -94,8 +100,8 @@ class FriendCommand(private val plugin: FriendsRuntime) {
         .then(withPlayer("deny", requests = true) { player, name ->
             if (name.equals("all", ignoreCase = true)) plugin.service.answerAll(player, accept = false) else plugin.service.deny(player, name)
         })
-        .then(paged("list") { player, page -> list(player, page) })
-        .then(paged("requests") { player, page -> requests(player, page) })
+        .then(paged("list") { player, page, label -> list(player, page, label) })
+        .then(paged("requests") { player, page, label -> requests(player, page, label) })
         .then(Commands.literal("status")
             .requires { it.sender.hasPermission(Permissions.FRIEND) }
             .executes { ctx -> run(ctx) { player -> statusHint(player) } }
@@ -141,7 +147,7 @@ class FriendCommand(private val plugin: FriendsRuntime) {
         .requires { it.sender.hasPermission(Permissions.FRIEND) }
         .executes { ctx ->
             val sender = guard(ctx) ?: return@executes CommandResult.PASS()
-            sender info cmdMsg.toggleUsage(plugin.filler, "friend")
+            cmdMsg.toggleUsage(plugin.filler, invokedLabel(ctx)).takeIf { it.isNotBlank() }?.let { sender info it }
             CommandResult.PASS()
         }
         .then(
@@ -275,37 +281,45 @@ class FriendCommand(private val plugin: FriendsRuntime) {
         }
 
     /** Opens the menu when there is one, and prints the help otherwise. */
-    internal suspend fun openMenu(player: Player) {
+    internal suspend fun openMenu(player: Player, label: String = "friend") {
         plugin.cache.load(player.uniqueId)
         val menu = plugin.menu
         if (menu != null && menu.hasMenu()) menu.open(player)
         else if (plugin.config.data.gui.enabled) player fail msg.noMenu
-        else player send cmdMsg.help(plugin.filler, "friend", admin = hasAdmin(player))
+        else cmdMsg.help(plugin.filler, label, admin = hasAdmin(player)).takeIf { it.isNotBlank() }?.let { player send it }
     }
 
     internal fun statusHint(player: Player) {
-        player info msg.statusHint(plugin.filler, FriendService.MAX_STATUS)
+        msg.statusHint(plugin.filler, FriendService.MAX_STATUS).takeIf { it.isNotBlank() }?.let { player info it }
     }
 
-    internal suspend fun list(player: Player, page: Int) {
+    internal suspend fun list(player: Player, page: Int, label: String = "friend") {
         val snapshot = plugin.cache.get(player.uniqueId) ?: plugin.cache.load(player.uniqueId) ?: return
-        if (snapshot.friends.isEmpty()) return player info msg.noFriends
-        val rows = plugin.listings.friends(player, snapshot).map { FriendRow(it, player, plugin) }
-        val pager = plugin.listings.pagerOf(rows, page, plugin.config.data.friends.perPage)
-        player send msg.list.setPlaceholders(pager).trimEnd('\n', '\r')
-        if (pager.currentPage < pager.totalPages) {
-            player send msg.pageFooter(plugin.filler, PageMeta.of(pager), "friend list")
+        if (snapshot.friends.isEmpty()) {
+            msg.noFriends.takeIf { it.isNotBlank() }?.let { player info it }
+            return
+        }
+        plugin.runOwned(player) {
+            val rows = plugin.listings.friends(player, snapshot).map { FriendRow(it, player, plugin) }
+            val pager = plugin.listings.pagerOf(rows, page, plugin.config.data.friends.perPage)
+            msg.list.setPlaceholders(pager).trimEnd('\n', '\r').takeIf { it.isNotBlank() }?.let { player send it }
+            if (pager.totalPages > 1) {
+                msg.pageFooter(plugin.filler, PageMeta.of(pager), "$label list").takeIf { it.isNotBlank() }?.let { player send it }
+            }
         }
     }
 
-    internal suspend fun requests(player: Player, page: Int) {
+    internal suspend fun requests(player: Player, page: Int, label: String = "friend") {
         val snapshot = plugin.cache.load(player.uniqueId) ?: return
-        if (snapshot.requests.isEmpty()) return player info msg.noRequests
+        if (snapshot.requests.isEmpty()) {
+            msg.noRequests.takeIf { it.isNotBlank() }?.let { player info it }
+            return
+        }
         val rows = plugin.listings.requests(snapshot).map { RequestRow(it, plugin) }
         val pager = plugin.listings.pagerOf(rows, page, plugin.config.data.friends.perPage)
-        player send msg.requests.setPlaceholders(pager).trimEnd('\n', '\r')
-        if (pager.currentPage < pager.totalPages) {
-            player send msg.pageFooter(plugin.filler, PageMeta.of(pager), "friend requests")
+        msg.requests.setPlaceholders(pager).trimEnd('\n', '\r').takeIf { it.isNotBlank() }?.let { player send it }
+        if (pager.totalPages > 1) {
+            msg.pageFooter(plugin.filler, PageMeta.of(pager), "$label requests").takeIf { it.isNotBlank() }?.let { player send it }
         }
     }
 
@@ -340,13 +354,14 @@ class FriendCommand(private val plugin: FriendsRuntime) {
         }
     }
 
-    private fun paged(label: String, action: suspend (Player, Int) -> Unit): LiteralArgumentBuilder<CommandSourceStack> =
+    private fun paged(label: String, action: suspend (Player, Int, String) -> Unit): LiteralArgumentBuilder<CommandSourceStack> =
         Commands.literal(label)
             .requires { it.sender.hasPermission(Permissions.FRIEND) }
-            .executes { ctx -> run(ctx) { player -> action(player, 1) } }
+            .executes { ctx -> val root = invokedLabel(ctx); run(ctx) { player -> action(player, 1, root) } }
             .then(Commands.argument("page", IntegerArgumentType.integer(1)).executes { ctx ->
                 val page = IntegerArgumentType.getInteger(ctx, "page")
-                run(ctx) { player -> action(player, page) }
+                val root = invokedLabel(ctx)
+                run(ctx) { player -> action(player, page, root) }
             })
 
     /** `/friend <label> <player>`; the suggestions are the online players (vanish-filtered), the player's friends, or those who asked them. */
