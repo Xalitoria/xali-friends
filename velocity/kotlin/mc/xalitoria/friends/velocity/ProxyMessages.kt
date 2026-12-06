@@ -18,6 +18,7 @@ import kotlin.io.path.writeText
  * plugin update), it is moved aside to `<file>.bak` and replaced with fresh defaults.
  */
 object ProxyMessages {
+    /** Loaded master language file holding the resolved [language] code, raw [yaml] text, and parsed [config]. */
     data class Loaded(val language: String, val yaml: String, val config: MessageConfig)
 
     fun load(

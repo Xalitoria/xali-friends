@@ -11,6 +11,7 @@ import com.xalitoria.util.redis.RedisConfig
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/** Root `config.yml` model for XaliFriends on Paper. */
 @Serializable
 data class MainConfig(
     val debug: Boolean = false,
@@ -66,6 +67,7 @@ data class MainConfig(
     /** Players per page of the request list for legacy placeholder-based menus (catalog menus size themselves from their layout). */
     fun requestsPerPage(): Int = gui.requestsPerPage.takeIf { it > 0 } ?: 21
 
+    /** Friend-list limits, request expiry, and chat paging settings. */
     @Serializable
     data class Friends(
         @YamlComment(
@@ -80,15 +82,17 @@ data class MainConfig(
         @SerialName("per-page")
         val perPage: Int = 5,
     ) {
+        /** Permission-group friend cap settings. */
         @Serializable
         data class Limit(
             val enabled: Boolean = false,
             @SerialName("default-group")
             val defaultGroup: String = "default",
-            val groups: Map<String, Int> = mapOf("default" to 5, "premium" to 25, "premium_plus" to 50, "youtuber" to 100, "moderator" to 500),
+            val groups: Map<String, Int> = mapOf("default" to 5, "premium" to 25, "premium-plus" to 50, "youtuber" to 100, "moderator" to 500),
         )
     }
 
+    /** Default privacy and notification flags assigned to players on first join. */
     @Serializable
     data class Defaults(
         @SerialName("friend-requests")
@@ -115,6 +119,7 @@ data class MainConfig(
         )
     }
 
+    /** Join-time summary thresholds for online friends and pending requests. */
     @Serializable
     data class Notifications(
         @YamlComment("Tell a player who joins how many friends are online, once there are at least this many.")
@@ -125,6 +130,7 @@ data class MainConfig(
         val requestsMinimum: Int = 1,
     )
 
+    /** XaliMenu GUI style, menu ids, and legacy page-size settings. */
     @Serializable
     data class Gui(
         val enabled: Boolean = true,
@@ -147,6 +153,7 @@ data class MainConfig(
         @SerialName("requests-per-page")
         val requestsPerPage: Int = 21,
     ) {
+        /** Visual theme selected for shipped XaliMenu files. */
         @Serializable
         enum class Style {
             @SerialName("auto") AUTO,
@@ -155,6 +162,7 @@ data class MainConfig(
         }
     }
 
+    /** Resource-pack downloader settings for Nexo/ItemsAdder GUI packs. */
     @Serializable
     data class Packs(
         @YamlComment(
@@ -179,6 +187,7 @@ data class MainConfig(
         }
     }
 
+    /** Velocity proxy presence, `/friend jump`, synced messages, and server display-name settings. */
     @Serializable
     data class Proxy(
         val enabled: Boolean = true,
@@ -195,23 +204,27 @@ data class MainConfig(
         val serverNames: Map<String, String> = emptyMap(),
     )
 
+    /** Online friend-snapshot cache refresh interval settings. */
     @Serializable
     data class Cache(
         @SerialName("refresh-seconds")
         val refreshSeconds: Int = 30,
     )
 
+    /** Outgoing event webhook and incoming HTTP API settings. */
     @Serializable
     data class Webhooks(
         val outgoing: Outgoing = Outgoing(),
         val incoming: Incoming = Incoming(),
     ) {
+        /** Outgoing webhook payload format. */
         @Serializable
         enum class Format {
             @SerialName("json") JSON,
             @SerialName("discord") DISCORD,
         }
 
+        /** Supported HTTP authentication schemes for webhooks. */
         @Serializable
         enum class AuthType {
             @SerialName("none") NONE,
@@ -221,6 +234,7 @@ data class MainConfig(
             @SerialName("hmac-sha256") HMAC_SHA256,
         }
 
+        /** Credentials and method used to authenticate outgoing or incoming webhook requests. */
         @Serializable
         data class Auth(
             @YamlComment("Authentication method: none, bearer, header, basic, or hmac-sha256.")
@@ -240,6 +254,7 @@ data class MainConfig(
             override fun toString(): String = "Auth(type=$type, headerName=$headerName)"
         }
 
+        /** Outgoing webhook target, retry, and event filter settings. */
         @Serializable
         data class Outgoing(
             val enabled: Boolean = false,
@@ -259,6 +274,7 @@ data class MainConfig(
             val maxRetries: Int = 3,
         )
 
+        /** Incoming HTTP listener bind address, auth, and replay-window settings. */
         @Serializable
         data class Incoming(
             val enabled: Boolean = false,
@@ -273,6 +289,7 @@ data class MainConfig(
         )
     }
 
+    /** One-time legacy FriendSystem database migration settings. */
     @Serializable
     data class Migration(
         val enabled: Boolean = true,

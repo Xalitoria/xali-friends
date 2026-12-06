@@ -18,6 +18,7 @@ import java.util.UUID
 import kotlin.uuid.toJavaUuid
 import kotlin.uuid.toKotlinUuid
 
+/** Database operations for player profiles, privacy settings, statuses, and last-seen timestamps. */
 object PlayerRepository {
     internal fun ResultRow.toProfile(): Profile = Profile(
         uuid = this[PlayerTable.uuid].toJavaUuid(),

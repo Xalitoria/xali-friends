@@ -40,6 +40,7 @@ interface XaliFriendsApi {
     fun isVisibleOnline(viewer: Player?, target: UUID): Boolean
 
     companion object {
+        /** Returns the registered [XaliFriendsApi] service, throwing if XaliFriends is not enabled. */
         @JvmStatic
         fun get(): XaliFriendsApi = Bukkit.getServicesManager().load(XaliFriendsApi::class.java)
             ?: error("XaliFriends is not enabled; add it as a dependency of your plugin")

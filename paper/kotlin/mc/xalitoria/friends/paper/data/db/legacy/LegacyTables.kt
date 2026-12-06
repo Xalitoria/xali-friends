@@ -12,6 +12,7 @@ class LegacyTables(prefix: String) {
     val request = LegacyRequest(prefix)
 }
 
+/** Legacy FriendSystem `<prefix>player` table definition used during migration. */
 class LegacyPlayer(prefix: String) : Table(prefix + "player") {
     val uuid = varchar("UUID", 40)
     val name = varchar("name", 24).nullable()

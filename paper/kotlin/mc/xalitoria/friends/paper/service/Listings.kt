@@ -10,6 +10,7 @@ import java.util.UUID
 
 /** The friends and requests in the order the menus and `/friend list` show them, paged via [Pager]. */
 class Listings(private val plugin: FriendsRuntime) {
+    /** Which paged list (`friends` or `requests`) a menu or command is displaying. */
     enum class Kind(val key: String) {
         FRIENDS("friends"),
         REQUESTS("requests");
@@ -19,6 +20,7 @@ class Listings(private val plugin: FriendsRuntime) {
         }
     }
 
+    /** Page navigation direction within a friend or request listing. */
     enum class Move(val key: String) {
         NEXT("next"),
         PREVIOUS("previous"),
@@ -31,16 +33,41 @@ class Listings(private val plugin: FriendsRuntime) {
 
     /** Favorites first, then those online, then by name. */
     fun friends(viewer: Player?, snapshot: Snapshot): List<FriendEntry> {
-        val online = HashMap<UUID, Boolean>(snapshot.friends.size * 2)
-        for (entry in snapshot.friends) online[entry.profile.uuid] = plugin.presentation.isOnline(viewer, entry.profile)
-        return snapshot.friends.sortedWith(
+        val list = snapshot.friends
+        if (list.size <= 1) return list
+        val online = HashMap<UUID, Boolean>(list.size * 2)
+        for (entry in list) online[entry.profile.uuid] = plugin.presentation.isOnline(viewer, entry.profile)
+        return list.sortedWith(
             compareByDescending<FriendEntry> { it.favorite }
                 .thenByDescending { online[it.profile.uuid] == true }
-                .thenBy { it.profile.name.lowercase() },
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.profile.name },
         )
     }
 
+    /** Short-TTL memoized sorted friends list for [viewer], avoiding 45-150 redundant sorts during PAPI menu renders. */
+    fun friendsCached(viewer: Player, snapshot: Snapshot): List<FriendEntry> {
+        val state = plugin.cache.state(viewer.uniqueId)
+        val now = System.currentTimeMillis()
+        if (state.sortedSnapshot === snapshot && now - state.sortedAt < SORT_CACHE_MILLIS) {
+            return state.sortedFriends
+        }
+        val sorted = friends(viewer, snapshot)
+        state.sortedFriends = sorted
+        state.sortedSnapshot = snapshot
+        state.sortedAt = now
+        return sorted
+    }
+
     fun requests(snapshot: Snapshot): List<RequestEntry> = snapshot.requests
+
+    /** Pure arithmetic `(currentPage, totalPages)` (1-based) without allocating a `Pager` or `toTypedArray()`. */
+    fun pageBounds(snapshot: Snapshot, kind: Kind, requestedPage: Int): Pair<Int, Int> {
+        val size = if (kind == Kind.FRIENDS) snapshot.friends.size else snapshot.requests.size
+        val perPage = if (kind == Kind.FRIENDS) friendsPerPage() else requestsPerPage()
+        val total = maxOf(1, (size + perPage - 1) / perPage)
+        val current = requestedPage.coerceIn(1, total)
+        return current to total
+    }
 
     /** 1-based [Pager] over [viewer]'s sorted friends list, with [Pager.currentPage] clamped to `1..totalPages`. */
     fun friendsPager(
@@ -68,10 +95,10 @@ class Listings(private val plugin: FriendsRuntime) {
         val snapshot = plugin.cache.get(uuid) ?: return
         val state = plugin.cache.state(uuid)
         val currentOneBased = (if (kind == Kind.FRIENDS) state.friendsPage else state.requestsPage) + 1
-        val pager = menuPager(snapshot, kind, currentOneBased)
+        val [currentPage, totalPages] = pageBounds(snapshot, kind, currentOneBased)
         val nextOneBased = when (move) {
-            Move.NEXT -> (pager.currentPage + 1).coerceAtMost(pager.totalPages)
-            Move.PREVIOUS -> (pager.currentPage - 1).coerceAtLeast(1)
+            Move.NEXT -> (currentPage + 1).coerceAtMost(totalPages)
+            Move.PREVIOUS -> (currentPage - 1).coerceAtLeast(1)
             Move.FIRST -> 1
         }
         val nextZeroBased = nextOneBased - 1
@@ -84,15 +111,28 @@ class Listings(private val plugin: FriendsRuntime) {
 
     /** The friend in place [index] (from 1) of the page [viewer]'s menu is on. */
     fun friendAt(viewer: Player, index: Int): FriendEntry? {
+        if (index < 1) return null
         val snapshot = plugin.cache.get(viewer.uniqueId) ?: return null
-        val page = plugin.cache.state(viewer.uniqueId).friendsPage + 1
-        return friendsPager(viewer, snapshot, page).getPage().getOrNull(index - 1)
+        val sorted = friendsCached(viewer, snapshot)
+        val perPage = friendsPerPage()
+        if (index > perPage) return null
+        val [currentPage, _] = pageBounds(snapshot, Kind.FRIENDS, plugin.cache.state(viewer.uniqueId).friendsPage + 1)
+        val offset = (currentPage - 1) * perPage + (index - 1)
+        return sorted.getOrNull(offset)
     }
 
     fun requestAt(viewer: Player, index: Int): RequestEntry? {
+        if (index < 1) return null
         val snapshot = plugin.cache.get(viewer.uniqueId) ?: return null
-        val page = plugin.cache.state(viewer.uniqueId).requestsPage + 1
-        return requestsPager(snapshot, page).getPage().getOrNull(index - 1)
+        val perPage = requestsPerPage()
+        if (index > perPage) return null
+        val [currentPage, _] = pageBounds(snapshot, Kind.REQUESTS, plugin.cache.state(viewer.uniqueId).requestsPage + 1)
+        val offset = (currentPage - 1) * perPage + (index - 1)
+        return snapshot.requests.getOrNull(offset)
+    }
+
+    private companion object {
+        const val SORT_CACHE_MILLIS = 250L
     }
 
     /** The friend [viewer] selected in the menu, if they still are friends. */

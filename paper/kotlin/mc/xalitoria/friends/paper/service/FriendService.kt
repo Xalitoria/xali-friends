@@ -45,17 +45,15 @@ class FriendService(private val plugin: FriendsRuntime) {
     suspend fun add(actor: Player, target: String) = withTarget(actor, target) { me, other ->
         val ownSide = cache.get(actor.uniqueId) ?: return@withTarget
         val otherName = other.name
-        when {
-            other.uuid in ownSide.friendIds || FriendRepository.areFriends(actor.uniqueId, other.uuid) ->
-                actor.fail(msg.alreadyFriends(plugin.filler, otherName))
-            ownSide.requests.any { it.profile.uuid == other.uuid } ||
-                FriendRepository.hasRequest(actor.uniqueId, other.uuid, plugin.requestCutoff()) ->
-                actor.fail(msg.alreadyReceived(plugin.filler, otherName))
-            FriendRepository.hasRequest(other.uuid, actor.uniqueId, plugin.requestCutoff()) ->
-                actor.fail(msg.alreadyRequested(plugin.filler, otherName))
-            atLimit(actor, ownSide) -> actor.fail(msg.friendLimit(plugin.filler, limitOf(actor) ?: 0))
-            !other.settings.invites -> actor.fail(msg.invitesOff(plugin.filler, otherName))
-            else -> {
+        if (other.uuid in ownSide.friendIds) return@withTarget actor.fail(msg.alreadyFriends(plugin.filler, otherName))
+        if (ownSide.requests.any { it.profile.uuid == other.uuid }) return@withTarget actor.fail(msg.alreadyReceived(plugin.filler, otherName))
+        if (atLimit(actor, ownSide)) return@withTarget actor.fail(msg.friendLimit(plugin.filler, limitOf(actor) ?: 0))
+        if (!other.settings.invites) return@withTarget actor.fail(msg.invitesOff(plugin.filler, otherName))
+        when (FriendRepository.checkBeforeAdd(actor.uniqueId, other.uuid, plugin.requestCutoff())) {
+            FriendRepository.AddPrecheck.ALREADY_FRIENDS -> actor.fail(msg.alreadyFriends(plugin.filler, otherName))
+            FriendRepository.AddPrecheck.ALREADY_RECEIVED -> actor.fail(msg.alreadyReceived(plugin.filler, otherName))
+            FriendRepository.AddPrecheck.ALREADY_REQUESTED -> actor.fail(msg.alreadyRequested(plugin.filler, otherName))
+            FriendRepository.AddPrecheck.OK -> {
                 if (fireCanceled(FriendRequestSendEvent(actor, other.uuid, other.name))) return@withTarget
                 FriendRepository.addRequest(actor.uniqueId, other.uuid)
                 reload(actor.uniqueId, other.uuid)
@@ -124,23 +122,47 @@ class FriendService(private val plugin: FriendsRuntime) {
         } else actor.fail(msg.noRequest(plugin.filler, otherName))
     }
 
-    /** `accept all` and `deny all`: answers each request that is waiting. */
+    /** `accept all` and `deny all`: answers each request that is waiting, reloading [actor]'s cache once at the end. */
     suspend fun answerAll(actor: Player, accept: Boolean) {
-        val snapshot = cache.load(actor.uniqueId) ?: cache.get(actor.uniqueId)
-        val requests = snapshot?.requests.orEmpty()
+        val snapshot = cache.load(actor.uniqueId) ?: cache.get(actor.uniqueId) ?: return actor.fail(msg.noRequests)
+        val requests = snapshot.requests
         if (requests.isEmpty()) return actor.fail(msg.noRequests)
+        val me = snapshot.profile
+        val limit = if (accept) limitOf(actor) else null
+        var friendCount = snapshot.friends.size
+        var changed = false
         for (request in requests) {
+            val other = request.profile
             if (accept) {
-                val current = cache.get(actor.uniqueId)
-                if (current != null && atLimit(actor, current)) {
-                    actor.fail(msg.friendLimit(plugin.filler, limitOf(actor) ?: 0))
+                if (limit != null && friendCount >= limit) {
+                    if (changed) cache.load(actor.uniqueId)
+                    actor.fail(msg.friendLimit(plugin.filler, limit))
                     return
                 }
-                accept(actor, request.profile.uuid.toString())
+                if (other.uuid in snapshot.friendIds) continue
+                if (fireCanceled(FriendRequestAcceptEvent(actor, other.uuid, other.name))) continue
+                if (FriendRepository.accept(actor.uniqueId, other.uuid)) {
+                    friendCount++
+                    changed = true
+                    reload(other.uuid)
+                    sendToSender(msg.accepted, actor, other)
+                    tell(Notify.Kind.ACCEPTED, other.uuid, me)
+                    plugin.redis?.publish(RedisFriendEvent.ACCEPTED, me.uuid, me.name, other.uuid)
+                    plugin.webhooks?.emit("request_accepted", me.uuid.toString(), me.name, other.uuid.toString(), other.name)
+                }
             } else {
-                deny(actor, request.profile.uuid.toString())
+                if (fireCanceled(FriendRequestDenyEvent(actor, other.uuid, other.name))) continue
+                if (FriendRepository.deny(actor.uniqueId, other.uuid)) {
+                    changed = true
+                    reload(other.uuid)
+                    sendToSender(msg.denied, actor, other)
+                    tell(Notify.Kind.DENIED, other.uuid, me)
+                    plugin.redis?.publish(RedisFriendEvent.DENIED, me.uuid, me.name, other.uuid)
+                    plugin.webhooks?.emit("request_denied", me.uuid.toString(), me.name, other.uuid.toString(), other.name)
+                }
             }
         }
+        if (changed) cache.load(actor.uniqueId)
     }
 
     suspend fun favorite(actor: Player, target: String, state: Boolean? = null) = withTarget(actor, target) { me, other ->
@@ -239,17 +261,19 @@ class FriendService(private val plugin: FriendsRuntime) {
     fun announce(uuid: UUID, name: String, joined: Boolean, hiddenFrom: Set<UUID> = emptySet(), vanished: Boolean = false) {
         val local = plugin.bukkitServer.getPlayer(uuid)
         val line = plugin.messages.notifications.presence(plugin.filler, joined, name)
-        val async = !plugin.bukkitServer.isPrimaryThread
         for (online in plugin.bukkitServer.onlinePlayers) {
             if (online.uniqueId == uuid || online.uniqueId in hiddenFrom) continue
             val snapshot = cache.get(online.uniqueId) ?: continue
             if (uuid !in snapshot.friendIds || !snapshot.settings.notifications) continue
-            if (local != null && !plugin.vanish.canSee(online, local)) continue
-            if (vanished && !online.seesVanished() && !online.hasPermission(Permissions.VANISH_BYPASS)) continue
-            val event = FriendOnlineNotifyEvent(online, uuid, name, joined, async)
-            plugin.bukkitServer.pluginManager.callEvent(event)
-            if (event.isCancelled) continue
-            if (!line.isNullOrBlank()) StaffHook.send(plugin, online, line)
+            plugin.runOwned(online) {
+                if (!online.isOnline) return@runOwned
+                if (local != null && !plugin.vanish.canSee(online, local)) return@runOwned
+                if (vanished && !online.seesVanished() && !online.hasPermission(Permissions.VANISH_BYPASS)) return@runOwned
+                val event = FriendOnlineNotifyEvent(online, uuid, name, joined, false)
+                plugin.bukkitServer.pluginManager.callEvent(event)
+                if (event.isCancelled) return@runOwned
+                if (!line.isNullOrBlank()) StaffHook.broadcast(plugin, listOf(online), line)
+            }
         }
     }
 

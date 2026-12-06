@@ -50,6 +50,7 @@ class LegacyMigration(
     private val batchSize: Int = 1000,
     private val log: (String) -> Unit = {},
 ) {
+    /** Summary counts of rows migrated and skipped during a legacy FriendSystem import. */
     class Report(val players: Int, val friends: Int, val requests: Int, val skipped: Int) {
         override fun toString() = "$players players, $friends friendships, $requests requests; $skipped rows skipped"
     }
@@ -143,49 +144,39 @@ class LegacyMigration(
         }
         log("Moved ${rows.size} players")
 
-        // A friendship was two rows. The row of the low side makes it; the other one adds its own favorite.
+        // A friendship was two rows in the legacy schema; merge both sides in memory and batch-insert once per pair.
         val legacyFriends = transaction(source) { legacy.friend.selectAll().toList() }
-        val friends = ArrayList<Friend>(legacyFriends.size)
+        val merged = LinkedHashMap<Pair<UUID, UUID>, MergedFriend>(legacyFriends.size)
+        var rawFriendCount = 0
         for (row in legacyFriends) {
             val owner = parse(row[legacy.friend.owner])
             val friend = parse(row[legacy.friend.friend])
             if (owner == null || friend == null || owner == friend || owner !in known || friend !in known) { skipped++; continue }
-            friends += Friend(owner, friend, row[legacy.friend.favorite] ?: false, row[legacy.friend.since]?.let(::millis) ?: fallback)
+            rawFriendCount++
+            val fav = row[legacy.friend.favorite] ?: false
+            val since = row[legacy.friend.since]?.let(::millis) ?: fallback
+            val pair = Pairing.order(owner, friend)
+            val key = pair.low to pair.high
+            val entry = merged.getOrPut(key) { MergedFriend(pair.low, pair.high, since = since) }
+            if (pair.firstIsLow) entry.favoriteLow = entry.favoriteLow || fav
+            else entry.favoriteHigh = entry.favoriteHigh || fav
+            if (since < entry.since) entry.since = since
         }
-        val sides = friends.partition { Pairing.isLow(it.owner, it.friend) }
-        val lows = sides.first
-        val highs = sides.second
-        lows.chunked(batchSize).forEach { chunk ->
+        merged.values.toList().chunked(batchSize).forEach { chunk ->
             transaction(target) {
-                for (friend in chunk) FriendTable.insertIgnore {
-                    it[low] = friend.owner.toKotlinUuid()
-                    it[high] = friend.friend.toKotlinUuid()
-                    it[favoriteLow] = friend.favorite
-                    it[since] = friend.since
-                }
-            }
-        }
-        highs.chunked(batchSize).forEach { chunk ->
-            transaction(target) {
-                for (friend in chunk) {
-                    val low = friend.friend.toKotlinUuid()
-                    val high = friend.owner.toKotlinUuid()
-                    val updated = FriendTable.update({ (FriendTable.low eq low) and (FriendTable.high eq high) }) { it[favoriteHigh] = friend.favorite }
-                    // Only this side was in the original's table.
-                    if (updated == 0) FriendTable.insertIgnore {
-                        it[FriendTable.low] = low
-                        it[FriendTable.high] = high
-                        it[favoriteHigh] = friend.favorite
-                        it[since] = friend.since
-                    }
+                FriendTable.batchInsert(chunk, ignore = true, shouldReturnGeneratedValues = false) { entry ->
+                    this[FriendTable.low] = entry.low.toKotlinUuid()
+                    this[FriendTable.high] = entry.high.toKotlinUuid()
+                    this[FriendTable.favoriteLow] = entry.favoriteLow
+                    this[FriendTable.favoriteHigh] = entry.favoriteHigh
+                    this[FriendTable.since] = entry.since
                 }
             }
         }
         val friendships = transaction(target) { FriendTable.selectAll().count().toInt() }
-        log("Moved ${friends.size} friend rows as $friendships friendships")
+        log("Moved $rawFriendCount friend rows as $friendships friendships")
 
         val requests = transaction(source) { legacy.request.selectAll().toList() }
-        var moved = 0
         val carried = ArrayList<Request>(requests.size)
         for (row in requests) {
             val target = parse(row[legacy.request.target])
@@ -195,17 +186,14 @@ class LegacyMigration(
         }
         carried.chunked(batchSize).forEach { chunk ->
             transaction(target) {
-                for (request in chunk) {
-                    RequestTable.insertIgnore {
-                        it[RequestTable.target] = request.target.toKotlinUuid()
-                        it[requester] = request.requester.toKotlinUuid()
-                        it[sentAt] = request.sentAt
-                    }
-                    moved++
+                RequestTable.batchInsert(chunk, ignore = true, shouldReturnGeneratedValues = false) { request ->
+                    this[RequestTable.target] = request.target.toKotlinUuid()
+                    this[RequestTable.requester] = request.requester.toKotlinUuid()
+                    this[RequestTable.sentAt] = request.sentAt
                 }
             }
         }
-        return Report(rows.size, friendships, moved, skipped)
+        return Report(rows.size, friendships, carried.size, skipped)
     }
 
     /** Removes the original's tables, the ones that point at `player` first. */
@@ -223,7 +211,13 @@ class LegacyMigration(
         val showLastSeen: Boolean, val jump: Boolean, val showServer: Boolean, val lastSeen: Long?, val status: String?,
     )
 
-    private class Friend(val owner: UUID, val friend: UUID, val favorite: Boolean, val since: Long)
+    private class MergedFriend(
+        val low: UUID,
+        val high: UUID,
+        var favoriteLow: Boolean = false,
+        var favoriteHigh: Boolean = false,
+        var since: Long,
+    )
 
     private class Request(val target: UUID, val requester: UUID, val sentAt: Long)
 

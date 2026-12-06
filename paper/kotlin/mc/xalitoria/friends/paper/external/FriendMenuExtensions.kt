@@ -1,6 +1,7 @@
 package mc.xalitoria.friends.paper.external
 
 import com.xalitoria.friends.model.SettingKey
+import com.xalitoria.util.bukkit.seesVanished
 import com.xalitoria.util.message.PLAIN
 import com.xalitoria.util.message.toComponent
 import mc.xalitoria.friends.paper.XaliFriends
@@ -104,34 +105,81 @@ class FriendMenuExtensions(private val plugin: XaliFriends, private val api: Xal
             val viewer = ctx.player
             val snapshot = plugin.cache.get(viewer.uniqueId) ?: return []
             val view = plugin.presentation
-            return plugin.listings.friends(viewer, snapshot)
-                .filter { entry ->
-                    when (filter) {
-                        FriendFilter.ALL -> true
-                        FriendFilter.ONLINE -> view.isOnline(viewer, entry.profile)
-                        FriendFilter.OFFLINE -> !view.isOnline(viewer, entry.profile)
-                        FriendFilter.FAVORITES -> entry.favorite
-                    }
+            val link = plugin.link
+            val canJumpGlobally = link != null && plugin.config.data.proxy.jump && viewer.hasPermission(mc.xalitoria.friends.paper.data.constants.Permissions.JUMP)
+            val viewerId = viewer.uniqueId
+            val canBypassVanish = viewer.hasPermission(mc.xalitoria.friends.paper.data.constants.Permissions.VANISH_BYPASS)
+            val viewerSeesVanished = viewer.seesVanished()
+            val viewerServer = if (canJumpGlobally) link?.serverOf(viewerId, viewerId, canBypassVanish, viewerSeesVanished) else null
+            val plainOnline = FriendMenuKinds.plain(view.onlineWord(true))
+            val plainOffline = FriendMenuKinds.plain(view.onlineWord(false))
+            val plainNoStatus = FriendMenuKinds.plain(plugin.messages.words.noStatus)
+            val plainHidden = FriendMenuKinds.plain(plugin.messages.words.hidden)
+            val plainLastSeenHidden = FriendMenuKinds.plain(plugin.messages.words.lastSeenHidden)
+
+            // Resolve online + server once per friend, then sort and build catalog entries.
+            val friends = snapshot.friends
+            val onlineByUuid = HashMap<java.util.UUID, Boolean>(friends.size * 2)
+            val rawServerByUuid = HashMap<java.util.UUID, String?>(friends.size * 2)
+            val chat = plugin.chat
+            for (entry in friends) {
+                val friend = entry.profile
+                val local = plugin.bukkitServer.getPlayer(friend.uuid)
+                val rawServer = if (link != null) link.serverOf(friend.uuid, viewerId, canBypassVanish, viewerSeesVanished) else null
+                val isOnline = when {
+                    local != null -> plugin.vanish.canSee(viewer, local)
+                    link != null -> rawServer != null
+                    chat != null -> chat.isOnline(friend.name, viewer)
+                    else -> false
                 }
-                .map { entry ->
-                    val friend = entry.profile
-                    val online = view.isOnline(viewer, friend)
-                    val seen = if (online) view.online(friend, viewer) else view.lastSeen(friend)
+                onlineByUuid[friend.uuid] = isOnline
+                rawServerByUuid[friend.uuid] = rawServer
+            }
+
+            val sorted = friends.sortedWith(
+                compareByDescending<mc.xalitoria.friends.paper.data.model.FriendEntry> { it.favorite }
+                    .thenByDescending { onlineByUuid[it.profile.uuid] == true }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.profile.name },
+            )
+
+            val out = ArrayList<Map<String, String>>(sorted.size)
+            for (entry in sorted) {
+                val friend = entry.profile
+                val online = onlineByUuid[friend.uuid] == true
+                val matches = when (filter) {
+                    FriendFilter.ALL -> true
+                    FriendFilter.ONLINE -> online
+                    FriendFilter.OFFLINE -> !online
+                    FriendFilter.FAVORITES -> entry.favorite
+                }
+                if (!matches) continue
+                val rawServer = rawServerByUuid[friend.uuid]
+                val shownServer = if (online && friend.settings.showServer && rawServer != null && link != null) link.displayName(rawServer) else ""
+                val seen = when {
+                    online -> if (shownServer.isEmpty()) plainOnline else FriendMenuKinds.plain("${plugin.messages.words.online} ${plugin.messages.words.onServer(plugin.filler, shownServer)}")
+                    !friend.settings.showLastSeen -> plainLastSeenHidden
+                    else -> FriendMenuKinds.plain(view.lastSeen(friend))
+                }
+                val lastSeenDate = if (friend.settings.showLastSeen) FriendMenuKinds.plain(view.date(friend.lastSeen)) else plainHidden
+                val jumpable = canJumpGlobally && online && friend.settings.jump && rawServer != null && rawServer != viewerServer
+                out.add(
                     mapOf(
                         "name" to friend.name,
                         "uuid" to friend.uuid.toString(),
-                        "status" to FriendMenuKinds.plain(view.status(friend)),
+                        "status" to if (friend.status == null) plainNoStatus else FriendMenuKinds.plain(friend.status),
                         "online" to online.toString(),
-                        "state" to FriendMenuKinds.plain(view.onlineWord(online)),
-                        "seen" to FriendMenuKinds.plain(seen),
-                        "last_seen" to FriendMenuKinds.plain(view.lastSeenDate(friend)),
-                        "server" to view.server(friend, viewer),
-                        "jumpable" to plugin.service.canJump(viewer, friend).toString(),
+                        "state" to if (online) plainOnline else plainOffline,
+                        "seen" to seen,
+                        "last_seen" to lastSeenDate,
+                        "server" to shownServer,
+                        "jumpable" to jumpable.toString(),
                         "since" to view.date(entry.since),
                         "favorite" to entry.favorite.toString(),
                         "star" to if (entry.favorite) "★ " else "",
-                    )
-                }
+                    ),
+                )
+            }
+            return out
         }
     }
 

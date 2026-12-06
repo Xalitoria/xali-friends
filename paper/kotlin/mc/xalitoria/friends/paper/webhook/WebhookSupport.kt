@@ -170,16 +170,21 @@ object WebhookAuth {
         AuthType.HMAC_SHA256 -> {
             val secret = auth.secret.takeIf { it.isNotBlank() } ?: return false
             val timestamp = headerLookup(HEADER_TIMESTAMP)?.trim()?.toLongOrNull() ?: return false
-            if (kotlin.math.abs(nowMillis - timestamp) > maxSkewSeconds * 1000L) return false
+            val skewMs = maxSkewSeconds.coerceAtLeast(0L) * 1000L
+            val diff = nowMillis - timestamp
+            if (diff == Long.MIN_VALUE || kotlin.math.abs(diff) > skewMs) return false
             val signature = headerLookup(HEADER_SIGNATURE)?.trim() ?: return false
             val expected = signHmac(secret, timestamp, body)
             constantTimeEquals(signature.lowercase(), expected)
         }
     }
 
+    private val seenHmacs = java.util.Collections.synchronizedMap(LinkedHashMap<String, Long>())
+    private const val MAX_SEEN_HMACS = 4096
+
     /**
      * Constant-time authentication verification for incoming HTTP requests, binding [AuthType.HMAC_SHA256]
-     * to [method], full [target] (path + query), and [body] via [canonicalRequest].
+     * to [method], full [target] (path + query), and [body] via [canonicalRequest] with replay deduplication.
      */
     fun verifyRequest(
         auth: Auth,
@@ -190,7 +195,23 @@ object WebhookAuth {
         maxSkewSeconds: Long = 300L,
         nowMillis: Long = System.currentTimeMillis(),
     ): Boolean = when (auth.type) {
-        AuthType.HMAC_SHA256 -> verify(auth, headerLookup, canonicalRequest(method, target, body), maxSkewSeconds, nowMillis)
+        AuthType.HMAC_SHA256 -> {
+            if (!verify(auth, headerLookup, canonicalRequest(method, target, body), maxSkewSeconds, nowMillis)) return false
+            val ts = headerLookup(HEADER_TIMESTAMP)?.trim().orEmpty()
+            val sig = headerLookup(HEADER_SIGNATURE)?.trim()?.lowercase().orEmpty()
+            val key = "$ts:$sig"
+            val ttlMs = (maxSkewSeconds.coerceAtLeast(1L) * 2000L)
+            synchronized(seenHmacs) {
+                val iter = seenHmacs.entries.iterator()
+                while (iter.hasNext()) {
+                    if (nowMillis - iter.next().value > ttlMs) iter.remove() else break
+                }
+                if (seenHmacs.containsKey(key)) return false
+                seenHmacs[key] = nowMillis
+                while (seenHmacs.size > MAX_SEEN_HMACS) seenHmacs.remove(seenHmacs.keys.first())
+            }
+            true
+        }
         else -> verify(auth, headerLookup, body, maxSkewSeconds, nowMillis)
     }
 
@@ -755,7 +776,8 @@ class IncomingWebhookServer(
     private fun readLineLimited(input: InputStream, socket: Socket, deadlineNanos: Long, maxBytes: Int): String? {
         val bytes = ByteArrayOutputStream(128)
         while (true) {
-            applyRemainingTimeout(socket, deadlineNanos)
+            // Only invoke setsockopt when the buffered stream needs a blocking socket read.
+            if (input.available() == 0) applyRemainingTimeout(socket, deadlineNanos)
             val b = input.read()
             if (b == -1) return if (bytes.size() == 0) null else bytes.toString(Charsets.ISO_8859_1)
             if (b == '\n'.code) {

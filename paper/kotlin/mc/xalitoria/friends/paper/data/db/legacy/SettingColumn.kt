@@ -26,4 +26,5 @@ class SettingColumnType : ColumnType<Int>() {
     override fun nonNullValueToString(value: Int): String = value.toString()
 }
 
+/** Registers a nullable legacy `TINYINT` setting column read as an [Int] rather than a JDBC boolean. */
 fun Table.setting(name: String): Column<Int?> = registerColumn<Int>(name, SettingColumnType()).nullable()

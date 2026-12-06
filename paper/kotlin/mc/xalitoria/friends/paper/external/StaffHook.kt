@@ -5,6 +5,7 @@ import com.xalitoria.util.message.PASS_COLOR
 import com.xalitoria.util.message.send
 import com.xalitoria.util.message.toComponent
 import mc.xalitoria.friends.paper.FriendsRuntime
+import net.kyori.adventure.text.Component
 import net.xalitoria.staff.StaffChannels
 import net.xalitoria.staff.channel.StaffChannelInfo
 import org.bukkit.entity.Player
@@ -38,6 +39,20 @@ object StaffHook {
             return
         }
         channels.post(target.uniqueId, CHANNEL, message.toComponent())
+    }
+
+    /** Sends a pre-parsed [component] to multiple targets without re-parsing MiniMessage or re-querying ServicesManager per recipient. */
+    fun broadcast(plugin: FriendsRuntime, targets: List<Player>, message: String) {
+        if (targets.isEmpty()) return
+        val component = message.toComponent()
+        val channels = channels(plugin)
+        for (target in targets) {
+            if (channels != null && channels.hasMod(target)) {
+                channels.post(target.uniqueId, CHANNEL, component)
+            } else {
+                target.sendMessage(component)
+            }
+        }
     }
 
     fun pass(plugin: FriendsRuntime, target: Player, message: String) = send(plugin, target, PASS_COLOR + message)

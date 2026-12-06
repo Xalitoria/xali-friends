@@ -50,19 +50,21 @@ class PlayerListener(private val plugin: XaliFriends) : Listener {
             plugin.service.announce(player.uniqueId, player.name, joined = true, vanished = initialVanished)
             summary(player)
         } else {
-            // Report initial vanish immediately on join so silent-vanish joins never leak for 10 ticks.
+            // Report initial vanish immediately on join so silent-vanish joins never leak.
             var lastVanished = initialVanished
             if (initialVanished) plugin.link?.reportVanish(player, true)
-            // Fallback poller for metadata-only vanish plugins (Essentials, CMI); PV/SV also fire events immediately.
-            player.runTaskTimer(plugin, 10L, 10L) {
-                if (!player.isOnline) {
-                    cancel()
-                    return@runTaskTimer
-                }
-                val now = plugin.vanish.isVanished(player)
-                if (now != lastVanished) {
-                    lastVanished = now
-                    plugin.link?.reportVanish(player, now)
+            // Fallback poller only for metadata-only vanish plugins (Essentials, CMI); PV/SV fire hide/show events directly.
+            if (!plugin.vanish.isEventDriven) {
+                player.runTaskTimer(plugin, 40L, 40L) {
+                    if (!player.isOnline) {
+                        cancel()
+                        return@runTaskTimer
+                    }
+                    val now = plugin.vanish.isVanished(player)
+                    if (now != lastVanished) {
+                        lastVanished = now
+                        plugin.link?.reportVanish(player, now)
+                    }
                 }
             }
             player.runTaskLater(plugin, SUMMARY_DELAY_TICKS) {

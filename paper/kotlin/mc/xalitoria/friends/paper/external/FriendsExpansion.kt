@@ -79,10 +79,10 @@ class FriendsExpansion(private val plugin: XaliFriends) : PlaceholderExpansion()
         val listings = plugin.listings
         val state = plugin.cache.state(viewer.uniqueId)
         return when {
-            key == "page_friends" -> listings.menuPager(snapshot, Listings.Kind.FRIENDS, state.friendsPage + 1).currentPage.toString()
-            key == "pages_friends" -> listings.menuPager(snapshot, Listings.Kind.FRIENDS, state.friendsPage + 1).totalPages.toString()
-            key == "page_requests" -> listings.menuPager(snapshot, Listings.Kind.REQUESTS, state.requestsPage + 1).currentPage.toString()
-            key == "pages_requests" -> listings.menuPager(snapshot, Listings.Kind.REQUESTS, state.requestsPage + 1).totalPages.toString()
+            key == "page_friends" -> listings.pageBounds(snapshot, Listings.Kind.FRIENDS, state.friendsPage + 1).first.toString()
+            key == "pages_friends" -> listings.pageBounds(snapshot, Listings.Kind.FRIENDS, state.friendsPage + 1).second.toString()
+            key == "page_requests" -> listings.pageBounds(snapshot, Listings.Kind.REQUESTS, state.requestsPage + 1).first.toString()
+            key == "pages_requests" -> listings.pageBounds(snapshot, Listings.Kind.REQUESTS, state.requestsPage + 1).second.toString()
             key.startsWith("has_") -> hasPage(key.removePrefix("has_"), viewer, snapshot)
             key.startsWith("friend_") -> place(key.removePrefix("friend_"))?.let {
                 friendField(viewer, listings.friendAt(viewer, it.index), it.field)
@@ -102,10 +102,10 @@ class FriendsExpansion(private val plugin: XaliFriends) : PlaceholderExpansion()
         val move = rest.substringBefore('_')
         val kind = Listings.Kind.of(rest.substringAfter('_', "")) ?: return null
         val page = (if (kind == Listings.Kind.FRIENDS) state.friendsPage else state.requestsPage) + 1
-        val pager = listings.menuPager(snapshot, kind, page)
+        val [currentPage, totalPages] = listings.pageBounds(snapshot, kind, page)
         return when (move) {
-            "next" -> (pager.currentPage < pager.totalPages).toString()
-            "previous" -> (pager.currentPage > 1).toString()
+            "next" -> (currentPage < totalPages).toString()
+            "previous" -> (currentPage > 1).toString()
             else -> null
         }
     }

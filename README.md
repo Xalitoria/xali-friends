@@ -606,13 +606,13 @@ With the real PremiumVanish and its layered levels, `chat/live/friends.js` check
 
 ### The reference jars
 
-`friends/ref` holds the original plugin's jars, their decompiled sources and its resource packs. The folder is ignored
+`resources/friendsystem` (at the workspace root) holds the original plugin's jars, their decompiled sources and its resource packs. The folder is ignored
 by git, so a fresh clone does not have it. The sources are the Spigot and Velocity jars decompiled with Vineflower,
 trimmed to the plugin's own packages and its resources. To redo them:
 
 ```console
-user $ vineflower friends/ref/FriendSystem-Spigot-4.9.8.jar   friends/ref/decompiled/paper
-user $ vineflower friends/ref/FriendSystem-Velocity-4.9.8.jar friends/ref/decompiled/velocity
+user $ vineflower resources/friendsystem/FriendSystem-Spigot-4.9.8.jar   resources/friendsystem/decompiled/paper
+user $ vineflower resources/friendsystem/FriendSystem-Velocity-4.9.8.jar resources/friendsystem/decompiled/velocity
 ```
 
 Where the original keeps things: friendships, requests and parties in `friendsystemvelocity/mysql`, the proxy-side
@@ -621,6 +621,7 @@ commands in `commands`, the GUIs (`gui`, `config/GuiConfig`) in the Spigot jar, 
 
 ## See also
 
+- [Public API Wiki](wiki/Public-API.md) — `XaliFriendsApi` and async event examples
 - [XaliChat](../chat/README.md) — the gate API that limits private messages to friends
 - [XaliMenu](../menu/README.md) — the menus and their addon API
 - [Friend GUI packs](resourcepack/README.md) — the resource packs

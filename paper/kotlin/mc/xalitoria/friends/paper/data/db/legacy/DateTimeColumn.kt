@@ -39,4 +39,5 @@ class PlainDateTimeColumnType : ColumnType<LocalDateTime>() {
     }
 }
 
+/** Registers a legacy `yyyy-MM-dd HH:mm:ss` timestamp column matching FriendSystem's schema. */
 fun Table.dateTime(name: String): Column<LocalDateTime> = registerColumn(name, PlainDateTimeColumnType())

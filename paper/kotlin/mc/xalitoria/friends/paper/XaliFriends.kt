@@ -20,6 +20,7 @@ import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -71,6 +72,7 @@ import kotlin.io.path.moveTo
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 
+/** Paper/Folia entry point for XaliFriends: manages friendships, privacy settings, XaliMenu UI, resource pack installation, Redis/proxy sync, and [XaliFriendsApi]. */
 class XaliFriends : JavaPlugin(), FriendsRuntime {
     override val bukkitServer: Server get() = server
     override val log: Logger get() = logger
@@ -283,7 +285,14 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
         incomingWebhook?.close()
         incomingWebhook = null
         server.servicesManager.unregisterAll(this)
-        if (::scope.isInitialized) scope.cancel("XaliFriends is disabling")
+        if (::scope.isInitialized) {
+            scope.cancel("XaliFriends is disabling")
+            kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.withTimeoutOrNull(3_000L) {
+                    scope.coroutineContext[kotlinx.coroutines.Job]?.cancelAndJoin()
+                }
+            }
+        }
         DatabaseManager.close()
     }
 
@@ -383,9 +392,9 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
             if (actorUuid != null && cache.get(actorUuid) != null) cache.load(actorUuid)
             if (targetUuid != null) {
                 val notifyKind = RedisFriendEvent.notifyKind(event.kind)
-                if (notifyKind != null && link == null) {
-                    // Velocity ProxyLink isn't active; deliver the player notification directly via Redis.
-                    service.receive(notifyKind, targetUuid, event.actorName, actorUuid)
+                if (notifyKind != null) {
+                    // When Velocity ProxyLink is active, ProxyLink.Notify already reloads the target's cache and delivers the notification.
+                    if (link == null) service.receive(notifyKind, targetUuid, event.actorName, actorUuid)
                 } else if (cache.get(targetUuid) != null) {
                     cache.load(targetUuid)
                 }

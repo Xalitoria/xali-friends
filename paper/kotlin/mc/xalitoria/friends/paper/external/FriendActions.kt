@@ -17,9 +17,16 @@ import org.bukkit.entity.Player
 
 /** What an action does once its work is done: drawn again, closed, left alone, or replaced by another menu. */
 sealed interface After {
+    /** Re-render the current menu in place. */
     data object Refresh : After
+
+    /** Close the open menu. */
     data object Close : After
+
+    /** Leave the menu untouched. */
     data object Leave : After
+
+    /** Replace the current menu with [menu]. */
     data class Open(val menu: String) : After
 
     companion object {

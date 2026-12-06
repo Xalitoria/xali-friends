@@ -42,8 +42,9 @@ class ProxyLink(private val plugin: XaliFriends, val secret: String) : PluginMes
     /** Whether [uuid] arrived on the network just now (once: it answers true for the first ask only). */
     fun consumeArrival(uuid: UUID): Boolean {
         val now = System.currentTimeMillis()
-        arrivals.values.removeIf { now - it > ARRIVAL_MILLIS }
-        return arrivals.remove(uuid) != null
+        if (arrivals.size > 64) arrivals.values.removeIf { now - it > ARRIVAL_MILLIS }
+        val ts = arrivals.remove(uuid) ?: return false
+        return now - ts <= ARRIVAL_MILLIS
     }
 
     fun start() {
@@ -66,8 +67,21 @@ class ProxyLink(private val plugin: XaliFriends, val secret: String) : PluginMes
                 viewer == null -> !who.vanished
                 viewer.uniqueId == uuid -> true
                 viewer.uniqueId in who.hiddenFrom -> false
+                !who.vanished -> true
                 viewer.hasPermission(Permissions.VANISH_BYPASS) -> true
-                else -> !who.vanished || viewer.seesVanished()
+                else -> viewer.seesVanished()
+            }
+        }?.server
+
+    /** Overload with pre-resolved vanish permissions for tight per-friend catalog/sort loops. */
+    fun serverOf(uuid: UUID, viewerId: UUID, canBypassVanish: Boolean, viewerSeesVanished: Boolean): String? =
+        located[uuid]?.takeIf { who ->
+            when {
+                viewerId == uuid -> true
+                viewerId in who.hiddenFrom -> false
+                !who.vanished -> true
+                canBypassVanish -> true
+                else -> viewerSeesVanished
             }
         }?.server
 
@@ -105,6 +119,7 @@ class ProxyLink(private val plugin: XaliFriends, val secret: String) : PluginMes
             }
             is Message.Moved -> located[message.who.uuid] = message.who
             is Message.Left -> {
+                arrivals.remove(message.uuid)
                 val previous = located.remove(message.uuid)
                 plugin.service.announce(message.uuid, message.name, joined = false, hiddenFrom = previous?.hiddenFrom.orEmpty(), vanished = previous?.vanished == true)
             }
@@ -118,7 +133,11 @@ class ProxyLink(private val plugin: XaliFriends, val secret: String) : PluginMes
 
     private fun jumped(result: Message.JumpResult) {
         val player = plugin.server.getPlayer(result.player) ?: return
-        val friend = jumping.remove(result.player) ?: return
+        val friend = if (result.status == Message.JumpResult.Status.SENT) {
+            jumping[result.player]
+        } else {
+            jumping.remove(result.player)
+        } ?: return
         val msg = plugin.messages.friend
         when (result.status) {
             Message.JumpResult.Status.SENT -> {

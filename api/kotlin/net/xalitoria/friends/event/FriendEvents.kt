@@ -16,8 +16,10 @@ import java.util.UUID
  * designed to work seamlessly with both Java/Kotlin listeners and ConditionalEvents `custom_event_data`.
  */
 abstract class FriendEvent(val player: Player, async: Boolean) : Event(async) {
+    /** UUID of [player], the actor who initiated the friend action. */
     fun getActorUuid(): UUID = player.uniqueId
 
+    /** Username of [player], the actor who initiated the friend action. */
     fun getActorName(): String = player.name
 }
 
@@ -35,6 +37,7 @@ abstract class CancellableFriendEvent(player: Player, async: Boolean) : FriendEv
     /** Optional feedback sent to [player] if canceled; leave empty to suppress any default message (e.g. when ConditionalEvents sends its own). */
     fun getCancelReason(): String = reason
 
+    /** Sets the optional feedback message sent to [player] when canceled; null clears it. */
     fun setCancelReason(reason: String?) {
         this.reason = reason ?: ""
     }
@@ -152,8 +155,10 @@ class FriendStatusChangeEvent(
     val oldStatus: String,
     private var updatedStatus: String,
 ) : CancellableFriendEvent(player, true) {
+    /** Returns the pending status text (empty string when clearing status). */
     fun getNewStatus(): String = updatedStatus
 
+    /** Replaces the pending status text; null clears it to an empty string. */
     fun setNewStatus(status: String?) {
         updatedStatus = status ?: ""
     }

@@ -11,6 +11,7 @@ import com.velocitypowered.api.proxy.ProxyServer
 import com.velocitypowered.api.proxy.ServerConnection
 import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier
 import com.velocitypowered.api.proxy.server.RegisteredServer
+import com.velocitypowered.api.scheduler.ScheduledTask
 import com.xalitoria.friends.protocol.Located
 import com.xalitoria.friends.protocol.Message
 import com.xalitoria.friends.protocol.Message.*
@@ -26,6 +27,8 @@ import org.slf4j.Logger
 import java.nio.file.Path
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.io.path.createDirectories
 
 /**
@@ -61,6 +64,8 @@ class XaliFriends(
 
     /** PremiumVanish, when it is on the proxy. */
     private var vanish: Vanish? = null
+
+    private val locationRefreshTask = AtomicReference<ScheduledTask?>()
 
     @Volatile
     private var config: ProxyConfig = ProxyConfig()
@@ -102,6 +107,7 @@ class XaliFriends(
     }
 
     override fun close() {
+        locationRefreshTask.getAndSet(null)?.cancel()
         proxy.commandManager.unregister(COMMAND)
         for (alias in COMMAND_ALIASES) proxy.commandManager.unregister(alias)
         proxy.channelRegistrar.unregister(channel)
@@ -128,6 +134,12 @@ class XaliFriends(
             masterMessages = loadedMessages
             lastMessagesSent.clear()
         }
+    }
+
+    private fun sealMessages(loaded: ProxyMessages.Loaded?): ByteArray? {
+        val s = secret ?: return null
+        if (loaded == null) return null
+        return Protocol.seal(s, Messages(loaded.language, loaded.yaml))
     }
 
     private fun readConfigAndMessages(backupBroken: Boolean): Pair<ProxyConfig, ProxyMessages.Loaded?> {
@@ -200,13 +212,13 @@ class XaliFriends(
 
     /** Pushes the master language file immediately to every server that has a player connected. Caller holds [messagesLock]. */
     private fun shareMessagesAllLocked(): Int {
-        val loaded = masterMessages ?: return 0
-        val message = Messages(loaded.language, loaded.yaml)
+        // Seal fresh at send time so SignedFrames timestamps never expire 60s after proxy startup/reload.
+        val frame = sealMessages(masterMessages) ?: return 0
         var count = 0
         val now = System.currentTimeMillis()
         for (server in proxy.allServers) {
             if (server.playersConnected.isEmpty()) continue
-            if (deliver(server, message)) {
+            if (server.sendPluginMessage(channel, frame)) {
                 lastMessagesSent[server.serverInfo.name] = now
                 count++
             }
@@ -221,7 +233,8 @@ class XaliFriends(
             val name = server.serverInfo.name
             val now = System.currentTimeMillis()
             if (now - (lastMessagesSent[name] ?: 0L) < MESSAGES_DEBOUNCE_MILLIS) return
-            if (deliver(server, Messages(loaded.language, loaded.yaml))) {
+            val frame = sealMessages(loaded) ?: return
+            if (server.sendPluginMessage(channel, frame)) {
                 lastMessagesSent[name] = now
             }
         }
@@ -232,8 +245,10 @@ class XaliFriends(
         val player = event.player
         val server = player.currentServer.map { it.server }.orElse(null) ?: return
         val who = locate(player) ?: return
-        // The server that now has a player to carry it learns where everyone is; every server learns of the change.
-        deliver(server, snapshot())
+        // Only send a full snapshot when a server transitions from empty to having a player; active servers track deltas via Joined/Moved/Left.
+        if (server.playersConnected.size <= 1) {
+            deliver(server, snapshot())
+        }
         shareMessages(server)
         val first = present.add(player.uniqueId)
         broadcast(if (first) Joined(who) else Moved(who))
@@ -268,7 +283,10 @@ class XaliFriends(
         val player = proxy.getPlayer(message.player).orElse(null)
         if (player == null || !isOn(player, origin)) return
         val changed = if (message.vanished) serverVanished.add(message.player) else serverVanished.remove(message.player)
-        if (changed) refreshLocations()
+        if (changed) {
+            val who = locate(player)
+            if (who != null) broadcast(Moved(who)) else refreshLocations()
+        }
     }
 
     /** Sends the player to the server their friend is on. */
@@ -308,17 +326,28 @@ class XaliFriends(
     private fun invisibleIds(): Set<UUID> = try {
         vanish?.invisible().orEmpty()
     } catch (e: Throwable) {
-        logger.warn("Could not ask PremiumVanish who is vanished, so locations are sent unfiltered", e)
-        emptySet()
+        logger.warn("Could not ask PremiumVanish who is vanished; failing closed with server-reported vanish state", e)
+        serverVanished.toSet()
     }
 
     private fun isHiddenFrom(viewer: Player, target: Player, invisible: Set<UUID> = invisibleIds()): Boolean {
-        val pv = vanish ?: return false
-        return viewer != target && target.uniqueId in invisible && try {
-            !pv.canSee(viewer, target)
-        } catch (_: Throwable) {
-            false
+        if (viewer == target) return false
+        val targetId = target.uniqueId
+        val pv = vanish
+        if (pv != null && targetId in invisible) {
+            val canSee = try {
+                pv.canSee(viewer, target)
+            } catch (_: Throwable) {
+                false
+            }
+            if (!canSee) return true
         }
+        if (targetId in serverVanished) {
+            if (!viewer.hasPermission("xalifriends.vanish.bypass") && !viewer.hasPermission("pv.see")) {
+                return true
+            }
+        }
+        return false
     }
 
     private fun locate(player: Player, invisible: Set<UUID> = invisibleIds()): Located? {
@@ -356,13 +385,24 @@ class XaliFriends(
         16 + (2 + who.name.length * 3) + (2 + who.server.length * 3) + 4 + who.hiddenFrom.size * 16 + 1
 
     private fun refreshLocations() {
-        val messages = snapshot()
-        proxy.allServers.filter { it.playersConnected.isNotEmpty() }.forEach { deliver(it, messages) }
+        val next = proxy.scheduler.buildTask(plugin, Runnable {
+            val s = secret ?: return@Runnable
+            val frames = snapshot().map { Protocol.seal(s, it) }
+            for (server in proxy.allServers) {
+                if (server.playersConnected.isEmpty()) continue
+                for (frame in frames) server.sendPluginMessage(channel, frame)
+            }
+        }).delay(150L, TimeUnit.MILLISECONDS).schedule()
+        locationRefreshTask.getAndSet(next)?.cancel()
     }
 
-    /** Tells every server that has someone on it to carry [message] to its plugin. */
+    /** Tells every server that has someone on it to carry [message] to its plugin, sealing the frame once. */
     private fun broadcast(message: Message) {
-        proxy.allServers.filter { it.playersConnected.isNotEmpty() }.forEach { deliver(it, message) }
+        val s = secret ?: return
+        val frame = Protocol.seal(s, message)
+        for (server in proxy.allServers) {
+            if (server.playersConnected.isNotEmpty()) server.sendPluginMessage(channel, frame)
+        }
     }
 
     private fun deliver(target: RegisteredServer, messages: List<Message>) = messages.forEach { deliver(target, it) }

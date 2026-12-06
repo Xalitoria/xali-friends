@@ -50,8 +50,10 @@ class HttpDownloader(private val limit: Int = LIMIT) : Downloader {
  * into `plugins/Nexo`. Nothing is bundled in the plugin: the packs are built and attached to a release by the build.
  */
 class PackInstaller(private val downloader: Downloader, private val plugins: Path, private val state: Path) {
+    /** Installation outcome for a single pack archive. */
     enum class Status { INSTALLED, CURRENT, FAILED }
 
+    /** Per-pack installation report containing the pack name, [status], and human-readable [detail]. */
     class Result(val pack: String, val status: Status, val detail: String)
 
     /** Installs each of [packs] for [handler] from [url]; a failure of one is its [Result] and does not stop the others. */

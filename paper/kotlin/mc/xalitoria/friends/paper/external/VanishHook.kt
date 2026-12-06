@@ -17,6 +17,8 @@ import org.bukkit.plugin.Plugin
  * immediate cross-server vanish updates without waiting for polling ticks.
  */
 interface VanishHook {
+    val isEventDriven: Boolean get() = false
+
     fun isVanished(player: Player): Boolean
 
     fun canSee(viewer: CommandSender?, target: Player): Boolean
@@ -37,6 +39,7 @@ interface VanishHook {
     }
 }
 
+/** Fallback [VanishHook] using generic `"vanished"` metadata, Bukkit visibility, and [Permissions.VANISH_BYPASS]. */
 object MetadataVanishHook : VanishHook {
     override fun isVanished(player: Player): Boolean = player.isVanished()
 
@@ -52,6 +55,8 @@ object MetadataVanishHook : VanishHook {
  * Touches `de.myzelyam.api.vanish.*` only after confirming PremiumVanish or SuperVanish is enabled.
  */
 private object SuperVanishHook : VanishHook {
+    override val isEventDriven: Boolean = true
+
     override fun isVanished(player: Player): Boolean =
         runCatching { de.myzelyam.api.vanish.VanishAPI.isInvisible(player) }.getOrDefault(false) || player.isVanished()
 

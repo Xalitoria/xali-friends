@@ -18,6 +18,7 @@ import java.nio.file.Path
 /** What every heading starts with: the same colors in every Xali plugin. */
 private const val HEAD = "{#a0a>}&lXALI{#fff<}&f&lFRIENDS &7>"
 
+/** Root language-file message model for XaliFriends (`language/<language>.yml`). */
 @Serializable
 data class MessageConfig(
     val commands: Commands = Commands(),
@@ -25,6 +26,7 @@ data class MessageConfig(
     val notifications: Notifications = Notifications(),
     val words: Words = Words(),
 ) {
+    /** General command error, reload, pack, and menu feedback templates. */
     @Serializable
     data class Commands(
         @SerialName("no-permission")
@@ -74,6 +76,7 @@ data class MessageConfig(
         fun help(filler: SafeFiller, label: String, admin: Boolean = false): String =
             filler.fill(help, "label" to label) + if (admin) "\n" + filler.fill(adminHelp, "label" to label) else ""
 
+        /** `/friend admin pack` resource-pack installer feedback templates. */
         @Serializable
         data class Pack(
             val disabled: String = "No resource pack handler is configured (set packs.handler in config.yml).",
@@ -98,6 +101,7 @@ data class MessageConfig(
             fun failed(filler: SafeFiller, file: String, reason: String): String = filler.fill(failed, "file" to file, "reason" to reason)
         }
 
+        /** `/friend admin reload` feedback templates. */
         @Serializable
         data class Reload(
             val pass: String = "Configuration reloaded.",
@@ -107,6 +111,7 @@ data class MessageConfig(
             fun fail(filler: SafeFiller, reason: String): String = filler.fill(fail, "reason" to reason)
         }
 
+        /** Menu availability and `/friend admin menus reset` templates. */
         @Serializable
         data class Menus(
             val unavailable: String = "Friend menus are unavailable (XaliMenu is not installed or gui.enabled is false).",
@@ -125,6 +130,7 @@ data class MessageConfig(
         }
     }
 
+    /** `/friend` request, accept/deny, list, jump, status, and toggle templates. */
     @Serializable
     data class Friend(
         @YamlComment("Placeholders: {player}")
@@ -288,6 +294,7 @@ data class MessageConfig(
         private fun side(filler: SafeFiller, template: String?, player: String): String? = template?.let { filler.fill(it, "player" to player) }
     }
 
+    /** Friend join/leave and login summary notification templates. */
     @Serializable
     data class Notifications(
         @YamlComment("Friend join (true, green) and leave (false, red) notifications. Placeholders: {player}. Set either side to null to disable it.")

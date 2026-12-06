@@ -1,5 +1,6 @@
 package mc.xalitoria.friends.paper.data.constants
 
+/** Permission node constants for XaliFriends commands and vanish bypass. */
 object Permissions {
     const val RELOAD = "xalifriends.reload"
     const val PACK = "xalifriends.pack"

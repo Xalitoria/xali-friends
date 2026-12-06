@@ -4,6 +4,7 @@ import java.util.UUID
 
 /** Which of two players is the `low` one of a friendship row: the one whose UUID comes first, compared as unsigned numbers. */
 object Pairing {
+    /** Canonical unsigned-ordered UUID pair with [firstIsLow] indicating whether the first input is [low]. */
     data class OrderedPair(val low: UUID, val high: UUID, val firstIsLow: Boolean)
 
     fun compare(a: UUID, b: UUID): Int {

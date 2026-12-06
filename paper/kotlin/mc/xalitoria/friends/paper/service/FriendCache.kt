@@ -21,11 +21,17 @@ class UiState {
     @Volatile var friendsPage = 0
     @Volatile var requestsPage = 0
     @Volatile var selected: UUID? = null
+    @Volatile internal var sortedSnapshot: Snapshot? = null
+    @Volatile internal var sortedAt: Long = 0L
+    @Volatile internal var sortedFriends: List<mc.xalitoria.friends.paper.data.model.FriendEntry> = emptyList()
 }
 
 /** Reactive cache notifications emitted on [FriendCache.events]. */
 sealed interface CacheEvent {
+    /** A player's cached friend/request [snapshot] was loaded or refreshed. */
     data class Updated(val snapshot: Snapshot) : CacheEvent
+
+    /** A player's cached snapshot was evicted on quit or invalidation. */
     data class Dropped(val uuid: UUID) : CacheEvent
 }
 
@@ -162,6 +168,9 @@ class FriendCache(private val plugin: FriendsRuntime) {
             } catch (e: Exception) {
                 plugin.log.fail("Failed to batch-refresh friends for ${tokens.size} online players", e)
             }
+        }
+        plugin.requestCutoff()?.let { cutoff ->
+            runCatching { FriendRepository.purgeExpiredRequests(cutoff) }
         }
         offline.sweep()
         debug("Refreshed the friends of {0} players", tokens.size)
