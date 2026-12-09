@@ -1,0 +1,1 @@
+**XaliFriends** — [Repository](https://github.com/Xalitoria/xali-friends) · [README](https://github.com/Xalitoria/xali-friends/blob/main/README.md) · [Issues](https://github.com/Xalitoria/xali-friends/issues)
