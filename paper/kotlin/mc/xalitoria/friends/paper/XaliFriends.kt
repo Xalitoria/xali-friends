@@ -383,6 +383,34 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
         incomingWebhook = if (config.data.webhooks.incoming.enabled) {
             IncomingWebhookServer(config.data.webhooks.incoming, incomingWebhookHandler(), logger).also { it.start() }
         } else null
+
+        syncMenus()
+    }
+
+    /** Connects or refreshes XaliMenu on reload without re-registering extensions if already hooked. */
+    private fun syncMenus() {
+        val gui = config.data.gui
+        if (!gui.enabled) {
+            if (menu != null) logger.info("gui.enabled is off: /friend prints help instead. XaliMenu keeps the registered menus until the server restarts.")
+            return
+        }
+        val existing = menu
+        if (existing != null) {
+            if (gui.writeMenus) {
+                val written = existing.writeMenus()
+                if (written.isNotEmpty()) {
+                    logger.info("Wrote ${written.size} missing friend menu(s) into plugins/XaliFriends/menus")
+                    runTask { existing.registerMenus() }
+                }
+            }
+            return
+        }
+        val pm = server.pluginManager
+        if (pm.isPluginEnabled("PlaceholderAPI") && pm.isPluginEnabled("XaliMenu")) {
+            runTask {
+                if (menu == null && config.data.gui.enabled) enableMenus()
+            }
+        }
     }
 
     private fun handleRedisEvent(event: RedisFriendEvent) {

@@ -72,11 +72,11 @@ class MenuHook(private val plugin: XaliFriends) {
      */
     private fun idOf(name: String): String? = if (name in api.menus) name else api.menuId(plugin, ShippedMenus.current(name))
 
-    /** Whether the main menu exists, which it doesn't until XaliMenu has read its folders. */
-    fun hasMenu(): Boolean = idOf(plugin.config.data.gui.menu) != null
+    /** Whether menus are enabled and the main menu exists, which it doesn't until XaliMenu has read its folders. */
+    fun hasMenu(): Boolean = plugin.config.data.gui.enabled && idOf(plugin.config.data.gui.menu) != null
 
     fun open(player: Player) {
-        if (!player.isOnline) return
+        if (!plugin.config.data.gui.enabled || !player.isOnline) return
         val id = idOf(plugin.config.data.gui.menu) ?: return
         api.open(player, id)
     }

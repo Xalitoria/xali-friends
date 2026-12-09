@@ -284,7 +284,7 @@ class FriendCommand(private val plugin: FriendsRuntime) {
     internal suspend fun openMenu(player: Player, label: String = "friend") {
         plugin.cache.load(player.uniqueId)
         val menu = plugin.menu
-        if (menu != null && menu.hasMenu()) menu.open(player)
+        if (plugin.config.data.gui.enabled && menu != null && menu.hasMenu()) menu.open(player)
         else if (plugin.config.data.gui.enabled) player fail msg.noMenu
         else cmdMsg.help(plugin.filler, label, admin = hasAdmin(player)).takeIf { it.isNotBlank() }?.let { player send it }
     }
