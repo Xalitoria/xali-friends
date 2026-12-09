@@ -70,7 +70,7 @@ jobs:
           name: xali-friends-packs-${{ github.sha }}
           path: '**/build/libs/friends-packs/*'
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
 
   publish-jars:
     needs: build
