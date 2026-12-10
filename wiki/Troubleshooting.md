@@ -1,105 +1,189 @@
 # Troubleshooting
 
-Common issues, root causes, and solutions for XaliFriends on Paper, Folia, and Velocity.
+Common issues, causes, and fixes for XaliFriends on Paper, Folia, and Velocity.
 
 > [!TIP]
-> Set `debug: true` in `plugins/XaliFriends/config.yml` and run `/friend admin reload` to log detailed diagnostics for forwarding-secret checks, command permission denials, pack installs, Redis, and webhook traffic.
+> Set `debug: true` in `plugins/XaliFriends/config.yml` and run `/friend admin reload` to log forwarding-secret checks, permission denials, pack downloads, Redis traffic, and webhook requests.
 
-## Proxy Sync & Forwarding Secret
+## Proxy Sync and Forwarding Secret
 
 ### Friends on other servers show as offline or `/friend jump` is unavailable
 
-- **Cause:** `xali-friends-<version>-velocity.jar` is missing from Velocity, `proxy.enabled` is `false`, or Paper cannot read the matching modern forwarding secret.
-- **Fix:**
-  1. Confirm `xali-friends-<version>-velocity.jar` is loaded on Velocity and logs `XaliFriends relay ready on xalifriends:main`.
-  2. Verify `player-info-forwarding-mode = "modern"` in `velocity.toml` and that `proxies.velocity.enabled: true` and `proxies.velocity.secret` in `config/paper-global.yml` match Velocity's `forwarding.secret` (or `VELOCITY_FORWARDING_SECRET`) verbatim.
-  3. Confirm `proxy.enabled: true` and `proxy.jump: true` in `plugins/XaliFriends/config.yml`.
-  4. Check system clocks across hosts: signed frames older than 60 seconds are rejected for replay protection.
+**Cause:** `xali-friends-<version>-velocity.jar` is missing from Velocity, `proxy.enabled` is `false`, the modern forwarding secret does not match, or host clocks differ by more than 60 seconds.
 
-### Velocity logs "Dropped a message from \<server\> with a missing or wrong signature"
+**Fix:**
+1. Confirm Velocity logs `XaliFriends relay ready on xalifriends:main` on startup.
+2. Verify modern forwarding and identical secrets on Velocity and every Paper backend:
 
-- **Cause:** The forwarding secret on that backend server does not match Velocity's secret, or clocks differ by more than 60 seconds.
-- **Fix:** Copy the exact secret from Velocity's `forwarding.secret` into that server's `config/paper-global.yml`, sync NTP across machines, and restart or reload.
+   **FILE** `velocity.toml`
+   ```toml
+   player-info-forwarding-mode = "modern"
+   forwarding-secret-file = "forwarding.secret"
+   ```
+
+   **FILE** `config/paper-global.yml`
+   ```yaml
+   proxies:
+     velocity:
+       enabled: true
+       online-mode: true
+       secret: "<exact contents of Velocity's forwarding.secret>"
+   ```
+
+3. Verify `proxy.enabled: true` and `proxy.jump: true` in `plugins/XaliFriends/config.yml`.
+4. Synchronize system clocks with NTP across all hosts; frames older than 60 seconds are rejected.
+
+### Velocity logs "Dropped a message from `<server>` with a missing or wrong signature"
+
+**Cause:** The backend's `proxies.velocity.secret` does not match Velocity's `forwarding.secret` (or `VELOCITY_FORWARDING_SECRET`), or system clocks differ by more than 60 seconds.
+
+**Fix:**
+1. Copy Velocity's exact secret into `config/paper-global.yml` on that Paper server.
+2. Check NTP clock synchronization on both machines.
+3. Restart or reload the backend server.
 
 ### Language edits on Paper are overwritten or ignored
 
-- **Cause:** `proxy.sync-messages: true` is active and Velocity's master language file (`plugins/xalifriends/language/<lang>.yml`) or Redis is pushing messages (cached in `plugins/XaliFriends/proxy-messages.yml`).
-- **Fix:** Either edit the master file on Velocity and run `/xalifriendsv reload`, or set `proxy.sync-messages: false` on Paper to manage `plugins/XaliFriends/language/<lang>.yml` locally.
+**Cause:** `proxy.sync-messages: true` is active, so Velocity's master language file (`plugins/xalifriends/language/<lang>.yml`) or Redis overrides local messages (cached in `plugins/XaliFriends/proxy-messages.yml`).
 
-## Vanish & Silent Alerts
+**Fix:**
+- **Centralized messages:** Edit `plugins/xalifriends/language/<lang>.yml` on Velocity and run `/xalifriendsv reload`.
+- **Per-server messages:** Set `proxy.sync-messages: false` in `plugins/XaliFriends/config.yml` and run `/friend admin reload`.
 
-### Vanished staff still appear online in friends lists or menus
+## Vanish and Silent Alerts
 
-- **Cause:** The vanish plugin is not hooked on both Velocity and Paper, or the viewer holds a bypass permission.
-- **Fix:**
-  1. On Velocity networks, install **PremiumVanish** on Velocity as well as Paper so cross-server presence and `/friend jump` check layered levels (`pv.see.level<n>` vs `pv.use.level<n>`).
-  2. Check whether the viewer has `xalifriends.vanish.bypass` (defaults to `op`) or `pv.see`.
-  3. For other vanish plugins on Paper, ensure the plugin sets standard `"vanished"` player metadata.
+### Vanished staff appear online in friends lists or menus
 
-### Friends are not notified when a player joins or leaves
+**Cause:** The vanish plugin is not installed on Velocity as well as Paper, the viewer holds a bypass permission, or a custom vanish plugin does not set `"vanished"` metadata.
 
-- **Cause:** One of several checks suppressed the alert.
-- **Fix:** Verify:
-  1. The joining player does **not** have `xalifriends.alert.silent` (check both Velocity and Paper permissions).
-  2. The joining player has their `alert` setting enabled.
-  3. The receiving friend has their `notifications` setting enabled.
-  4. The joining player is not vanished to that friend.
-  5. No listener or ConditionalEvents rule canceled `FriendOnlineNotifyEvent`.
+**Fix:**
+1. On Velocity networks, install **PremiumVanish** on Velocity and Paper so cross-server lists and `/friend jump` enforce layered levels (`pv.see.level<n>` vs `pv.use.level<n>`).
+2. Check whether the viewer has `xalifriends.vanish.bypass` (defaults to `op`) or `pv.see`.
+3. For other Paper vanish plugins, confirm the plugin sets standard `"vanished"` player metadata.
 
-## Menus & Resource Packs
+### Friends do not receive join or leave alerts
 
-### `/friend` only prints help text instead of opening the GUI
+**Cause:** One of the alert gates suppressed the notification.
 
-- **Cause:** XaliMenu or PlaceholderAPI is missing, `gui.enabled` is `false`, or XaliMenu has not loaded `gui.menu` yet.
-- **Fix:**
-  1. Install both **XaliMenu** (0.8.0+) and **PlaceholderAPI**.
-  2. Confirm `gui.enabled: true` and `gui.menu: xalifriends:friends` in `config.yml`.
-  3. Ensure `plugins/XaliFriends/menus/friends.conf` exists (or run `/friend admin menus reset`), then run `/xmenu reload`.
+**Fix:** Verify all five conditions:
+1. The joining player does not hold `xalifriends.alert.silent` (check Paper and Velocity).
+2. The joining player has `alert` enabled (`/friend toggle alert on`).
+3. The friend has `notifications` enabled (`/friend toggle notifications on`).
+4. The joining player is not vanished to that friend.
+5. No plugin listener or ConditionalEvents rule cancels `FriendOnlineNotifyEvent`.
 
-### Menu backgrounds show raw characters (`ᛧ`, `᛫`, `᛬`) or missing-texture icons
+## Menus and Resource Packs
 
-- **Cause:** The friend GUI resource pack is not installed or has not been rebuilt/sent to clients.
-- **Fix:**
-  1. Verify `packs.handler` (`nexo` or `itemsadder`) is set and run `/friend admin pack update`.
-  2. Reload your pack plugin (`/nexo reload` for Nexo, `/iazip` for ItemsAdder) and reconnect so the client downloads the updated pack.
-  3. For the `vanilla` pack, confirm `server.properties` (or your pack plugin) serves the latest `friends-gui-vanilla.zip` and matching SHA-1/SHA-256 hash.
-  4. If using plain menus without a resource pack, set `gui.style: vanilla` and run `/friend admin menus reset vanilla`.
+### `/friend` prints help text instead of opening the GUI
 
-### `/friend admin pack update` returns HTTP 404 or checksum mismatch
+**Cause:** XaliMenu or PlaceholderAPI is missing, `gui.enabled` is `false`, or XaliMenu has not loaded `gui.menu`.
 
-- **404 Not Found:** `packs.url` points to a private repository or missing release asset. Point `packs.url` at a public HTTPS URL hosting both `<pack>-<handler>.zip` and `<pack>-<handler>.zip.sha256`.
-- **Checksum mismatch:** The `.zip` and `.sha256` files came from different builds. Rebuild with `./gradlew :resourcepack:zipPacks` and upload both files from the same build.
-- **Bad URL:** `packs.url` must begin with `https://` (plain HTTP is refused).
+**Fix:**
+1. Install **XaliMenu** (0.8.0+) and **PlaceholderAPI**.
+2. Verify `plugins/XaliFriends/config.yml`:
 
-### Settings reset back to default automatically or show a gray locked icon
+   **FILE** `plugins/XaliFriends/config.yml`
+   ```yaml
+   gui:
+     enabled: true
+     menu: xalifriends:friends
+   ```
 
-- **Cause:** The player lacks `xalifriends.toggle.<setting>` (for example, negated in LuckPerms).
-- **Fix:** Grant `xalifriends.toggle.<setting>` (or leave it unset, as it defaults to `true`) if you want players to change that setting.
+3. Regenerate menus and reload XaliMenu:
+   ```text
+   /friend admin menus reset
+   /xmenu reload
+   ```
 
-## Configuration & Language Files
+### Menu backgrounds show raw characters (`ᛧ`, `᛫`, `᛬`) or missing textures
 
-### Messages display literal `{0}` or `{1}` placeholders
+**Cause:** Menus use `nexo` style, but the GUI resource pack has not been installed, rebuilt, or sent to clients.
 
-- **Cause:** An older pre-0.7 language file using positional placeholders is still in `language/<lang>.yml` (or Velocity's master language file).
-- **Fix:** Rename the old language file and reload (`/friend admin reload` or `/xalifriendsv reload`) to generate a fresh file with named placeholders (`{player}`, `{count|number}`, `{count|plural:friend,friends}`), then re-apply customizations.
+**Fix:**
+- **With resource pack:** Set `packs.handler: nexo` (or `itemsadder`) in `plugins/XaliFriends/config.yml`, install and rebuild the pack, then reconnect:
+  ```text
+  /friend admin pack update
+  /nexo reload
+  ```
+  *(Use `/iazip` instead of `/nexo reload` for ItemsAdder. For manual `vanilla` hosting, serve the latest `friends-gui-vanilla.zip` and matching hash in `server.properties`.)*
+- **Without resource pack:** Set `gui.style: vanilla` in `plugins/XaliFriends/config.yml` and run:
+  ```text
+  /friend admin menus reset vanilla
+  ```
+
+### `/friend admin pack update` fails with HTTP 404 or checksum mismatch
+
+**Cause:** `packs.url` points to a private or missing asset (404), `.zip` and `.sha256` came from different builds (mismatch), or the URL uses plain `http://`.
+
+**Fix:**
+1. Confirm `packs.url` starts with `https://` and is publicly reachable:
+
+   **FILE** `plugins/XaliFriends/config.yml`
+   ```yaml
+   packs:
+     url: https://github.com/Xalitoria/xali-friends-resourcepack/releases/latest/download
+   ```
+
+2. When self-hosting, build both files together and upload them to the same directory:
+   ```console
+   user $ ./gradlew :resourcepack:zipPacks
+   ```
+3. Run `/friend admin pack update`.
+
+### Settings reset to default automatically or show a gray locked icon
+
+**Cause:** The player lacks `xalifriends.toggle.<setting>` (for example, negated in LuckPerms).
+
+**Fix:** Grant or unset the negation on `xalifriends.toggle.<setting>` (all toggle permissions default to `true`):
+```text
+/lp group default permission unset xalifriends.toggle.server
+```
+
+## Configuration and Language Files
+
+### Messages display literal `{0}` or `{1}`
+
+**Cause:** A pre-0.7 language file using positional placeholders is still in `plugins/XaliFriends/language/<lang>.yml` or Velocity's master language file.
+
+**Fix:**
+1. Rename the old language file (for example, `en-us.yml` → `en-us.old.yml`).
+2. Reload to generate a new default file with named placeholders (`{player}`, `{count|number}`, `{count|plural:friend,friends}`):
+   ```text
+   /friend admin reload
+   ```
+   *(Run `/xalifriendsv reload` on Velocity if using `sync-messages: true`.)*
+3. Re-apply custom wording using the named placeholders.
 
 ### `config.yml` or `language/<lang>.yml` was backed up as `.bak` on startup
 
-- **Cause:** The file contained a YAML syntax error or an incompatible schema after an upgrade.
-- **Fix:** Check the startup warning for the exact parse error, compare your saved `<file>.bak` against the newly generated file, fix the syntax, and reload.
+**Cause:** The file contained a YAML syntax error or incompatible schema after an upgrade.
 
-## Database & FriendSystem Migration
+**Fix:**
+1. Read the parse error in the startup log.
+2. Compare `<file>.bak` against the newly generated file, correct the syntax, and restore your settings.
+3. Run `/friend admin reload` (or `/xalifriendsv reload` on Velocity).
+
+## Database and FriendSystem Migration
 
 ### XaliFriends disables itself on startup
 
-- **Cause:** The database connection failed, or the one-time FriendSystem migration encountered an error.
-- **Fix:**
-  1. Read the stack trace in the console log.
-  2. **MariaDB 11+ error with MySQL driver:** Change `database.type` from `mysql` to `mariadb`.
-  3. **Prefix collision during migration:** Ensure `database.table-prefix` (default `xalifriends_`) is different from `migration.legacy-prefix` (default `""`).
-  4. **Safe retry:** If migration fails before finishing, legacy tables are **not** dropped and already-copied rows are skipped on the next attempt. Fix the underlying error and restart.
+**Cause:** Database connection failed, MariaDB was configured with `database.type: mysql`, or FriendSystem migration hit a prefix collision or SQL error.
+
+**Fix:**
+1. Inspect the console stack trace.
+2. **MariaDB 11+ error:** Set `database.type: mariadb`:
+
+   **FILE** `plugins/XaliFriends/config.yml`
+   ```yaml
+   database:
+     type: mariadb
+   ```
+
+3. **Migration prefix collision:** Ensure `database.table-prefix` (default `xalifriends_`) differs from `migration.legacy-prefix` (default `""`).
+4. **Safe retry:** If migration fails before finishing, legacy tables are not dropped and already-copied rows are skipped on the next startup. Fix the cause and restart.
 
 ### Multi-server startup waits on "Another server is migrating the original's data"
 
-- **Cause:** Another server sharing the database is actively importing FriendSystem tables (or crashed mid-migration).
-- **Fix:** Wait for the active server to finish. If that server crashed, XaliFriends automatically takes over any lock older than 10 minutes (`xalifriends_meta`).
+**Cause:** Another server sharing the database is actively importing FriendSystem tables or crashed mid-migration.
+
+**Fix:** Wait for the active server to finish. If that server crashed, XaliFriends automatically takes over any lock in `xalifriends_meta` older than 10 minutes.
