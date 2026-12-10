@@ -1,64 +1,80 @@
 # Installation
 
-This page covers system requirements, installing XaliFriends on Paper/Folia and Velocity, database setup, Velocity modern forwarding, and building from source.
+This page covers server requirements, optional integrations, installing the Paper and Velocity jars, setting up a database, configuring Velocity modern forwarding, and building from source.
 
 ## Requirements
 
 ### Core Requirements
 
-- **Server:** Paper or Folia 26.x (`api-version: 26.2`, `folia-supported: true`).
-- **Java:** Java 25.
-- **Proxy (optional):** Velocity 4.x with modern player info forwarding enabled.
+- **Server:** [Paper](https://papermc.io/downloads/paper) or [Folia](https://papermc.io/software/folia) `26.2+`
+- **Java:** Java `25`
+- **Proxy (optional):** [Velocity](https://papermc.io/downloads/velocity) `4.x` with modern player info forwarding enabled
 
 ### Optional Integrations
 
-XaliFriends runs standalone with no required plugins; all `/friend` chat commands work by default. Optional plugins enable extra features automatically:
+XaliFriends runs standalone with no required dependencies — all `/friend` chat commands (such as `/friend list`, `/friend add`, and `/friend toggle`) work out of the box. Optional plugins unlock extra features automatically:
 
-| Plugin | Load Order | Function |
+| Plugin | Load Order | What It Adds |
 |---|---|---|
-| **[XaliMenu](https://wiki.xalitoria.com/xali-menu/)** (0.8.0+; 0.10.0+ for web editor) | Before XaliFriends | Provides `xalifriends:*` menus, catalogs, conditions, actions, completers, and the `xalifriends:request` activator. Without it, `/friend` prints command help. |
-| **[PlaceholderAPI](https://hangar.papermc.io/HelpChat/PlaceholderAPI)** | Before XaliFriends | Registers the `%xfriends_...%` expansion used by XaliMenu, scoreboards, and ConditionalEvents. Required alongside XaliMenu for GUI menus. |
-| **[XaliChat](https://wiki.xalitoria.com/xali-chat/)** | Before XaliFriends | Enforces each player's `messages` privacy setting (`everyone`, `friends`, or `nobody`) via `PrivateMessageGate`, and supplies network online status when running without the Velocity jar. |
-| **XaliStaff** | Before XaliFriends | Declares the `friends` channel and routes join/leave and request alerts to XaliStaff client mod users. |
-| **[PremiumVanish](https://www.spigotmc.org/resources/premiumvanish-stay-hidden-bungee-velocity-support.14404/)** / **[SuperVanish](https://www.spigotmc.org/resources/supervanish-be-invisible.1331/)** | Before XaliFriends | Hides vanished staff from friends lists, join/leave alerts, tab-completion, and `/friend jump`. PremiumVanish also hooks on Velocity for layered cross-server vanish checks. |
-| **[ConditionalEvents](https://www.spigotmc.org/resources/conditionalevents-custom-actions-for-specific-events.82271/)** | Any | Listens to or cancels any of the 9 Bukkit events in `net.xalitoria.friends.event.*`. |
-| **[Nexo](https://polymart.org/product/6901/nexo)** / **[ItemsAdder](https://www.spigotmc.org/resources/itemsadder.73355/)** | Before XaliFriends | Target plugin for automatic GUI [resource pack](Menus-and-Resource-Packs#resource-packs) installation (`packs.handler`). |
+| **[XaliMenu](https://wiki.xalitoria.com/xali-menu/)** (`0.8.0+`; `0.10.0+` for web editor) | Before XaliFriends | Powers all `xalifriends:*` menus, catalogs, conditions, actions, tab-completers, and request popups. If XaliMenu is missing while `gui.enabled: true`, `/friend` prints a menu-unavailable error; set `gui.enabled: false` so `/friend` prints help instead. |
+| **[PlaceholderAPI](https://hangar.papermc.io/HelpChat/PlaceholderAPI)** | Before XaliFriends | Registers `%xfriends_...%` placeholders for XaliMenu, scoreboards, chat, and ConditionalEvents. Needed alongside XaliMenu for GUI menus. |
+| **[XaliChat](https://wiki.xalitoria.com/xali-chat/)** | Before XaliFriends | Enforces each player's `messages` privacy setting (`everyone`, `friends`, or `nobody`) on private messages, and shares network online status when running without the Velocity jar. |
+| **XaliStaff** | Before XaliFriends | Registers the `friends` alert channel and sends join/leave and request alerts to XaliStaff client mod users. |
+| **[PremiumVanish](https://www.spigotmc.org/resources/premiumvanish-stay-hidden-bungee-velocity-support.14404/)** / **[SuperVanish](https://www.spigotmc.org/resources/supervanish-be-invisible.1331/)** | Before XaliFriends | Hides vanished staff from friends lists, join/leave alerts, tab-completion, and `/friend jump`. PremiumVanish also hooks on Velocity for cross-server vanish levels. |
+| **[ConditionalEvents](https://www.spigotmc.org/resources/conditionalevents-custom-actions-for-specific-events.82271/)** | Any | Lets you react to or cancel any of the 9 Bukkit events in `net.xalitoria.friends.event.*`. |
+| **[Nexo](https://polymart.org/product/6901/nexo)** / **[ItemsAdder](https://www.spigotmc.org/resources/itemsadder.73355/)** | Before XaliFriends | Installs the GUI [resource pack](Menus-and-Resource-Packs#resource-packs) automatically when `packs.handler` is configured. |
 
 ## Installing the Jars
 
 ### Paper / Folia Servers
 
-1. Download `xali-friends-<version>-paper.jar` from [Releases](https://github.com/Xalitoria/xali-friends/releases) or build from source.
+1. Download `xali-friends-<version>-paper.jar` from [GitHub Releases](https://github.com/Xalitoria/xali-friends/releases) or build from source.
 2. Copy the jar into `plugins/` on each backend server.
-3. Start the server once to generate `plugins/XaliFriends/config.yml`, `plugins/XaliFriends/language/en-us.yml`, and (when XaliMenu and PlaceholderAPI are present) `plugins/XaliFriends/menus/*.conf`.
+3. Start the server once to generate `plugins/XaliFriends/config.yml`, `plugins/XaliFriends/language/en-us.yml`, and (when XaliMenu and PlaceholderAPI are installed) `plugins/XaliFriends/menus/*.conf`.
 4. Stop the server, edit `plugins/XaliFriends/config.yml`, and start the server again.
 
 > [!IMPORTANT]
-> Back up any database containing **FriendSystem 4.9.8** tables before starting XaliFriends. On first startup, XaliFriends migrates legacy `player`, `friend`, and `request` tables into `xalifriends_*` tables and drops the legacy tables. See [Network and Migration](Network-and-Migration#migrating-from-friendsystem).
+> Back up any database that contains **FriendSystem 4.9.8** tables before starting XaliFriends. On first startup, XaliFriends migrates legacy `player`, `friend`, and `request` tables into `xalifriends_*` tables and removes the old tables. See [Network and Migration](Network-and-Migration#migrating-from-friendsystem).
 
 ### Velocity Proxy (Optional)
 
-1. Download `xali-friends-<version>-velocity.jar` from [Releases](https://github.com/Xalitoria/xali-friends/releases).
-2. Copy the jar into `plugins/` on Velocity.
+1. Download `xali-friends-<version>-velocity.jar` from [GitHub Releases](https://github.com/Xalitoria/xali-friends/releases).
+2. Copy the jar into `plugins/` on your Velocity proxy.
 3. Start Velocity once to generate `plugins/xalifriends/config.yml` and `plugins/xalifriends/language/en-us.yml`.
-4. Configure modern forwarding with the same secret on Velocity and every Paper server (see [Velocity Forwarding Secret](#velocity-forwarding-secret)).
+4. Set up modern forwarding with the same secret on Velocity and every Paper server (see [Velocity Forwarding Secret](#velocity-forwarding-secret)).
 
 ## Database Setup
 
-XaliFriends supports **SQLite** (default for single servers), **MariaDB**, and **MySQL** (for multi-server networks).
+XaliFriends supports **SQLite** (the default for single servers), **MariaDB**, and **MySQL** (for multi-server networks).
+
+> [!NOTE]
+> Restart the server after changing `database` settings so XaliFriends reconnects cleanly. `table-prefix` can only contain letters, digits, and underscores.
 
 ### Single Server (SQLite)
 
-No configuration is needed. XaliFriends creates `plugins/XaliFriends/xalifriends.db` with foreign keys enabled.
-
-### Multi-Server Network (MariaDB / MySQL)
-
-Point every Paper server at the same database.
+Works out of the box with no external database. XaliFriends saves data in `plugins/XaliFriends/xalifriends.db`:
 
 **File:** `plugins/XaliFriends/config.yml`
 ```yaml
 database:
-  type: mariadb        # Use 'mariadb' for MariaDB, 'mysql' for MySQL
+  # Local file database (default for single servers)
+  type: sqlite
+  # Prefix added to every table name
+  table-prefix: xalifriends_
+  sqlite:
+    # Stored inside plugins/XaliFriends/
+    filename: xalifriends.db
+```
+
+### Multi-Server Network (MariaDB / MySQL)
+
+Point every Paper server in your network at the same database:
+
+**File:** `plugins/XaliFriends/config.yml`
+```yaml
+database:
+  # Always use "mariadb" for MariaDB (especially MariaDB 11+), or "mysql" for MySQL
+  type: mariadb
   table-prefix: xalifriends_
   mysql:
     host: 127.0.0.1
@@ -66,23 +82,26 @@ database:
     database: friends
     username: xalifriends
     password: "strong-password"
+    # Enable TLS encryption if your database requires it
     use-ssl: false
     pool-size: 10
 ```
 
 > [!WARNING]
-> Set `database.type: mariadb` when connecting to MariaDB (especially MariaDB 11+). The MySQL driver reads `INFORMATION_SCHEMA` metadata that MariaDB does not expose and fails on startup.
+> Always set `database.type: mariadb` when connecting to MariaDB (especially MariaDB 11+). Using `mysql` with MariaDB 11 causes startup errors.
+
+### Database Tables
 
 XaliFriends creates four tables using `table-prefix` (default `xalifriends_`):
 
-- `<prefix>player` — 16-byte binary UUIDs, last known usernames (with an indexed lowercase column), status text, last-seen timestamp, and privacy settings.
-- `<prefix>friend` — One row per friendship (`low_uuid`, `high_uuid`) with per-side favorite flags and start timestamp.
-- `<prefix>request` — Pending friend requests with creation timestamps.
-- `<prefix>meta` — Schema and migration lock/completion records.
+- `<prefix>player` — Player profiles, last known usernames, status text, last-seen timestamps, and privacy settings.
+- `<prefix>friend` — Active friendships, per-player favorite stars, and friendship start dates.
+- `<prefix>request` — Pending friend requests and when they were sent.
+- `<prefix>meta` — Schema version and migration status records.
 
 ## Velocity Forwarding Secret
 
-Paper and Velocity sign all messages on the `xalifriends:main` plugin channel using HMAC-SHA256 and Velocity's modern forwarding secret.
+Paper and Velocity sign every message on the `xalifriends:main` plugin channel using Velocity's modern forwarding secret so spoofed messages are blocked.
 
 1. Enable modern forwarding on Velocity:
 
@@ -91,7 +110,8 @@ Paper and Velocity sign all messages on the `xalifriends:main` plugin channel us
    player-info-forwarding-mode = "modern"
    forwarding-secret-file = "forwarding.secret"
    ```
-   *(Velocity also reads the `VELOCITY_FORWARDING_SECRET` environment variable.)*
+
+   *(Velocity also supports the `VELOCITY_FORWARDING_SECRET` environment variable.)*
 
 2. Enable modern forwarding on every Paper/Folia backend with the exact same secret:
 
@@ -106,36 +126,36 @@ Paper and Velocity sign all messages on the `xalifriends:main` plugin channel us
 
 3. Keep `proxy.enabled: true` (default) in `plugins/XaliFriends/config.yml`.
 
-If the secret is missing or mismatched, Paper stays in standalone mode and Velocity drops invalid frames.
+If the secret is missing or does not match, Paper stays in standalone mode and Velocity drops invalid messages.
 
 ## Building from Source
 
-Requires Java 25. The repository includes the Gradle wrapper (Gradle 9.9.2, Kotlin 2.4.21).
+You need Java `25`. The repository includes the Gradle wrapper.
 
 Build the Paper and Velocity jars:
 
-```console
-user $ git clone https://github.com/Xalitoria/xali-friends.git
-user $ cd xali-friends
-user $ ./gradlew :paper:shadowJar :velocity:shadowJar
+```bash
+git clone https://github.com/Xalitoria/xali-friends.git
+cd xali-friends
+./gradlew :paper:shadowJar :velocity:shadowJar
 ```
 
-Build the GUI resource pack zips and `.sha256` checksums:
+Build the GUI resource pack zips and `.sha256` checksum files:
 
-```console
-user $ ./gradlew :resourcepack:zipPacks
+```bash
+./gradlew :resourcepack:zipPacks
 ```
 
 Build outputs:
 
 | Artifact | Path |
 |---|---|
-| Paper / Folia plugin jar | `paper/build/libs/xali-friends-<version>-paper.jar` |
-| Velocity plugin jar | `velocity/build/libs/xali-friends-<version>-velocity.jar` |
-| Resource pack zips & `.sha256` | `resourcepack/build/libs/friends-packs/` |
+| Paper / Folia plugin jar | `build/libs/xali-friends-<version>-paper.jar` |
+| Velocity plugin jar | `build/libs/xali-friends-<version>-velocity.jar` |
+| Resource pack zips and `.sha256` | `build/libs/friends-packs/` |
 
 ## Removal
 
 1. Delete `xali-friends-<version>-paper.jar` (and `xali-friends-<version>-velocity.jar` on Velocity) from `plugins/`.
-2. Delete `plugins/XaliFriends/menus/` (or unregister those menus in XaliMenu) to prevent XaliMenu from reporting missing `xalifriends:*` actions, catalogs, and conditions.
-3. Data directories (`plugins/XaliFriends/`, `plugins/xalifriends/`) and database tables (`xalifriends_player`, `xalifriends_friend`, `xalifriends_request`, `xalifriends_meta`) remain intact until removed manually.
+2. Delete `plugins/XaliFriends/menus/` (or unregister them in XaliMenu) so XaliMenu does not warn about missing `xalifriends:*` actions or catalogs.
+3. Data folders (`plugins/XaliFriends/`, `plugins/xalifriends/`) and database tables (`xalifriends_player`, `xalifriends_friend`, `xalifriends_request`, `xalifriends_meta`) stay intact until you delete them yourself.

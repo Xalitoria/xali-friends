@@ -1,13 +1,13 @@
 # Public API
 
-The XaliFriends API (`net.xalitoria.friends`) is a pure Java/Bukkit API with no Kotlin types or default interface method bodies in its signatures. Java plugins and Kotlin plugins bundling their own Kotlin runtime can depend on it without `LinkageError`.
+The XaliFriends API (`net.xalitoria.friends`) is a pure Java/Bukkit API with no Kotlin types in its public signatures. Both Java plugins and Kotlin plugins can depend on it safely without classloader clashes.
 
-XaliFriends bundles the API inside `xali-friends-<version>-paper.jar` at runtime. Declare `net.xalitoria.friends:api` as `compileOnly` / `provided` and never shade it.
+XaliFriends includes the API inside `xali-friends-<version>-paper.jar` at runtime. Add `net.xalitoria.friends:api` as `compileOnly` or `provided` and never shade it into your jar.
 
 ## Dependency Setup
 
 - **Repository:** `https://maven.xali.host/releases`
-- **Artifact:** `net.xalitoria.friends:api:0.8.0`
+- **Artifact:** `net.xalitoria.friends:api:0.8.1`
 
 ### Gradle (Kotlin DSL)
 
@@ -18,7 +18,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("net.xalitoria.friends:api:0.8.0")
+    compileOnly("net.xalitoria.friends:api:0.8.1")
 }
 ```
 
@@ -37,13 +37,24 @@ dependencies {
     <dependency>
         <groupId>net.xalitoria.friends</groupId>
         <artifactId>api</artifactId>
-        <version>0.8.0</version>
+        <version>0.8.1</version>
         <scope>provided</scope>
     </dependency>
 </dependencies>
 ```
 
-Declare `XaliFriends` in `paper-plugin.yml` (`server` dependencies) or `plugin.yml` (`depend` / `softdepend`).
+### Plugin Descriptor
+
+Declare `XaliFriends` in `paper-plugin.yml` (or use `depend` / `softdepend` in `plugin.yml`):
+
+**File:** `paper-plugin.yml`
+```yaml
+dependencies:
+  server:
+    XaliFriends:
+      load: BEFORE
+      required: false
+```
 
 ## Accessing `XaliFriendsApi`
 
@@ -77,21 +88,21 @@ XaliFriendsApi maybeFriends = Bukkit.getServicesManager().load(XaliFriendsApi.cl
 
 ## `XaliFriendsApi` Methods
 
-| Method | Return Type | Threading / Behavior |
+| Method | Return Type | Threading and Behavior |
 |---|---|---|
-| `areFriendsCached(UUID first, UUID second)` | `boolean` | Lock-free in-memory check (safe on any thread). Returns `false` if neither player is cached on this server. |
-| `areFriends(UUID first, UUID second)` | `CompletableFuture<Boolean>` | Authoritative asynchronous database lookup. |
+| `areFriendsCached(UUID first, UUID second)` | `boolean` | Fast in-memory check (safe on any thread). Returns `false` if neither player is cached on this server. |
+| `areFriends(UUID first, UUID second)` | `CompletableFuture<Boolean>` | Authoritative async database lookup. |
 | `getFriendsCached(UUID player)` | `Set<UUID>` | Unmodifiable snapshot of cached friend UUIDs (empty if not loaded). |
 | `getFriends(UUID player)` | `CompletableFuture<Set<UUID>>` | Loads all friend UUIDs from the database asynchronously. |
 | `getRequestsCached(UUID player)` | `Set<UUID>` | Unmodifiable snapshot of cached incoming request sender UUIDs waiting on `player`. |
-| `getProfileCached(UUID player)` | `FriendProfile?` | Cached immutable profile, or `null` if not in memory yet (triggers a background load for offline players). |
+| `getProfileCached(UUID player)` | `FriendProfile?` | Cached immutable profile, or `null` if not loaded yet (triggers a background load for offline players). |
 | `getProfile(UUID player)` | `CompletableFuture<FriendProfile?>` | Loads `player`'s profile from the database asynchronously. |
-| `canMessage(UUID? sender, UUID receiver)` | `boolean` | Returns whether `sender` (`null` for console) may private-message `receiver` under XaliFriends' rules. |
-| `isVisibleOnline(Player? viewer, UUID target)` | `boolean` | Returns whether `target` appears online to `viewer` (local server, Velocity proxy, or XaliChat fallback), respecting PremiumVanish, SuperVanish, and metadata vanish rules. |
+| `canMessage(UUID? sender, UUID receiver)` | `boolean` | Returns whether `sender` (`null` for console, which always returns `true`) may private-message `receiver` under XaliFriends' privacy settings. **Fails open** (`true`) if `receiver` is not cached on this server. |
+| `isVisibleOnline(Player? viewer, UUID target)` | `boolean` | Returns whether `target` appears online to `viewer` (local server, Velocity proxy, or XaliChat fallback), respecting PremiumVanish, SuperVanish, and vanish metadata. Falls back to `cache.peek(target)` when neither local nor Velocity link is available (returning `false` for uncached remote targets until loaded). |
 
 ## `FriendProfile`
 
-Immutable snapshot (`net.xalitoria.friends.FriendProfile`) exposing JDK types only:
+Immutable snapshot (`net.xalitoria.friends.FriendProfile`) using standard Java types:
 
 | Property / Java Getter | Type | Description |
 |---|---|---|
@@ -109,7 +120,7 @@ Immutable snapshot (`net.xalitoria.friends.FriendProfile`) exposing JDK types on
 
 ## Usage Examples
 
-### Kotlin Example
+### Kotlin
 
 ```kotlin
 import net.xalitoria.friends.XaliFriendsApi
@@ -126,7 +137,7 @@ fun checkAndGreet(plugin: Plugin, viewer: Player, targetUuid: UUID) {
         return
     }
 
-    // Async database read; hop back to the player's Folia scheduler before touching the player
+    // Async database read; hop back to the player's Folia scheduler before messaging them
     api.getProfile(targetUuid).thenAccept { profile ->
         if (profile == null) return@thenAccept
         viewer.scheduler.run(plugin, { _ ->
@@ -136,7 +147,7 @@ fun checkAndGreet(plugin: Plugin, viewer: Player, targetUuid: UUID) {
 }
 ```
 
-### Java Example
+### Java
 
 ```java
 import net.xalitoria.friends.FriendProfile;
@@ -164,14 +175,15 @@ public final class FriendHelper {
 
 ## Events (`net.xalitoria.friends.event`)
 
-Every friend action fires a cancellable Bukkit event extending `CancellableFriendEvent` (which extends `FriendEvent`) before writing to the database.
+Every friend action fires a cancelable Bukkit event extending `CancellableFriendEvent` (which extends `FriendEvent`) before changing the database.
 
 **Common getters on all 9 events:**
+
 - `getPlayer(): Player` — Actor (or notification recipient for `FriendOnlineNotifyEvent`).
 - `getActorUuid(): UUID` — `player.getUniqueId()`.
 - `getActorName(): String` — `player.getName()`.
 - `isCancelled(): Boolean` / `setCancelled(boolean)` — Cancel to stop the action.
-- `getCancelReason(): String` / `setCancelReason(String?)` — Optional feedback sent to `player` when canceled (leave empty when the listener or ConditionalEvents sends its own message).
+- `getCancelReason(): String` / `setCancelReason(String?)` — Optional message sent to `player` when canceled (leave empty if your listener or ConditionalEvents sends its own message). Ignored by `FriendOnlineNotifyEvent`.
 
 | Event | Extra Getters / Mutators | Threading |
 |---|---|---|
@@ -188,9 +200,43 @@ Every friend action fires a cancellable Bukkit event extending `CancellableFrien
 ### Folia Thread-Safety Rules
 
 > [!WARNING]
-> Eight of the nine events fire **asynchronously** so gameplay threads are never blocked. Do not mutate blocks, entities, inventories, or world state directly in an async listener; dispatch mutations to `player.getScheduler().run(plugin, ...)` or the region scheduler. `FriendOnlineNotifyEvent` already fires on the recipient's owning Folia thread.
+> Eight of the nine events fire **asynchronously** so gameplay threads never stall. Never read or modify blocks, entities, inventories, or world state (such as `event.player.world`) directly inside an async listener; read only thread-safe state, and schedule Bukkit changes on `player.getScheduler().run(plugin, ...)` or the region scheduler. `FriendOnlineNotifyEvent` already fires on the recipient's owning Folia thread.
 
-### Listener Example (Java)
+### Listener Example
+
+*(Because `getCancelReason()`/`setCancelReason(...)` and `getNewStatus()`/`setNewStatus(...)` are declared as Kotlin functions rather than `var` properties, Kotlin listeners must call the getter/setter methods instead of assigning `event.cancelReason = ...` or `event.newStatus = ...`.)*
+
+#### Kotlin
+
+```kotlin
+import net.xalitoria.friends.event.FriendRequestSendEvent
+import net.xalitoria.friends.event.FriendStatusChangeEvent
+import org.bukkit.event.EventHandler
+import org.bukkit.event.Listener
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+
+class FriendPolicyListener : Listener {
+    // Updated on each player's Folia thread when entering or leaving a duel
+    val inDuel: MutableSet<UUID> = ConcurrentHashMap.newKeySet()
+
+    @EventHandler(ignoreCancelled = true)
+    fun onRequestSend(event: FriendRequestSendEvent) {
+        if (event.getActorUuid() in inDuel) {
+            event.isCancelled = true
+            event.setCancelReason("You cannot send friend requests during a duel.")
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    fun onStatusChange(event: FriendStatusChangeEvent) {
+        // Rewrite status text before saving
+        event.setNewStatus(event.getNewStatus().replace("discord.gg/", "[redacted]"))
+    }
+}
+```
+
+#### Java
 
 ```java
 import net.xalitoria.friends.event.FriendRequestSendEvent;
@@ -198,12 +244,19 @@ import net.xalitoria.friends.event.FriendStatusChangeEvent;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
 public final class FriendPolicyListener implements Listener {
+    // Updated on each player's Folia thread when entering or leaving a duel
+    public final Set<UUID> inDuel = ConcurrentHashMap.newKeySet();
+
     @EventHandler(ignoreCancelled = true)
     public void onRequestSend(FriendRequestSendEvent event) {
-        if (event.getPlayer().getWorld().getName().equals("pvp_arena")) {
+        if (inDuel.contains(event.getActorUuid())) {
             event.setCancelled(true);
-            event.setCancelReason("You cannot send friend requests in the PvP arena.");
+            event.setCancelReason("You cannot send friend requests during a duel.");
         }
     }
 
@@ -217,7 +270,7 @@ public final class FriendPolicyListener implements Listener {
 
 ### ConditionalEvents Integration
 
-All 9 events expose standard Java getters compatible with ConditionalEvents' `custom` event type:
+All 9 events use standard Java getters that work with ConditionalEvents' `custom` event type:
 
 **File:** `plugins/ConditionalEvents/config.yml`
 ```yaml
@@ -248,3 +301,6 @@ Events:
         - 'playsound: ENTITY_PLAYER_LEVELUP;1;1.2'
         - 'message: &aYou and %friend% are now friends! Total: %xfriends_friends%'
 ```
+
+> [!NOTE]
+> `FriendRequestSendEvent` runs asynchronously, and `getPlayer()` can be `null` for offline or proxy-triggered calls. On Folia, avoid `%player_world%` inside that event — use a thread-safe placeholder or a Kotlin/Java listener tracking duel state instead (like the example above).

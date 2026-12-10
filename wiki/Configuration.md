@@ -1,24 +1,28 @@
 # Configuration
 
-XaliFriends stores configuration and language files in YAML. Default files are written only when missing and are never overwritten while valid, preserving comments and formatting.
+XaliFriends stores its settings and messages in YAML files. Default files are created only when missing and are never overwritten while valid, keeping your edits and comments safe.
 
 > [!NOTE]
-> If a YAML file fails to parse or does not match the current schema on startup (on Paper or Velocity), XaliFriends moves it to `<file>.bak` (or `<file>.bak.<n>` to preserve earlier backups), writes fresh defaults, and logs a warning. During `/friend admin reload` or `/xalifriendsv reload`, parse errors keep the active configuration unchanged.
+> If a YAML file has a syntax error on startup (on Paper or Velocity), XaliFriends backs it up to `<file>.bak`, writes clean defaults, and logs a warning. During `/friend admin reload` or `/xalifriendsv reload`, syntax errors leave your running config untouched.
 
 ## Example Configurations
 
-### Single Paper Server (Friend Limits and Nexo GUI)
+### Single Server (Friend Limits and Nexo GUI)
 
-SQLite storage, rank-based friend limits, 7-day request expiration, and the Nexo GUI resource pack:
+SQLite storage, rank-based friend limits, 7-day request expiration, and automatic Nexo GUI pack installation:
 
 **File:** `plugins/XaliFriends/config.yml`
 ```yaml
+# Print extra troubleshooting details to console
 debug: false
+# Loads plugins/XaliFriends/language/en-us.yml
 language: en-us
+# Date format for "friends since", "last seen", and request dates
 date-format: "yyyy-MM-dd HH:mm:ss"
 
 friends:
   limit:
+    # Turn on max friend counts per rank
     enabled: true
     default-group: default
     groups:
@@ -27,12 +31,15 @@ friends:
       premium-plus: 75
       youtuber: 150
       moderator: 500
-  request-expiry: 10080   # Minutes (7 days); 0 disables expiration
+  # Minutes before unanswered requests expire (10080 = 7 days; 0 = never)
+  request-expiry: 10080
+  # Entries per page in /friend list and /friend requests
   per-page: 8
 
 defaults:
   friend-requests: true
   notifications: true
+  # ENABLED (everyone), FRIENDS_ONLY (friends only), or DISABLED (nobody)
   private-messages: ENABLED
   show-last-seen: true
   jump: true
@@ -46,11 +53,13 @@ notifications:
 gui:
   enabled: true
   menu: xalifriends:friends
-  style: auto             # Selects 'nexo' when packs.handler is 'nexo', otherwise 'vanilla'
+  # Picks "nexo" when packs.handler is "nexo", otherwise "vanilla"
+  style: auto
   write-menus: true
 
 packs:
-  handler: nexo           # 'none', 'nexo', or 'itemsadder'
+  # "none", "nexo", or "itemsadder"
+  handler: nexo
   url: https://github.com/Xalitoria/xali-friends-resourcepack/releases/latest/download
   install:
     - friends-gui
@@ -67,7 +76,7 @@ database:
 
 ### Multi-Server Network (Velocity, MariaDB, and Redis)
 
-**File:** `plugins/XaliFriends/config.yml` (Paper / Folia backends)
+**File:** `plugins/XaliFriends/config.yml` *(Paper / Folia backends)*
 ```yaml
 language: en-us
 
@@ -86,7 +95,9 @@ database:
 proxy:
   enabled: true
   jump: true
+  # Sync language messages pushed from Velocity or Redis
   sync-messages: true
+  # Friendly names shown in friends lists and /friend jump
   server-names:
     lobby: "Hub"
     survival: "Survival"
@@ -106,10 +117,15 @@ cache:
   refresh-seconds: 30
 ```
 
-**File:** `plugins/xalifriends/config.yml` (Velocity proxy)
+**File:** `plugins/xalifriends/config.yml` *(Velocity proxy)*
 ```yaml
+# Push Velocity's language file to every Paper server with proxy.sync-messages: true
 sync-messages: true
 language: en-us
+# Velocity server IDs blocked from /friend jump unless the player has xalifriends.jump.bypass
+blocked-servers:
+  - staff
+  - lobby-dev
 ```
 
 ## Configuration Files
@@ -117,11 +133,11 @@ language: en-us
 | File | Platform | Purpose |
 |---|---|---|
 | `plugins/XaliFriends/config.yml` | Paper / Folia | Main server configuration. |
-| `plugins/XaliFriends/language/<language>.yml` | Paper / Folia | Local messages (also used as fallback when proxy or Redis message sync is active). |
-| `plugins/XaliFriends/proxy-messages.yml` | Paper / Folia | Cached copy of the last language file synced from Velocity or Redis (persists across restarts while `proxy.sync-messages: true`). |
-| `plugins/XaliFriends/menus/*.conf` | Paper / Folia | Shipped XaliMenu files (`xalifriends:*`). Written when missing; never overwritten automatically. |
-| `plugins/XaliFriends/packs/` | Paper / Folia | SHA-256 markers for installed GUI resource packs. |
-| `plugins/xalifriends/config.yml` | Velocity | Proxy settings (`sync-messages` and `language`). |
+| `plugins/XaliFriends/language/<language>.yml` | Paper / Folia | Local messages (also used as fallback when proxy or Redis message sync is enabled). |
+| `plugins/XaliFriends/proxy-messages.yml` | Paper / Folia | Cached copy of the latest language file received from Velocity or Redis. |
+| `plugins/XaliFriends/menus/*.conf` | Paper / Folia | Default XaliMenu files (`xalifriends:*`). Written when missing; never overwritten automatically. |
+| `plugins/XaliFriends/packs/` | Paper / Folia | Checksum markers for installed GUI resource packs. |
+| `plugins/xalifriends/config.yml` | Velocity | Proxy settings (`sync-messages`, `language`, and `blocked-servers`). |
 | `plugins/xalifriends/language/<language>.yml` | Velocity | Master language file pushed to Paper servers when `sync-messages: true`. |
 
 ## Paper `config.yml`
@@ -130,51 +146,51 @@ language: en-us
 
 | Key | Default | Description |
 |---|---|---|
-| `debug` | `false` | Enables verbose debug logging in console. |
-| `language` | `en-us` | Language file name (without `.yml`) under `plugins/XaliFriends/language/`. Paths escaping `language/` fall back to `en-us`. |
-| `date-format` | `yyyy-MM-dd HH:mm:ss` | Java `DateTimeFormatter` pattern for "friends since", "last seen", and request dates. |
+| `debug` | `false` | Turns on extra debug logging in console. |
+| `language` | `en-us` | Language file name (without `.yml`) under `plugins/XaliFriends/language/`. |
+| `date-format` | `yyyy-MM-dd HH:mm:ss` | Date format for "friends since", "last seen", and request dates. |
 
 ### Friends and Limits (`friends`)
 
 | Key | Default | Description |
 |---|---|---|
-| `friends.limit.enabled` | `false` | Enables per-group friend count limits. |
-| `friends.limit.default-group` | `default` | Base group granted to every player regardless of permissions. |
-| `friends.limit.groups` | `default: 5`, `premium: 25`, `premium-plus: 50`, `youtuber: 100`, `moderator: 500` | Map of group name to maximum friends. Players receive the highest limit among `default-group` and every `xalifriends.group.<group>` permission they hold. |
-| `friends.request-expiry` | `0` | Minutes before an unanswered friend request expires. `0` disables expiration. |
-| `friends.per-page` | `5` | Entries shown per page in `/friend list` and `/friend requests`. |
+| `friends.limit.enabled` | `false` | Turns on per-group friend limits. |
+| `friends.limit.default-group` | `default` | Base group applied to every player even without group permissions. |
+| `friends.limit.groups` | `default: 5`, `premium: 25`, `premium-plus: 50`, `youtuber: 100`, `moderator: 500` | Map of group name to maximum friends. Players get the highest cap among `default-group` and any `xalifriends.group.<group>` permission they have. |
+| `friends.request-expiry` | `0` | Minutes before an unanswered friend request expires (`0` disables expiration). |
+| `friends.per-page` | `5` | Number of entries per page in `/friend list` and `/friend requests`. |
 
 ### Default Player Settings (`defaults`)
 
-Applied when a player joins for the first time, and enforced whenever a player lacks the matching `xalifriends.toggle.<setting>` permission.
+Used when a player joins for the first time, and enforced automatically whenever a player lacks the matching `xalifriends.toggle.<setting>` permission.
 
 | Key | Default | Values / Description |
 |---|---|---|
 | `defaults.friend-requests` | `true` | Accept incoming friend requests (`invites`). |
 | `defaults.notifications` | `true` | Receive friend join/leave alerts (`notifications`). |
-| `defaults.private-messages` | `ENABLED` | Private message access via XaliChat: `ENABLED` (everyone), `FRIENDS_ONLY` (friends only), or `DISABLED` (nobody). |
-| `defaults.show-last-seen` | `true` | Show last-seen timestamp to friends (`lastseen`). |
+| `defaults.private-messages` | `ENABLED` | Private message access through XaliChat: `ENABLED` (everyone), `FRIENDS_ONLY` (friends only), or `DISABLED` (nobody). |
+| `defaults.show-last-seen` | `true` | Show last-seen date to friends (`lastseen`). |
 | `defaults.jump` | `true` | Allow friends to `/friend jump` to this player's server (`jump`). |
 | `defaults.show-server` | `true` | Show current Velocity server to friends (`server`). |
-| `defaults.alert` | `true` | Send join/leave alerts to friends on connect/disconnect (`alert`). |
+| `defaults.alert` | `true` | Send join/leave alerts to friends when connecting or disconnecting (`alert`). |
 
 ### Join Notifications (`notifications`)
 
 | Key | Default | Description |
 |---|---|---|
-| `notifications.online-friends-minimum` | `1` | Minimum online friends required before displaying the online-friends join summary. |
-| `notifications.requests-minimum` | `1` | Minimum pending requests required before displaying the pending-requests join summary. |
+| `notifications.online-friends-minimum` | `1` | Minimum online friends needed before showing the online-friends join summary. |
+| `notifications.requests-minimum` | `1` | Minimum pending requests needed before showing the waiting-requests join summary. |
 
 ### Menus (`gui`)
 
 | Key | Default | Description |
 |---|---|---|
 | `gui.enabled` | `true` | Enables XaliMenu integration. When `false`, `/friend` prints command help. |
-| `gui.menu` | `xalifriends:friends` | Menu ID opened by `/friend` (shipped `xalifriends:*` ID or custom XaliMenu menu name). |
-| `gui.style` | `auto` | Style written for missing or reset menus: `auto` (`nexo` when `packs.handler` is `nexo`, else `vanilla`), `vanilla`, or `nexo`. Does not modify existing files. |
-| `gui.write-menus` | `true` | Writes missing shipped menus into `plugins/XaliFriends/menus/` on startup and reload. |
-| `gui.friends-per-page` | `21` | Page size for legacy placeholder-based friend menus (`%xfriends_friend_<n>_...%`). Catalog menus derive size from `pages.layout`. |
-| `gui.requests-per-page` | `21` | Page size for legacy placeholder-based request menus (`%xfriends_request_<n>_...%`). |
+| `gui.menu` | `xalifriends:friends` | Menu ID opened by `/friend` (default `xalifriends:*` ID or a custom XaliMenu menu name). |
+| `gui.style` | `auto` | Theme written for missing or reset menus: `auto` (`nexo` when `packs.handler` is `nexo`, else `vanilla`), `vanilla`, or `nexo`. Existing files are never touched. |
+| `gui.write-menus` | `true` | Writes missing default menus into `plugins/XaliFriends/menus/` on startup and reload. |
+| `gui.friends-per-page` | `21` | Page size for legacy placeholder-based friend menus. Catalog menus set their own page size from `pages.layout`. |
+| `gui.requests-per-page` | `21` | Page size for legacy placeholder-based request menus. |
 
 ### Resource Pack Installer (`packs`)
 
@@ -184,75 +200,75 @@ Applied when a player joins for the first time, and enforced whenever a player l
 | `packs.url` | `https://github.com/Xalitoria/xali-friends-resourcepack/releases/latest/download` | HTTPS base URL hosting `<pack>-<handler>.zip` and `<pack>-<handler>.zip.sha256`. Plain HTTP URLs are rejected. |
 | `packs.install` | `[friends-gui]` | Pack names to download and unpack into `plugins/Nexo/` or `plugins/ItemsAdder/`. |
 
-See [Menus and Resource Packs](Menus-and-Resource-Packs#resource-packs) for details.
+See [Menus and Resource Packs](Menus-and-Resource-Packs#resource-packs) for full setup details.
 
 ### Cache (`cache`)
 
 | Key | Default | Description |
 |---|---|---|
-| `cache.refresh-seconds` | `30` | Interval in seconds to refresh each online player's in-memory friend snapshot (used by XaliChat PM checks, menus, and placeholders). Velocity and Redis also trigger immediate refreshes on remote changes. |
+| `cache.refresh-seconds` | `30` | How often (in seconds, minimum `5`) each online player's cached friend list refreshes. Velocity and Redis also refresh caches immediately on remote changes. |
 
 ### Database (`database`)
 
 | Key | Default | Description |
 |---|---|---|
 | `database.type` | `sqlite` | Storage engine: `sqlite`, `mariadb`, or `mysql`. Use `mariadb` for MariaDB servers. |
-| `database.table-prefix` | `xalifriends_` | Table prefix (letters, digits, and underscores only). Requires a restart to change. |
+| `database.table-prefix` | `xalifriends_` | Table prefix (letters, digits, and underscores only). Restart the server after changing it. |
 | `database.sqlite.filename` | `xalifriends.db` | SQLite file name inside `plugins/XaliFriends/`. |
-| `database.mysql.host` | `localhost` | Remote MariaDB/MySQL host. |
-| `database.mysql.port` | `3306` | Remote MariaDB/MySQL port. |
+| `database.mysql.host` | `localhost` | Remote MariaDB or MySQL host. |
+| `database.mysql.port` | `3306` | Remote MariaDB or MySQL port. |
 | `database.mysql.database` | `friends` | Database name. |
 | `database.mysql.username` | `root` | Database username. |
 | `database.mysql.password` | `""` | Database password. |
-| `database.mysql.use-ssl` | `false` | Enables SSL/TLS (`sslMode=verify-full` for MariaDB, `useSSL=true` for MySQL). |
-| `database.mysql.pool-size` | `10` | Maximum HikariCP connection pool size. |
+| `database.mysql.use-ssl` | `false` | Enables SSL/TLS encryption. |
+| `database.mysql.pool-size` | `10` | Maximum number of pooled database connections. |
 
 ### Velocity Proxy (`proxy`)
 
 | Key | Default | Description |
 |---|---|---|
-| `proxy.enabled` | `true` | Enables the signed `xalifriends:main` channel when a forwarding secret is set in `config/paper-global.yml`. |
+| `proxy.enabled` | `true` | Turns on the signed `xalifriends:main` Velocity channel when a forwarding secret is set in `config/paper-global.yml`. |
 | `proxy.jump` | `true` | Allows `/friend jump <friend>` from this server. |
-| `proxy.sync-messages` | `true` | Applies language files pushed from Velocity or Redis and caches them in `proxy-messages.yml` without altering local `language/<lang>.yml`. |
-| `proxy.server-names` | `{}` | Map of Velocity server ID to display name (for example, `survival: "Survival"`). Unlisted servers display their raw Velocity ID. |
+| `proxy.sync-messages` | `true` | Uses language files pushed from Velocity or Redis (saved in `proxy-messages.yml`) without overwriting your local `language/<lang>.yml`. |
+| `proxy.server-names` | `{}` | Map of Velocity server IDs to friendly display names (for example, `survival: "Survival"`). Unlisted servers display their raw Velocity ID. |
 
 ### Redis Sync (`redis`)
 
-Optional Redis pub/sub for instant cross-server cache invalidation, notifications without Velocity, and newest-save-wins shared locales.
+Optional Redis pub/sub for instant cross-server cache updates, alerts without Velocity, and shared language files.
 
 | Key | Default | Description |
 |---|---|---|
-| `redis.enable` | `false` | Enables Redis pub/sub (`<prefix>:events`) and shared locales (`<prefix>:messages`). |
+| `redis.enable` | `false` | Enables Redis cache sync (`<prefix>:events`) and shared messages (key `<prefix>:messages` and channel `<prefix>:messages:changed`, published by Paper on startup or reload — not by Velocity). |
 | `redis.host` | `localhost` | Redis host. |
 | `redis.port` | `6379` | Redis port. |
-| `redis.username` | `""` | Optional Redis ACL username. |
+| `redis.username` | `""` | Optional Redis username. |
 | `redis.password` | `""` | Optional Redis password. |
 | `redis.ssl` | `false` | Enables TLS for Redis. |
-| `redis.prefix` | `xalifriends` | Prefix for all Redis keys and channels. Change per network to isolate shared Redis instances. |
+| `redis.prefix` | `xalifriends` | Prefix for all Redis keys and channels. Change per network if sharing one Redis server. |
 
 ### Webhooks (`webhooks`)
 
 #### Outgoing Webhooks (`webhooks.outgoing`)
 
-Dispatches friend events off-thread through a bounded queue with HTTP 429 `Retry-After` handling and exponential backoff.
+Sends friend events asynchronously with automatic retries and rate-limit handling.
 
 | Key | Default | Description |
 |---|---|---|
-| `webhooks.outgoing.enabled` | `false` | Enables outgoing webhook delivery. |
+| `webhooks.outgoing.enabled` | `false` | Enables outgoing webhook notifications. |
 | `webhooks.outgoing.url` | `""` | Destination `https://` URL (or Discord webhook URL when `format: discord`). |
-| `webhooks.outgoing.allow-insecure-http` | `false` | Allows plain `http://` URLs (for local or internal services only). |
-| `webhooks.outgoing.format` | `json` | Payload format: `json` (structured event object) or `discord` (Discord embed). |
+| `webhooks.outgoing.allow-insecure-http` | `false` | Allows plain `http://` URLs (use only on private local networks). |
+| `webhooks.outgoing.format` | `json` | Payload format: `json` (structured JSON) or `discord` (Discord embed). |
 | `webhooks.outgoing.events` | `[]` | Event filter (empty sends all): `request_sent`, `request_accepted`, `request_denied`, `friend_removed`, `favorite_toggled`, `setting_toggled`, `status_changed`, `friend_jumped`. |
-| `webhooks.outgoing.timeout-seconds` | `10` | Per-request timeout in seconds. |
-| `webhooks.outgoing.max-retries` | `3` | Maximum retry attempts on transient failures. |
-| `webhooks.outgoing.auth.type` | `none` | Auth scheme: `none`, `bearer`, `header`, `basic`, or `hmac-sha256`. |
+| `webhooks.outgoing.timeout-seconds` | `10` | Timeout per request in seconds. |
+| `webhooks.outgoing.max-retries` | `3` | Maximum retry attempts on temporary errors. |
+| `webhooks.outgoing.auth.type` | `none` | Auth method: `none`, `bearer`, `header`, `basic`, or `hmac-sha256`. |
 | `webhooks.outgoing.auth.token` | `""` | Token for `bearer` (`Authorization: Bearer <token>`) or `header` auth. |
 | `webhooks.outgoing.auth.header-name` | `X-API-Key` | Custom header name when `auth.type` is `header`. |
 | `webhooks.outgoing.auth.username` | `""` | Username for `basic` auth. |
 | `webhooks.outgoing.auth.password` | `""` | Password for `basic` auth. |
-| `webhooks.outgoing.auth.secret` | `""` | Shared secret for `hmac-sha256` (sends `X-XaliFriends-Timestamp: <epochMs>` and `X-XaliFriends-Signature: sha256=<hex(HMAC-SHA256(secret, "<timestamp>.<body>"))>`). |
+| `webhooks.outgoing.auth.secret` | `""` | Shared secret for `hmac-sha256` signing over `"<timestamp>.<body>"`, where `X-XaliFriends-Timestamp` is epoch **milliseconds** and `X-XaliFriends-Signature` is `sha256=<hex>`. |
 
-**File:** `plugins/XaliFriends/config.yml` (Discord webhook snippet)
+**File:** `plugins/XaliFriends/config.yml` *(Discord webhook example)*
 ```yaml
 webhooks:
   outgoing:
@@ -267,55 +283,125 @@ webhooks:
 
 #### Incoming HTTP API (`webhooks.incoming`)
 
-Starts a lightweight authenticated HTTP server for dashboards, bots, and external tools.
+Runs a small authenticated HTTP API for dashboards, Discord bots, or web panels.
 
 | Key | Default | Description |
 |---|---|---|
-| `webhooks.incoming.enabled` | `false` | Enables the incoming HTTP server. |
+| `webhooks.incoming.enabled` | `false` | Turns on the incoming HTTP server (max request body: `64 KiB`). Refuses to start if the required auth credentials are blank. |
 | `webhooks.incoming.host` | `127.0.0.1` | Bind address. Keep `127.0.0.1` unless behind a reverse proxy or firewall. |
-| `webhooks.incoming.port` | `8193` | TCP listen port. |
-| `webhooks.incoming.auth.type` | `bearer` | Required auth scheme: `bearer`, `header`, `basic`, or `hmac-sha256` (`none` is rejected when enabled). |
-| `webhooks.incoming.auth.*` | *(same fields as outgoing)* | Validated in constant time. For `hmac-sha256`, sign `"<timestamp>.v1\n<METHOD>\n<rawPathAndQuery>\n<body>"` with `X-XaliFriends-Timestamp` and `X-XaliFriends-Signature: sha256=<hex>`. |
-| `webhooks.incoming.max-timestamp-skew-seconds` | `300` | Maximum allowed clock skew for `hmac-sha256` timestamps. |
+| `webhooks.incoming.port` | `8193` | TCP port to listen on. |
+| `webhooks.incoming.auth.type` | `bearer` | Required auth method: `bearer`, `header`, `basic`, or `hmac-sha256` (`none` is not allowed). |
+| `webhooks.incoming.auth.*` | *(same fields as outgoing)* | Auth credentials (cannot be blank). For `hmac-sha256`, sign `"<timestamp>.v1\n<METHOD>\n<rawPathAndQuery>\n<body>"` with `X-XaliFriends-Timestamp` (epoch **milliseconds**) and `X-XaliFriends-Signature: sha256=<hex>`. Reused `(timestamp, signature)` pairs are rejected to block replays. |
+| `webhooks.incoming.max-timestamp-skew-seconds` | `300` | Maximum clock difference allowed for `hmac-sha256` timestamps. |
 
 **Endpoints:**
 
 | Endpoint | Auth Required | Behavior |
 |---|---|---|
 | `GET /health` | No | Returns `{"ok":true,"status":"ok"}`. |
-| `GET /friends/profile?player=<name\|uuid>` | Yes | Returns JSON with `uuid`, `name`, `status`, `friends`, `requests`, and all 7 settings. |
-| `POST /friends/action` | Yes | Executes `reload`, `add`, `accept`, `deny`, `remove`, `status`, or `toggle` using JSON body `{"action":"...","actor":"...","target":"...","setting":"...","value":"..."}`. |
+| `GET /friends/profile?player=<name\|uuid>` | Yes | Returns JSON with `ok: true`, `uuid`, `name`, `status`, `friends`, `requests`, and all 7 settings (`invites`, `notifications`, `messages`, `showLastSeen`, `jump`, `showServer`, `alert`). Note the exact spelling `showLastSeen` and `showServer` (not `lastseen` / `server`). |
+| `POST /friends/action` | Yes | Runs `reload`, `add`, `accept`, `deny`, `remove`, `status`, or `toggle` with JSON body `{"action":"...","actor":"...","target":"...","setting":"...","value":"..."}`. |
+
+**File:** `plugins/XaliFriends/config.yml` *(incoming API example)*
+```yaml
+webhooks:
+  incoming:
+    enabled: true
+    host: "127.0.0.1"
+    port: 8193
+    auth:
+      type: bearer
+      token: "replace-with-a-long-random-token"
+```
+
+Query a player's profile or send a friend request using `curl`:
+
+```bash
+# Check server health
+curl -s http://127.0.0.1:8193/health
+```
+
+**Sample response:**
+
+```json
+{"ok":true,"status":"ok"}
+```
+
+```bash
+# Read Alex's friends profile
+curl -s -H "Authorization: Bearer replace-with-a-long-random-token" \
+  "http://127.0.0.1:8193/friends/profile?player=Alex"
+```
+
+**Sample response:**
+
+```json
+{"ok":true,"uuid":"069a79f4-44e9-4726-a5be-fca90e38aaf5","name":"Alex","status":"Building at spawn","friends":14,"requests":2,"invites":true,"notifications":true,"messages":"friends","showLastSeen":true,"jump":true,"showServer":true,"alert":true}
+```
+
+```bash
+# Send a friend request from Alex to Steve
+curl -s -X POST http://127.0.0.1:8193/friends/action \
+  -H "Authorization: Bearer replace-with-a-long-random-token" \
+  -H "Content-Type: application/json" \
+  -d '{"action":"add","actor":"Alex","target":"Steve"}'
+```
+
+**Sample response:**
+
+```json
+{"ok":true,"message":"Request added"}
+```
 
 ### Migration (`migration`)
 
 | Key | Default | Description |
 |---|---|---|
-| `migration.enabled` | `true` | Runs the one-time FriendSystem 4.9.8 migration on startup if legacy tables exist. |
-| `migration.legacy-prefix` | `""` | Table prefix of legacy `player`, `friend`, and `request` tables. Must differ from `database.table-prefix`. |
-| `migration.legacy-sqlite-file` | `""` | Path to a separate legacy SQLite file (relative to `plugins/XaliFriends/` or absolute). Leave empty when legacy tables share the current database. |
-| `migration.legacy-time-zone` | `""` | IANA time zone (for example, `Europe/Berlin`) of legacy MySQL `DATETIME` columns. Empty uses the JVM default; SQLite is always treated as UTC. |
-| `migration.batch-size` | `1000` | Rows inserted per batch during migration. |
+| `migration.enabled` | `true` | Runs the one-time FriendSystem 4.9.8 import on startup when legacy tables exist. |
+| `migration.legacy-prefix` | `""` | Table prefix of the old `player`, `friend`, and `request` tables. Must be different from `database.table-prefix`. |
+| `migration.legacy-sqlite-file` | `""` | Path to a separate legacy SQLite file (inside `plugins/XaliFriends/` or an absolute path). Leave empty if old tables live in the same database. |
+| `migration.legacy-time-zone` | `""` | Time zone (for example, `Europe/Berlin`) of legacy MySQL `DATETIME` columns. Empty uses the server's default time zone; SQLite is always read as UTC. |
+| `migration.batch-size` | `1000` | Rows copied per batch during migration. |
 
 ## Velocity `config.yml`
 
 Located at `plugins/xalifriends/config.yml`:
 
-| Key | Default | Description |
-|---|---|---|
-| `sync-messages` | `true` | Pushes Velocity's master language file (`plugins/xalifriends/language/<language>.yml`, gzipped and signed) to every Paper server with `proxy.sync-messages: true`. |
-| `language` | `en-us` | Master language file name (without `.yml`) under `plugins/xalifriends/language/`. |
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `sync-messages` | Boolean | `true` | Pushes Velocity's master language file (`plugins/xalifriends/language/<language>.yml`) to every Paper server with `proxy.sync-messages: true` that has at least 1 connected player. Compressed files over `31,936` bytes are rejected, and join pushes are debounced by `5` seconds per server. |
+| `language` | Text | `en-us` | Master language file name (without `.yml`) under `plugins/xalifriends/language/`. |
+| `blocked-servers` | List of text | `[]` | Velocity server names that `/friend jump` refuses unless the player has `xalifriends.jump.bypass` (case-insensitive, for example `["staff", "lobby-dev"]`). |
 
-Run `/xalifriendsv reload` on Velocity after editing the master language file to push changes to all online Paper servers.
+Run `/xalifriendsv reload` on Velocity after editing `config.yml` or the master language file to push changes to all online Paper servers.
 
 ## Language Files (`language/<lang>.yml`)
 
-Messages support legacy `&` codes, hex colors (`&#RRGGBB`, `&x&R&R&G&G&B&B`), named colors (`{#gold}`), CMI gradients (`{#15803D>}text{#4ADE80<}`), and MiniMessage tags (such as `<click:run_command:"/friend accept {player}">&a&l[ACCEPT]</click>`). Multi-line entries use YAML literal blocks (`|-`).
+Messages support legacy `&` color codes, hex colors (`&#RRGGBB`, `&x&R&R&G&G&B&B`), named colors (`{#gold}`), CMI gradients (`{#15803D>}text{#4ADE80<}`), and MiniMessage tags (like clickable `[ACCEPT]` buttons). Multi-line messages use YAML literal blocks (`|-`).
 
-Structured message entries:
+Some messages use structured blocks:
 
-- **`Recipient`** (`to-sender` / `to-target`; set either to `null` to suppress that side): `friend.request`, `friend.accepted`, `friend.denied`, `friend.removed`.
-- **`State`** (`true` / `false`; set either to `null` to suppress that state): `friend.favorite`, `friend.toggle-invites`, `friend.toggle-notifications`, `friend.toggle-last-seen`, `friend.toggle-jump`, `friend.toggle-server`, `friend.toggle-alert`, `notifications.presence`, `words.toggle`.
-- **`StringList`** (`header`, `element`, optional `footer`): `friend.list`, `friend.requests`.
+- **Two-sided messages** (`to-sender` and `to-target`; set either to `null` to hide that side): `friend.request`, `friend.accepted`, `friend.denied`, `friend.removed`.
+- **On/off pair messages** (`true` and `false`; set either to `null` to hide that state): `friend.favorite`, `friend.toggle-invites`, `friend.toggle-notifications`, `friend.toggle-last-seen`, `friend.toggle-jump`, `friend.toggle-server`, `friend.toggle-alert`, `notifications.presence`, `words.toggle`.
+- **Paged list messages** (`header`, `element`, optional `footer`): `friend.list`, `friend.requests`.
+
+Here is a short example customizing a few messages:
+
+**File:** `plugins/XaliFriends/language/en-us.yml`
+```yaml
+friend:
+  request:
+    to-sender: "&aSent a friend request to &f{player}&a!"
+    to-target: |-
+      &a{player} &7wants to be your friend!
+        <click:run_command:"/friend accept {player}">&a&l[ACCEPT]</click> <click:run_command:"/friend deny {player}">&c&l[DENY]</click>
+  friend-limit: "&cYou hit your cap of &f{limit|number} &c{limit|plural:friend,friends}."
+
+notifications:
+  presence:
+    true: "&8[&a+&8] &f{player} &7is now online."
+    false: "&8[&c-&8] &f{player} &7went offline."
+```
 
 > [!IMPORTANT]
-> Releases up to 0.6 used positional placeholders (`{0}`, `{1}`) and separate `online-friends-one` / `waiting-requests-one` keys. Current releases use named placeholders (`{player}`, `{count|number}`, `{count|plural:friend,friends}`). See [Placeholders](Placeholders#internal-message-placeholders).
+> Version `0.6` and older used numbered placeholders (`{0}`, `{1}`) and separate `online-friends-one` / `waiting-requests-one` keys. Current releases use named placeholders (`{player}`, `{count|number}`, `{count|plural:friend,friends}`). See [Placeholders](Placeholders#internal-message-placeholders).

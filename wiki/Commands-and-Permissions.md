@@ -1,6 +1,6 @@
 # Commands and Permissions
 
-Player and server-admin commands are registered under `/xalifriends` on Paper/Folia, and proxy reload commands under `/xalifriendsv` on Velocity.
+Player and server-admin commands run under `/xalifriends` on Paper and Folia. Proxy reload commands run under `/xalifriendsv` on Velocity.
 
 ## Common Command Examples
 
@@ -10,6 +10,9 @@ Player and server-admin commands are registered under `/xalifriends` on Paper/Fo
 # Open the friends GUI menu
 /friend
 
+# View your friends list in chat
+/friend list
+
 # Send a friend request (by username or UUID, online or offline)
 /friend add Steve
 
@@ -17,20 +20,35 @@ Player and server-admin commands are registered under `/xalifriends` on Paper/Fo
 /friend accept Steve
 /friend deny all
 
-# Mark a friend as favorite so they sort first
+# Mark a friend as a favorite so they appear first
 /friend favorite Steve true
 
-# Set or clear a status line
+# Set or clear your status line
 /friend status Building at spawn
 /friend removestatus
 
 # Jump to a friend's server behind Velocity
 /friend jump Steve
 
-# Change privacy settings (accepts canonical keys and shorthands)
+# Change privacy settings (supports full names and shorthands)
 /friend toggle messages friends
 /friend toggle invites off
 /friend toggle jump
+```
+
+**What you see in-game:**
+
+```text
+> /friend add Steve
+Friend request sent to Steve.
+
+> /friend favorite Steve true
+Added Steve to your favorites.
+
+> /friend list
+XALIFRIENDS > Friends (Page 1/1)
+★ Steve - Online on Survival
+- Alex - Last seen: 2026-04-12 18:40:12
 ```
 
 ### Admin Commands
@@ -39,11 +57,11 @@ Player and server-admin commands are registered under `/xalifriends` on Paper/Fo
 # Reload config.yml, local language files, hooks, and locked settings
 /friend admin reload
 
-# Reset all shipped menus to Nexo or Vanilla style (backs up replaced files as .conf.bak)
+# Reset all default menus to Nexo or Vanilla style (backs up old files as .conf.bak)
 /friend admin menus reset nexo
 /friend admin menus reset vanilla
 
-# Reset a single shipped menu
+# Reset a single default menu
 /friend admin menus reset profile
 
 # Download, verify, and unpack configured GUI resource packs
@@ -55,62 +73,62 @@ Player and server-admin commands are registered under `/xalifriends` on Paper/Fo
 
 ## Paper / Folia Commands
 
-**Primary command:** `/xalifriends`
-**Aliases:** `/friends`, `/xfriends`, `/friend`, `/xfriend`, `/f` *(identical; XaliFriends claims these labels even if another plugin registered them first)*.
+**Main command:** `/xalifriends`
+**Aliases:** `/friends`, `/xfriends`, `/friend`, `/xfriend`, `/f` *(all work the same way; XaliFriends takes priority on these labels even if another plugin registered them first)*.
 
-Player arguments accept either a **username or UUID**, including offline players resolved by their last known username.
+Player arguments accept either a **username or UUID**, including offline players found by their last known username.
 
 ### Player Subcommands
 
 | Command | Behavior | Permission |
 |---|---|---|
-| `/friend` | Opens `gui.menu` in XaliMenu, or prints help when menus are disabled or invoked from console. | `xalifriends.friend` |
-| `/friend help` | Prints command help (includes admin commands when permitted). | `xalifriends.friend` (or admin) |
-| `/friend menu` | Opens the friends GUI menu directly. | `xalifriends.friend` |
+| `/friend` | Opens `gui.menu` in XaliMenu. Shows a menu-unavailable message if `gui.enabled: true` and XaliMenu is missing (or the menu is not loaded), or prints help if `gui.enabled: false` or run from console. | `xalifriends.friend` |
+| `/friend help` | Prints command help (includes admin commands if you have permission). | `xalifriends.friend` (or admin) |
+| `/friend menu` | Opens the friends GUI menu (same behavior as `/friend`: prints help when `gui.enabled: false`, or a menu-unavailable message if XaliMenu is missing). | `xalifriends.friend` |
 | `/friend add <player>` | Sends a friend request (requires the target's `invites` setting enabled). | `xalifriends.friend` |
 | `/friend accept <player\|all>` | Accepts one pending request or all pending requests (`all`). | `xalifriends.friend` |
 | `/friend deny <player\|all>` | Denies one pending request or all pending requests (`all`). | `xalifriends.friend` |
 | `/friend remove <player>` | Removes a friend. | `xalifriends.friend` |
-| `/friend favorite <player> [true\|false]` | Toggles or explicitly sets favorite status (`true`/`false`/`on`/`off`/`yes`/`no`/`enable`/`enabled`/`disable`/`disabled`). Favorites sort first. | `xalifriends.friend` |
+| `/friend favorite <player> [true\|false]` | Toggles or sets favorite status (`true`/`false`/`on`/`off`/`yes`/`no`/`enable`/`enabled`/`disable`/`disabled`). Favorites appear at the top of your list. | `xalifriends.friend` |
 | `/friend list [page]` | Prints a paged friends list in chat. | `xalifriends.friend` |
 | `/friend requests [page]` | Prints paged incoming requests in chat. | `xalifriends.friend` |
-| `/friend status [text]` | Sets a plain-text status (max 64 characters). Without `<text>`, prints a clickable hint. | `xalifriends.friend` |
-| `/friend removestatus` | Clears the current status. | `xalifriends.friend` |
-| `/friend jump <friend>` | Transfers to a friend's Velocity server (requires `proxy.jump: true` and the friend's `jump` setting enabled). | `xalifriends.friend` and `xalifriends.jump` |
-| `/friend toggle [setting] [value]` | Toggles, cycles, or sets one of the 7 personal settings. Without arguments, prints usage. | `xalifriends.friend` and `xalifriends.toggle.<setting>` |
+| `/friend status [text]` | Sets a plain-text status (up to 64 characters). Without `<text>`, shows a clickable hint. | `xalifriends.friend` |
+| `/friend removestatus` | Clears your status line. | `xalifriends.friend` |
+| `/friend jump <friend>` | Sends you to a friend's Velocity server (requires `proxy.jump: true`, the friend's `jump` setting enabled, and the server not blocked in Velocity's `blocked-servers`). | `xalifriends.friend` and `xalifriends.jump` |
+| `/friend toggle [setting] [value]` | Toggles, cycles, or sets one of the 7 personal settings. Without arguments, shows usage. | `xalifriends.friend` and `xalifriends.toggle.<setting>` |
 
 ### Toggleable Settings and Shorthands
 
-Canonical keys and shorthands work in `/friend toggle`, XaliMenu actions/conditions, placeholders, and incoming webhooks:
+Full setting names and shorthands work in `/friend toggle`, XaliMenu actions and conditions, placeholders, and incoming webhooks:
 
-| Canonical Key | Shorthands | Accepted Values | Effect |
+| Setting Name | Shorthands | Accepted Values | Effect |
 |---|---|---|---|
 | `invites` | `invs`, `inv` | `true`/`false`, `on`/`off`, `yes`/`no`, `enable`/`enabled`, `disable`/`disabled` | Allow incoming friend requests. |
-| `notifications` | `notifs`, `notify` | Boolean values above | Receive friend join/leave alerts. |
-| `messages` | `msgs`, `msg` | `none`/`nobody`/`noone`/`disabled`/`off`/`false`, `friends`/`friend`/`friends_only`/`friends-only`, `all`/`everyone`/`enabled`/`on`/`true` *(omitting a value cycles `nobody` → `friends` → `everyone`)* | Control private messages through XaliChat. |
-| `lastseen` | *(none)* | Boolean values above | Show last-seen timestamp to friends. |
-| `jump` | *(none)* | Boolean values above | Allow friends to `/friend jump` to this server. |
-| `server` | *(none)* | Boolean values above | Show current Velocity server to friends. |
-| `alert` | `alerts` | Boolean values above | Send join/leave alerts to friends on connect/disconnect. |
+| `notifications` | `notifs`, `notify` | Same on/off values above | Receive friend join/leave alerts. |
+| `messages` | `msgs`, `msg` | `none`/`nobody`/`noone`/`disabled`/`off`/`false`, `friends`/`friend`/`friends_only`/`friends-only`, `all`/`everyone`/`enabled`/`on`/`true` *(leaving value blank cycles `nobody` -> `friends` -> `everyone`)* | Control private messages through XaliChat. |
+| `lastseen` | *(none)* | Same on/off values above | Show your last-seen date to friends. |
+| `jump` | *(none)* | Same on/off values above | Let friends `/friend jump` to your server. |
+| `server` | *(none)* | Same on/off values above | Show your current Velocity server to friends. |
+| `alert` | `alerts` | Same on/off values above | Send join/leave alerts to your friends when you connect or disconnect. |
 
 ### Paper Admin Subcommands
 
 | Command | Behavior | Permission |
 |---|---|---|
 | `/friend admin` | Prints admin command help. | `xalifriends.reload` or `xalifriends.pack` |
-| `/friend admin reload` | Reloads `config.yml`, local language files, proxy/Redis/webhook hooks, and locked settings for online players. Preserves active config on YAML parse error. | `xalifriends.reload` |
-| `/friend admin menus reset [auto\|vanilla\|nexo] [menu]` | Writes default menus (all or one) into `plugins/XaliFriends/menus/`, backs up replaced files as `<name>.conf.bak`, and reloads the folder in XaliMenu. | `xalifriends.reload` |
-| `/friend admin pack update` | Downloads, verifies (SHA-256), and unpacks configured GUI resource packs into Nexo or ItemsAdder off-thread. | `xalifriends.pack` |
+| `/friend admin reload` | Reloads `config.yml`, local language files, proxy/Redis/webhook hooks, and locked settings for online players. Keeps active settings if YAML has a syntax error. | `xalifriends.reload` |
+| `/friend admin menus reset [auto\|vanilla\|nexo] [menu]` | Restores default menus (all or one) into `plugins/XaliFriends/menus/`, backs up old files as `<name>.conf.bak`, and reloads them in XaliMenu. | `xalifriends.reload` |
+| `/friend admin pack update` | Downloads, verifies (SHA-256), and unpacks configured GUI resource packs into Nexo or ItemsAdder. | `xalifriends.pack` |
 
 ## Velocity Commands
 
-**Primary command:** `/xalifriendsv`
+**Main command:** `/xalifriendsv`
 **Aliases:** `/friendsv`, `/xfriendsv`
 
 | Command | Behavior | Permission |
 |---|---|---|
 | `/xalifriendsv` | Prints proxy relay and `sync-messages` status. | `xalifriendsv.reload` |
-| `/xalifriendsv reload` | Reloads Velocity's `config.yml` and master `language/<language>.yml`, pushing updates immediately to online Paper servers. | `xalifriendsv.reload` |
+| `/xalifriendsv reload` | Reloads Velocity's `config.yml` (including `blocked-servers`) and master `language/<language>.yml`, pushing language updates to all online Paper servers. | `xalifriendsv.reload` |
 
 ## Permissions
 
@@ -127,32 +145,35 @@ Canonical keys and shorthands work in `/friend toggle`, XaliMenu actions/conditi
 | `xalifriends.toggle.jump` | `true` | Allows changing `jump`. |
 | `xalifriends.toggle.server` | `true` | Allows changing `server`. |
 | `xalifriends.toggle.alert` | `true` | Allows changing `alert`. |
-| `xalifriends.alert.silent` | `false` | Suppresses join/leave alerts to this player's friends (checked on Paper and Velocity) while keeping the player visible in lists, menus, and `/friend jump`. |
-| `xalifriends.vanish.bypass` | `op` | Allows seeing vanished friends when no vanish plugin's layered permission applies (checked on Paper and Velocity). |
-| `xalifriends.group.<group>` | *(none)* | Grants the friend cap under `friends.limit.groups.<group>` when `friends.limit.enabled: true`. Highest matching group plus `default-group` wins. |
-| `xalifriends.reload` | `op` | Allows `/friend admin reload` and `/friend admin menus reset`. |
-| `xalifriends.pack` | `op` | Allows `/friend admin pack update`. |
+| `xalifriends.alert.silent` | `false` | Hides join/leave alerts to this player's friends (checked on Paper and Velocity) while keeping the player visible in lists, menus, and `/friend jump`. |
+| `xalifriends.vanish.bypass` | `op` | Lets this player see vanished friends when no vanish plugin's level permission applies (checked on Paper and Velocity). |
+| `xalifriends.group.<group>` | *(none)* | Grants the friend limit under `friends.limit.groups.<group>` when `friends.limit.enabled: true`. Highest matching group plus `default-group` wins. |
+| `xalifriends.reload` | `op` *(unregistered)* | Allows `/friend admin reload` and `/friend admin menus reset`. |
+| `xalifriends.pack` | `op` *(unregistered)* | Allows `/friend admin pack update`. |
+
+*(Note: `xalifriends.reload` and `xalifriends.pack` are not registered upfront in Bukkit's permission list, so they may not appear in some permission browsers, but they still default to `op` automatically.)*
 
 ### Velocity Permissions
 
 | Permission | Effect |
 |---|---|
 | `xalifriendsv.reload` | Allows `/xalifriendsv` and `/xalifriendsv reload`. |
+| `xalifriends.jump.bypass` | Allows `/friend jump` into servers listed under `blocked-servers` in Velocity's `config.yml`. |
 | `xalifriends.alert.silent` | Suppresses network-wide join/leave alerts for this player on Velocity. |
-| `xalifriends.vanish.bypass` | Allows seeing server-vanished friends on Velocity (alongside PremiumVanish's `pv.see` / `pv.see.level<n>`). |
+| `xalifriends.vanish.bypass` | Lets this player see server-vanished friends on Velocity (alongside PremiumVanish's `pv.see` / `pv.see.level<n>`). |
 
 > [!TIP]
-> **Locked settings:** Negating `xalifriends.toggle.<setting>` resets that setting to its `defaults` value in `config.yml` (on join, reload, cache refresh, toggle attempt, or menu/placeholder evaluation), blocks `/friend toggle`, hides it from tab-completion, and shows a non-clickable locked icon in the shipped settings menus.
+> **Locked settings:** Negating `xalifriends.toggle.<setting>` locks that setting to its `defaults` value in `config.yml`. It also blocks `/friend toggle`, hides the setting from tab-completion, and shows a gray locked icon in the default settings menus.
 
 ## Quick LuckPerms Setup
 
-Player commands and toggles default to `true` on Paper. Use these commands to configure rank friend limits, optional locked settings, and staff permissions:
+Player commands and toggles default to `true` on Paper. Use these commands to assign rank friend limits, optional locked settings, and staff permissions:
 
 ```text
 # Default players (player commands and toggles are already true by default)
 /lp group default permission set xalifriends.friend true
 /lp group default permission set xalifriends.jump true
-# Optional: lock 'server' to the config.yml default for default players
+# Optional: lock "server" visibility to your config.yml default for regular players
 # /lp group default permission set xalifriends.toggle.server false
 
 # VIP / donor friend limits (requires friends.limit.enabled: true in config.yml)
@@ -170,5 +191,6 @@ Player commands and toggles default to `true` on Paper. Use these commands to co
 # Velocity proxy (when running LuckPerms on Velocity)
 /lpv group moderator permission set xalifriends.vanish.bypass true
 /lpv group moderator permission set xalifriends.alert.silent true
+/lpv group moderator permission set xalifriends.jump.bypass true
 /lpv group admin permission set xalifriendsv.reload true
 ```

@@ -1,43 +1,57 @@
 # Network and Migration
 
-XaliFriends connects Paper/Folia servers behind Velocity using signed plugin messages and optional Redis pub/sub, and includes an automatic one-time migration from **FriendSystem 4.9.8**.
+XaliFriends links Paper and Folia servers behind Velocity with signed plugin messages and optional Redis sync, and automatically imports data from **FriendSystem 4.9.8**.
 
 ## Velocity Proxy Architecture
 
-Install `xali-friends-<version>-velocity.jar` on Velocity and `xali-friends-<version>-paper.jar` on each Paper/Folia backend sharing the same MariaDB or MySQL database.
+Install `xali-friends-<version>-velocity.jar` on Velocity and `xali-friends-<version>-paper.jar` on every Paper or Folia backend sharing the same MariaDB or MySQL database.
 
 ### Signed Plugin Messaging (`xalifriends:main`)
 
-- Paper servers own database access and friendship data; Velocity tracks player locations and relays cross-server events.
-- Every frame on `xalifriends:main` is signed with **HMAC-SHA256** (max 32,000 bytes) using Velocity's modern forwarding secret and a UTC timestamp.
-- Frames older than 60 seconds, unsigned frames, mismatched secrets, or client-injected frames are dropped.
+- Paper servers read and write the database; Velocity tracks which server each player is on and relays live events between servers.
+- Every message on `xalifriends:main` is signed with **HMAC-SHA256** using Velocity's modern forwarding secret and a timestamp.
+- Messages older than 60 seconds, unsigned messages, wrong secrets, or client-spoofed messages are automatically dropped.
 - Velocity reads the secret from `VELOCITY_FORWARDING_SECRET` or `forwarding-secret-file` in `velocity.toml`. Paper reads it from `proxies.velocity.secret` in `config/paper-global.yml` (see [Velocity Forwarding Secret](Installation#velocity-forwarding-secret)).
-- Backend servers check friendship and permission rules; Velocity verifies that the named actor is connected to the sending server.
+- Backend servers enforce friendships and permissions; Velocity verifies that the named player is actually connected to the sending server.
 
-### Cross-Server Capabilities
+### Cross-Server Features
 
-| Capability | How It Works |
+| Feature | How It Works |
 |---|---|
-| **Online status & server names** | Velocity sends a chunked `Locations` snapshot when the first player joins an empty backend, followed by `Joined`/`Moved`/`Left` deltas. Friends see `Online on <server>` (via `proxy.server-names`) unless `server` is hidden. |
-| **Single join/leave alerts** | Friends receive one join alert on network login and one leave alert on full disconnect—not on server switches. |
-| **Cross-server `/friend jump`** | Backend checks friendship, target `jump` toggle, `proxy.jump`, and `xalifriends.jump`; Velocity re-checks vanish and replies `OFFLINE`, `SAME_SERVER`, `SENT`, or `UNAVAILABLE`. |
-| **Instant requests & removals** | Requests, accepts, denies, and removals relay immediately to the target's server, refreshing caches, notifying via chat/XaliStaff, and firing `xalifriends:request`. |
-| **Friends-only PMs** | With XaliChat installed, each server checks its local friend cache before delivering a PM regardless of which server the sender is on. |
-| **Cross-server vanish** | With **PremiumVanish** on Velocity, layered levels (`pv.see.level<n>` ≥ `pv.use.level<n>`) apply to lists, alerts, and `/friend jump`. Paper also forwards local vanish toggles (`Vanished`). |
-| **Master language file** | With `sync-messages: true` on Velocity and `proxy.sync-messages: true` on Paper, Velocity pushes gzipped `language/<lang>.yml` on join and `/xalifriendsv reload` into `proxy-messages.yml`. |
+| **Online status and server names** | Velocity keeps every server up to date on who is online and where. Friends see `Online on <server>` (using `proxy.server-names`) unless the player hides their `server` setting. |
+| **Single join/leave alerts** | Friends see one join alert when you connect to the network and one leave alert when you disconnect — not every time you switch servers. |
+| **Cross-server `/friend jump`** | Paper checks friendship, the friend's `jump` toggle, `proxy.jump`, and `xalifriends.jump`. Velocity then checks vanish and `blocked-servers` (bypassable with `xalifriends.jump.bypass`) before moving the player. |
+| **Instant requests and removals** | Friend requests, accepts, denies, and removals reach the other player's server right away, refreshing caches, sending chat/XaliStaff alerts, and triggering `xalifriends:request` menus. |
+| **Friends-only private messages** | With [XaliChat](https://wiki.xalitoria.com/xali-chat/), each server checks its friend cache before delivering a private message from any server. |
+| **Cross-server vanish** | With **PremiumVanish** on Velocity, layered vanish levels (`pv.see.level<n>` >= `pv.use.level<n>`) apply to friends lists, join/leave alerts, and `/friend jump`. Local vanish toggles on Paper sync across the network too. |
+| **Master language file** | With `sync-messages: true` on Velocity and `proxy.sync-messages: true` on Paper, Velocity sends its `language/<lang>.yml` to every backend that has at least 1 connected player (debounced by `5` seconds per server on join, and on `/xalifriendsv reload`). Compressed files over `31,936` bytes are rejected. |
 
-**File:** `plugins/xalifriends/config.yml`
+**File:** `plugins/xalifriends/config.yml` *(Velocity proxy)*
 ```yaml
-language: en-us
+# Share Velocity's language file with every Paper server
 sync-messages: true
+language: en-us
+# Servers that /friend jump refuses unless the player has xalifriends.jump.bypass
+blocked-servers:
+  - staff
+  - lobby-dev
 ```
 
+**What you see in-game when jumping to a friend on another server:**
+
+```text
+> /friend jump Alex
+Jumping to Alex on Survival...
+```
+
+*(If Alex is on a server listed in `blocked-servers` and you lack `xalifriends.jump.bypass`, XaliFriends replies: `Could not connect you to Alex's server.` The message `Jumping to friends is not available on this server.` is only sent locally on Paper when `proxy.jump: false` or the proxy link is inactive.)*
+
 > [!NOTE]
-> Without the Velocity plugin (or with `proxy.enabled: false`), Paper tracks local players only (plus XaliChat's `NetworkPlayers` list if installed). Server names, cross-server join/leave alerts, and `/friend jump` require the Velocity jar.
+> Without the Velocity plugin (or when `proxy.enabled: false`), Paper only sees local players (plus XaliChat's network player list if installed). Server names, cross-server join/leave alerts, and `/friend jump` need the Velocity jar.
 
 ## Optional Redis Sync
 
-Enable `redis.enable: true` in `plugins/XaliFriends/config.yml` (see [Redis Sync](Configuration#redis-sync-redis)) to sync caches and language files even across empty servers:
+Turn on `redis.enable: true` in `plugins/XaliFriends/config.yml` (see [Redis Sync](Configuration#redis-sync-redis)) to keep caches and language files in sync even when a server has no online players:
 
 **File:** `plugins/XaliFriends/config.yml`
 ```yaml
@@ -49,80 +63,90 @@ redis:
   prefix: "xalifriends"
 ```
 
-- **Cache invalidation (`<prefix>:events`)** — Every add, accept, deny, remove, favorite, setting toggle, or status change publishes a `RedisFriendEvent` so other backends refresh immediately instead of waiting for `cache.refresh-seconds`. When Velocity is active, Velocity handles alerts so players never get duplicates.
-- **Shared language files (`<prefix>:messages`)** — Uses versioned Redis hashes (newest save wins) so locale edits sync across all servers with matching `language` and `proxy.sync-messages: true`.
+- **Instant cache refresh (`<prefix>:events`)** — Any add, accept, deny, remove, favorite, setting toggle, or status update notifies other servers right away instead of waiting for `cache.refresh-seconds`. When Velocity is running too, Velocity handles alerts so players never get duplicate messages.
+- **Shared language files (`<prefix>:messages`)** — Published by Paper on startup or reload (not by Velocity) using key `<prefix>:messages` and channel `<prefix>:messages:changed`. Syncs the newest saved language file across servers that share the same `language` and have `proxy.sync-messages: true`.
 
 ## Migrating from FriendSystem
 
-XaliFriends performs an automatic, one-time migration from **FriendSystem 4.9.8** on startup.
+XaliFriends automatically migrates **FriendSystem 4.9.8** data once on startup (when **all three** legacy tables — `player`, `friend`, and `request` — exist).
 
-### Schema Changes
+### What Changes During Migration
 
-XaliFriends creates four prefixed tables (`<prefix>player`, `<prefix>friend`, `<prefix>request`, `<prefix>meta`):
+XaliFriends copies your old data into four clean prefixed tables (`<prefix>player`, `<prefix>friend`, `<prefix>request`, `<prefix>meta`):
 
-- **Binary UUIDs:** 16-byte binary UUIDs replace 36-character strings in all tables and indexes.
-- **Single-row friendships:** Each friendship uses one row (`low_uuid`, `high_uuid`) with independent favorite flags for both sides.
-- **UTC epoch timestamps:** All timestamps are stored as UTC milliseconds since the epoch.
-- **Indexed lowercase names:** Offline username lookups use an indexed lowercase column.
-- **Foreign keys:** `ON DELETE CASCADE` is enforced on SQLite, MariaDB, and MySQL.
-- **Legacy field mapping:** Reads `isFavourite` (British spelling) and preserves `invites`, `notifies`, `msgs` (`0`/`1`/`2`), `jump`, `showLastSeen`, `showServer`, `lastSeen`, and `status`. Drops `partyInvites` because XaliFriends has no party system.
+- **Compact storage and faster lookups:** Stores UUIDs compactly, indexes offline usernames for fast lookups, and keeps one clean row per friendship with independent favorite stars for both players.
+- **UTC timestamps:** Converts all dates and timestamps cleanly to UTC.
+- **Automatic cleanup:** Keeps related friendship and request rows consistent automatically when records are deleted.
+- **Legacy field mapping:** Reads `isFavourite` (British spelling) and carries over `invites`, `notifies`, `msgs` (`0`/`1`/`2`), `jump`, `showLastSeen`, `showServer`, `lastSeen`, and `status`. Drops `partyInvites` because XaliFriends has no party system.
 
 ### Step-by-Step Migration
 
 > [!WARNING]
-> **Back up the database before starting XaliFriends.** Once copying succeeds, XaliFriends **drops the legacy `player`, `friend`, and `request` tables**. If copying fails partway, nothing is dropped and XaliFriends disables itself safely.
+> **Back up your database before starting XaliFriends.** Once copying succeeds, XaliFriends **drops the legacy `player`, `friend`, and `request` tables** (including when importing from a separate `legacy-sqlite-file`). If an error happens partway through, nothing is dropped and XaliFriends disables itself safely.
 
-1. Stop the server(s) and remove the old FriendSystem jar(s) from Paper and Velocity.
-2. Back up the database:
-   ```console
-   user $ mysqldump -u root -p friends > friends-backup.sql
-   ```
-   *(For SQLite, copy the legacy `.db` file to a safe backup location.)*
-3. Install XaliFriends and configure `database` and `migration`:
+1. Stop your server(s) and remove the old FriendSystem jar(s) from Paper and Velocity.
+2. Back up your database:
 
-   **Same MariaDB/MySQL database** (`migration.legacy-prefix` must differ from `database.table-prefix`):
-
-   **File:** `plugins/XaliFriends/config.yml`
-   ```yaml
-   database:
-     type: mariadb
-     table-prefix: xalifriends_
-     mysql:
-       host: 127.0.0.1
-       port: 3306
-       database: friends
-       username: xalifriends
-       password: "strong-password"
-
-   migration:
-     enabled: true
-     legacy-prefix: ""
-     legacy-time-zone: "Europe/Berlin"   # Set only if legacy MySQL DATETIME values used a different zone than the server JVM
-     batch-size: 1000
+   ```bash
+   mysqldump -u root -p friends > friends-backup.sql
    ```
 
-   **Separate legacy SQLite file** (copy the file into `plugins/XaliFriends/` or specify an absolute path; SQLite timestamps are read as UTC):
+   *(For SQLite, copy your old `.db` file to a safe backup folder.)*
 
-   **File:** `plugins/XaliFriends/config.yml`
-   ```yaml
-   migration:
-     enabled: true
-     legacy-prefix: ""
-     legacy-sqlite-file: "friendsystem.db"
-     batch-size: 1000
-   ```
+3. Install XaliFriends and configure `database` and `migration` in `plugins/XaliFriends/config.yml` (set `migration.enabled: false` if you want to skip migration):
 
-   *(Set `migration.enabled: false` to skip migration.)*
+### MariaDB / MySQL
 
-4. Start the server(s). Migration runs during plugin enable.
+Use this when the legacy tables live in the same MariaDB or MySQL database (`migration.legacy-prefix` must differ from `database.table-prefix`):
 
-### Multi-Server Locking and Idempotency
+**File:** `plugins/XaliFriends/config.yml`
+```yaml
+database:
+  type: mariadb
+  table-prefix: xalifriends_
+  mysql:
+    host: 127.0.0.1
+    port: 3306
+    database: friends
+    username: xalifriends
+    password: "strong-password"
 
-- **Concurrent startups:** When multiple servers sharing a MariaDB/MySQL database start together, the first server inserts `running:<timestamp>` into `xalifriends_meta` and migrates while others wait. Locks older than 10 minutes are taken over automatically.
-- **Corrupt rows:** Invalid UUIDs, self-friendships, and rows pointing to missing `player` records are skipped and counted in the startup log.
-- **One-sided friendships:** Legacy friendships missing one of their two rows are still imported cleanly.
-- **Drop and record:** After copying completes, legacy `player`, `friend`, and `request` tables are dropped (inside the legacy file when using `legacy-sqlite-file`, leaving an empty `.db` file). Completion and counts are written to `xalifriends_meta` (`done:<timestamp>` and `migration_report`).
-- **Verification:** Confirm the following line in the startup log and test `/friend list` in game:
-  ```text
-  Migrated the original FriendSystem's data and dropped its tables: <N> players, <N> friendships, <N> requests; <N> rows skipped
-  ```
+migration:
+  enabled: true
+  legacy-prefix: ""
+  # Set only if legacy MySQL dates used a different time zone than your server
+  legacy-time-zone: "Europe/Berlin"
+  batch-size: 1000
+```
+
+### SQLite
+
+Copy your old FriendSystem SQLite file into `plugins/XaliFriends/` (or use an absolute path). `migration.legacy-prefix` must still differ from `database.table-prefix`, even for a separate SQLite file. SQLite timestamps are always treated as UTC, and the legacy tables are dropped from that file once migration finishes:
+
+**File:** `plugins/XaliFriends/config.yml`
+```yaml
+database:
+  type: sqlite
+  table-prefix: xalifriends_
+  sqlite:
+    filename: xalifriends.db
+
+migration:
+  enabled: true
+  legacy-prefix: ""
+  legacy-sqlite-file: "friendsystem.db"
+  batch-size: 1000
+```
+
+### Starting Up and Verifying Migration
+
+Start your server(s). Migration runs automatically during startup and is safe across multi-server setups:
+
+- **Multi-server lock:** If several servers sharing MariaDB or MySQL boot at once, the first server runs the migration while the others wait cleanly. Stale locks older than 10 minutes are cleared automatically if a server crashed mid-import.
+- **Bad rows handled safely:** Broken UUIDs, self-friendships, and rows referencing missing players are skipped and counted in the startup log. One-sided legacy friendships are still imported cleanly.
+- **One-time completion:** Migration only triggers when all three legacy tables (`player`, `friend`, and `request`) exist. Once copying succeeds, those tables are dropped (including from `legacy-sqlite-file`) and XaliFriends records completion so future restarts skip migration.
+- **Check the startup log** and run `/friend list` in-game to confirm everything came through:
+
+```text
+Migrated the original FriendSystem's data and dropped its tables: 1420 players, 3810 friendships, 94 requests; 3 rows skipped
+```
