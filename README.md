@@ -638,3 +638,7 @@ commands in `commands`, the GUIs (`gui`, `config/GuiConfig`) in the Spigot jar, 
 ## External resources
 
 - [PlaceholderAPI](https://wiki.placeholderapi.com/) — the placeholders
+
+## License
+
+Copyright (C) 2026 Xalitoria. Licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`), see [`LICENSE`](LICENSE). The `api` module is licensed under the **GNU Lesser General Public License v3.0 or later** (`LGPL-3.0-or-later`), see [`api/LICENSE`](api/LICENSE).
