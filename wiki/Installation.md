@@ -16,13 +16,13 @@ XaliFriends runs standalone with no required plugins; all `/friend` chat command
 
 | Plugin | Load Order | Function |
 |---|---|---|
-| **XaliMenu** (0.8.0+; 0.10.0+ for web editor) | Before XaliFriends | Provides `xalifriends:*` menus, catalogs, conditions, actions, completers, and the `xalifriends:request` activator. Without it, `/friend` prints command help. |
-| **PlaceholderAPI** | Before XaliFriends | Registers the `%xfriends_...%` expansion used by XaliMenu, scoreboards, and ConditionalEvents. Required alongside XaliMenu for GUI menus. |
-| **XaliChat** | Before XaliFriends | Enforces each player's `messages` privacy setting (`everyone`, `friends`, or `nobody`) via `PrivateMessageGate`, and supplies network online status when running without the Velocity jar. |
+| **[XaliMenu](https://wiki.xalitoria.com/xali-menu/)** (0.8.0+; 0.10.0+ for web editor) | Before XaliFriends | Provides `xalifriends:*` menus, catalogs, conditions, actions, completers, and the `xalifriends:request` activator. Without it, `/friend` prints command help. |
+| **[PlaceholderAPI](https://hangar.papermc.io/HelpChat/PlaceholderAPI)** | Before XaliFriends | Registers the `%xfriends_...%` expansion used by XaliMenu, scoreboards, and ConditionalEvents. Required alongside XaliMenu for GUI menus. |
+| **[XaliChat](https://wiki.xalitoria.com/xali-chat/)** | Before XaliFriends | Enforces each player's `messages` privacy setting (`everyone`, `friends`, or `nobody`) via `PrivateMessageGate`, and supplies network online status when running without the Velocity jar. |
 | **XaliStaff** | Before XaliFriends | Declares the `friends` channel and routes join/leave and request alerts to XaliStaff client mod users. |
-| **PremiumVanish** / **SuperVanish** | Before XaliFriends | Hides vanished staff from friends lists, join/leave alerts, tab-completion, and `/friend jump`. PremiumVanish also hooks on Velocity for layered cross-server vanish checks. |
-| **ConditionalEvents** | Any | Listens to or cancels any of the 9 Bukkit events in `net.xalitoria.friends.event.*`. |
-| **Nexo** / **ItemsAdder** | Before XaliFriends | Target plugin for automatic GUI [resource pack](Menus-and-Resource-Packs#resource-packs) installation (`packs.handler`). |
+| **[PremiumVanish](https://www.spigotmc.org/resources/premiumvanish-stay-hidden-bungee-velocity-support.14404/)** / **[SuperVanish](https://www.spigotmc.org/resources/supervanish-be-invisible.1331/)** | Before XaliFriends | Hides vanished staff from friends lists, join/leave alerts, tab-completion, and `/friend jump`. PremiumVanish also hooks on Velocity for layered cross-server vanish checks. |
+| **[ConditionalEvents](https://www.spigotmc.org/resources/conditionalevents-custom-actions-for-specific-events.82271/)** | Any | Listens to or cancels any of the 9 Bukkit events in `net.xalitoria.friends.event.*`. |
+| **[Nexo](https://polymart.org/product/6901/nexo)** / **[ItemsAdder](https://www.spigotmc.org/resources/itemsadder.73355/)** | Before XaliFriends | Target plugin for automatic GUI [resource pack](Menus-and-Resource-Packs#resource-packs) installation (`packs.handler`). |
 
 ## Installing the Jars
 

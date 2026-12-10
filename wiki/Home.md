@@ -21,8 +21,8 @@
 
 | Component | Target Platform | Notes |
 |---|---|---|
-| `xali-friends-<version>-paper.jar` | Paper / Folia 26.x (`api-version: 26.2`) | Java 25, `folia-supported: true` |
-| `xali-friends-<version>-velocity.jar` | Velocity 4.x | Optional; requires modern player info forwarding |
+| `xali-friends-<version>-paper.jar` | [Paper](https://papermc.io/downloads/paper) / [Folia](https://papermc.io/software/folia) 26.x (`api-version: 26.2`) | Java 25, `folia-supported: true` |
+| `xali-friends-<version>-velocity.jar` | [Velocity](https://papermc.io/downloads/velocity) 4.x | Optional; requires modern player info forwarding |
 | `net.xalitoria.friends:api` | Paper / Folia 26.x | Pure Java/Bukkit API at `https://maven.xali.host/releases` |
 | GUI Resource Packs | Minecraft 26.1 – 26.3 (`pack_format` 84–97) | Published in [xali-friends-resourcepack](https://github.com/Xalitoria/xali-friends-resourcepack) |
 
@@ -69,3 +69,10 @@ proxy:
 | [Network and Migration](Network-and-Migration) | Velocity proxy relay, Redis sync, and migrating from FriendSystem 4.9.8. |
 | [Public API](Public-API) | Gradle/Maven setup, `XaliFriendsApi`, `FriendProfile`, 9 Bukkit events, ConditionalEvents recipes, and Folia thread safety. |
 | [Troubleshooting](Troubleshooting) | Cause-and-fix reference for proxy sync, vanish, menus, resource packs, config errors, and migration issues. |
+
+## External Resources
+
+- **GitHub**: [Xalitoria/xali-friends](https://github.com/Xalitoria/xali-friends) ([Releases](https://github.com/Xalitoria/xali-friends/releases), [Issues](https://github.com/Xalitoria/xali-friends/issues), [License](https://github.com/Xalitoria/xali-friends/blob/main/LICENSE))
+- **GUI Resource Packs**: [Xalitoria/xali-friends-resourcepack](https://github.com/Xalitoria/xali-friends-resourcepack) ([Releases](https://github.com/Xalitoria/xali-friends-resourcepack/releases))
+- **Maven Repository**: [maven.xali.host/releases](https://maven.xali.host/releases) (`net.xalitoria.friends:api`)
+- **Documentation**: [PaperMC Docs](https://docs.papermc.io/paper/), [Velocity Docs](https://docs.papermc.io/velocity/), [PlaceholderAPI Wiki](https://wiki.placeholderapi.com/), [Nexo Docs](https://docs.nexomc.com/), [ItemsAdder Docs](https://itemsadder.devs.beer/), [ConditionalEvents Wiki](https://ajneb97.gitbook.io/conditionalevents/)
