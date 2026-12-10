@@ -103,25 +103,27 @@ If the secret is missing or does not match, Paper falls back to standalone mode 
 
 ## Building from Source
 
-XaliFriends is built inside the multi-repository `xali` Gradle workspace using Gradle 9.9.2 and Java 25.
+XaliFriends builds with the repository Gradle wrapper (Gradle 9.9.2, Kotlin 2.4.21, Java 25):
 
 ```console
-user $ ./gradlew :friends:paper:shadowJar :friends:velocity:shadowJar
+user $ git clone https://github.com/Xalitoria/xali-friends.git
+user $ cd xali-friends
+user $ ./gradlew :paper:shadowJar :velocity:shadowJar
 ```
 
 To also build the GUI resource pack zips and `.sha256` checksums:
 
 ```console
-user $ ./gradlew :friends:resourcepack:zipPacks
+user $ ./gradlew :resourcepack:zipPacks
 ```
 
 Build outputs:
 
 | Artifact | Location |
 |---|---|
-| Paper / Folia plugin jar | `build/libs/friends/xali-friends-<version>-paper.jar` |
-| Velocity plugin jar | `build/libs/friends/xali-friends-<version>-velocity.jar` |
-| Resource pack zips & `.sha256` | `build/libs/friends-packs/` |
+| Paper / Folia plugin jar | `paper/build/libs/xali-friends-<version>-paper.jar` |
+| Velocity plugin jar | `velocity/build/libs/xali-friends-<version>-velocity.jar` |
+| Resource pack zips & `.sha256` | `resourcepack/build/libs/friends-packs/` |
 
 ## Removal
 

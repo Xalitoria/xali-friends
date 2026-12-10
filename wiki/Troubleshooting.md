@@ -68,7 +68,7 @@ Common issues, root causes, and solutions for XaliFriends on Paper, Folia, and V
 ### `/friend admin pack update` returns HTTP 404 or checksum mismatch
 
 - **404 Not Found:** `packs.url` points to a private repository or missing release asset. Point `packs.url` at a public HTTPS URL hosting both `<pack>-<handler>.zip` and `<pack>-<handler>.zip.sha256`.
-- **Checksum mismatch:** The `.zip` and `.sha256` files came from different builds. Rebuild with `./gradlew :friends:resourcepack:zipPacks` and upload both files from the same build.
+- **Checksum mismatch:** The `.zip` and `.sha256` files came from different builds. Rebuild with `./gradlew :resourcepack:zipPacks` and upload both files from the same build.
 - **Bad URL:** `packs.url` must begin with `https://` (plain HTTP is refused).
 
 ### Settings reset back to default automatically or show a gray locked icon
