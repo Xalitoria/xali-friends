@@ -15,13 +15,13 @@ Common issues, causes, and fixes for XaliFriends on Paper, Folia, and Velocity.
 1. Confirm Velocity logs `XaliFriends relay ready on xalifriends:main` on startup.
 2. Verify modern forwarding and identical secrets on Velocity and every Paper backend:
 
-   **FILE** `velocity.toml`
+   **File:** `velocity.toml`
    ```toml
    player-info-forwarding-mode = "modern"
    forwarding-secret-file = "forwarding.secret"
    ```
 
-   **FILE** `config/paper-global.yml`
+   **File:** `config/paper-global.yml`
    ```yaml
    proxies:
      velocity:
@@ -82,7 +82,7 @@ Common issues, causes, and fixes for XaliFriends on Paper, Folia, and Velocity.
 1. Install **XaliMenu** (0.8.0+) and **PlaceholderAPI**.
 2. Verify `plugins/XaliFriends/config.yml`:
 
-   **FILE** `plugins/XaliFriends/config.yml`
+   **File:** `plugins/XaliFriends/config.yml`
    ```yaml
    gui:
      enabled: true
@@ -118,7 +118,7 @@ Common issues, causes, and fixes for XaliFriends on Paper, Folia, and Velocity.
 **Fix:**
 1. Confirm `packs.url` starts with `https://` and is publicly reachable:
 
-   **FILE** `plugins/XaliFriends/config.yml`
+   **File:** `plugins/XaliFriends/config.yml`
    ```yaml
    packs:
      url: https://github.com/Xalitoria/xali-friends-resourcepack/releases/latest/download
@@ -173,7 +173,7 @@ Common issues, causes, and fixes for XaliFriends on Paper, Folia, and Velocity.
 1. Inspect the console stack trace.
 2. **MariaDB 11+ error:** Set `database.type: mariadb`:
 
-   **FILE** `plugins/XaliFriends/config.yml`
+   **File:** `plugins/XaliFriends/config.yml`
    ```yaml
    database:
      type: mariadb

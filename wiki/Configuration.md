@@ -11,7 +11,7 @@ XaliFriends stores configuration and language files in YAML. Default files are w
 
 SQLite storage, rank-based friend limits, 7-day request expiration, and the Nexo GUI resource pack:
 
-**FILE** `plugins/XaliFriends/config.yml`
+**File:** `plugins/XaliFriends/config.yml`
 ```yaml
 debug: false
 language: en-us
@@ -67,7 +67,7 @@ database:
 
 ### Multi-Server Network (Velocity, MariaDB, and Redis)
 
-**FILE** `plugins/XaliFriends/config.yml` (Paper / Folia backends)
+**File:** `plugins/XaliFriends/config.yml` (Paper / Folia backends)
 ```yaml
 language: en-us
 
@@ -106,7 +106,7 @@ cache:
   refresh-seconds: 30
 ```
 
-**FILE** `plugins/xalifriends/config.yml` (Velocity proxy)
+**File:** `plugins/xalifriends/config.yml` (Velocity proxy)
 ```yaml
 sync-messages: true
 language: en-us
@@ -252,7 +252,7 @@ Dispatches friend events off-thread through a bounded queue with HTTP 429 `Retry
 | `webhooks.outgoing.auth.password` | `""` | Password for `basic` auth. |
 | `webhooks.outgoing.auth.secret` | `""` | Shared secret for `hmac-sha256` (sends `X-XaliFriends-Timestamp: <epochMs>` and `X-XaliFriends-Signature: sha256=<hex(HMAC-SHA256(secret, "<timestamp>.<body>"))>`). |
 
-**FILE** `plugins/XaliFriends/config.yml` (Discord webhook snippet)
+**File:** `plugins/XaliFriends/config.yml` (Discord webhook snippet)
 ```yaml
 webhooks:
   outgoing:

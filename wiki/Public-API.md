@@ -11,7 +11,7 @@ XaliFriends bundles the API inside `xali-friends-<version>-paper.jar` at runtime
 
 ### Gradle (Kotlin DSL)
 
-**FILE** `build.gradle.kts`
+**File:** `build.gradle.kts`
 ```kotlin
 repositories {
     maven("https://maven.xali.host/releases")
@@ -24,7 +24,7 @@ dependencies {
 
 ### Maven
 
-**FILE** `pom.xml`
+**File:** `pom.xml`
 ```xml
 <repositories>
     <repository>
@@ -219,7 +219,7 @@ public final class FriendPolicyListener implements Listener {
 
 All 9 events expose standard Java getters compatible with ConditionalEvents' `custom` event type:
 
-**FILE** `plugins/ConditionalEvents/config.yml`
+**File:** `plugins/ConditionalEvents/config.yml`
 ```yaml
 Events:
   block_friend_requests_in_pvp:

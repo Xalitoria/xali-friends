@@ -55,7 +55,7 @@ No configuration is needed. XaliFriends creates `plugins/XaliFriends/xalifriends
 
 Point every Paper server at the same database.
 
-**FILE** `plugins/XaliFriends/config.yml`
+**File:** `plugins/XaliFriends/config.yml`
 ```yaml
 database:
   type: mariadb        # Use 'mariadb' for MariaDB, 'mysql' for MySQL
@@ -86,7 +86,7 @@ Paper and Velocity sign all messages on the `xalifriends:main` plugin channel us
 
 1. Enable modern forwarding on Velocity:
 
-   **FILE** `velocity.toml`
+   **File:** `velocity.toml`
    ```toml
    player-info-forwarding-mode = "modern"
    forwarding-secret-file = "forwarding.secret"
@@ -95,7 +95,7 @@ Paper and Velocity sign all messages on the `xalifriends:main` plugin channel us
 
 2. Enable modern forwarding on every Paper/Folia backend with the exact same secret:
 
-   **FILE** `config/paper-global.yml`
+   **File:** `config/paper-global.yml`
    ```yaml
    proxies:
      velocity:

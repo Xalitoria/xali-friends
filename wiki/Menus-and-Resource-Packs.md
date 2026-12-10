@@ -84,7 +84,7 @@ Mutating actions verify `xalifriends.friend`, resolve placeholders on the player
 | `xalifriends:select` | `player` (UUID or name, e.g. `{uuid}`) or legacy `place` (1-based) | Selects a friend for `xalifriends:profile` (immediate). |
 | `xalifriends:page` | `list` (`friends` or `requests`), optional `move` (`next`, `previous`, or `first`) | Turns pages in legacy placeholder-based menus (immediate). |
 
-**FILE** `plugins/XaliFriends/menus/custom.conf` (action snippet)
+**File:** `plugins/XaliFriends/menus/custom.conf` (action snippet)
 ```hocon
 # Accept a request from the xalifriends:requests catalog
 click.left.actions = [
@@ -114,7 +114,7 @@ click.any.actions = [
 
 **Activator** — Opens a menu automatically when a player receives a friend request:
 
-**FILE** `plugins/XaliFriends/menus/request-popup.conf` (activator snippet)
+**File:** `plugins/XaliFriends/menus/request-popup.conf` (activator snippet)
 ```hocon
 open-with = [
   { type = "xalifriends:request" }
@@ -136,7 +136,7 @@ GUI backgrounds, button textures, and scaled head models live in [xali-friends-r
 
 ### Automatic Pack Installer (Nexo and ItemsAdder)
 
-**FILE** `plugins/XaliFriends/config.yml`
+**File:** `plugins/XaliFriends/config.yml`
 ```yaml
 packs:
   handler: nexo       # none (default), nexo, or itemsadder

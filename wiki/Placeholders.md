@@ -67,7 +67,7 @@ Maintained for older non-catalog menus (catalog menus read `{name}`, `{uuid}`, e
 
 ### TAB Scoreboard
 
-**FILE** `plugins/TAB/config.yml` (scoreboard snippet)
+**File:** `plugins/TAB/config.yml` (scoreboard snippet)
 ```yaml
 scoreboards:
   default:
@@ -87,7 +87,7 @@ Status: Building at spawn
 
 ### XaliMenu Item
 
-**FILE** `plugins/XaliMenu/menus/hub.conf` (item snippet)
+**File:** `plugins/XaliMenu/menus/hub.conf` (item snippet)
 ```hocon
 name = "&dFriends &7(&a%xfriends_online%&7/&f%xfriends_friends%&7)"
 lore = [
@@ -109,7 +109,7 @@ Invites: On
 
 ### Chat Hover Tooltip
 
-**FILE** `plugins/XaliChat/config.yml` (hover snippet)
+**File:** `plugins/XaliChat/config.yml` (hover snippet)
 ```yaml
 hover:
   - "&f%xfriends_name%"
