@@ -15,7 +15,8 @@ enum class SettingKey(
     MESSAGES("messages", ["msgs", "msg"]),
     LAST_SEEN("lastseen"),
     JUMP("jump"),
-    SERVER("server");
+    SERVER("server"),
+    ALERT("alert", ["alerts"]);
 
     /** Allowed fixed-form condition values for this setting in XaliMenu (`xalifriends:setting`). */
     val allowedValues: Set<String>
@@ -23,7 +24,7 @@ enum class SettingKey(
 
     /** Default condition value when `value` is omitted in `xalifriends:setting`. */
     val defaultConditionValue: String
-        get() = if (this == MESSAGES) MessagePrivacy.FRIENDS_ONLY.stateName else "on"
+        get() = if (this == MESSAGES) MessagePrivacy.ENABLED.stateName else "on"
 
     /** Canonical tab-completion value suggestions for `/friend toggle <setting> [value]`. */
     fun suggestedValues(): List<String> = if (this == MESSAGES) MESSAGE_SUGGESTIONS else BOOLEAN_SUGGESTIONS
@@ -87,12 +88,14 @@ enum class MessagePrivacy(val id: Int, val stateName: String) {
 data class Settings(
     val invites: Boolean = true,
     val notifications: Boolean = true,
-    val messages: MessagePrivacy = MessagePrivacy.FRIENDS_ONLY,
+    val messages: MessagePrivacy = MessagePrivacy.ENABLED,
     val showLastSeen: Boolean = true,
     /** Whether friends may jump to this player's server. */
     val jump: Boolean = true,
     /** Whether friends are told which server this player is on. */
     val showServer: Boolean = true,
+    /** Whether friends are alerted when this player joins or leaves. */
+    val alert: Boolean = true,
 ) {
     /** Returns the boolean value for a boolean [SettingKey] (`false` for [SettingKey.MESSAGES]). */
     fun isEnabled(key: SettingKey): Boolean = when (key) {
@@ -101,6 +104,7 @@ data class Settings(
         SettingKey.LAST_SEEN -> showLastSeen
         SettingKey.JUMP -> jump
         SettingKey.SERVER -> showServer
+        SettingKey.ALERT -> alert
         SettingKey.MESSAGES -> messages != MessagePrivacy.DISABLED
     }
 
@@ -112,6 +116,7 @@ data class Settings(
         SettingKey.LAST_SEEN -> booleanState(showLastSeen)
         SettingKey.JUMP -> booleanState(jump)
         SettingKey.SERVER -> booleanState(showServer)
+        SettingKey.ALERT -> booleanState(alert)
     }
 
     /** Returns a copy of these settings with [key] flipped (or cycled for [SettingKey.MESSAGES]). */
@@ -122,6 +127,7 @@ data class Settings(
         SettingKey.LAST_SEEN -> copy(showLastSeen = !showLastSeen)
         SettingKey.JUMP -> copy(jump = !jump)
         SettingKey.SERVER -> copy(showServer = !showServer)
+        SettingKey.ALERT -> copy(alert = !alert)
     }
 
     /** Returns a copy of these settings with [key] explicitly set from [raw], or null if [raw] is not valid for [key]. */
@@ -134,9 +140,30 @@ data class Settings(
                 SettingKey.LAST_SEEN -> copy(showLastSeen = enabled)
                 SettingKey.JUMP -> copy(jump = enabled)
                 SettingKey.SERVER -> copy(showServer = enabled)
+                SettingKey.ALERT -> copy(alert = enabled)
                 SettingKey.MESSAGES -> this
             }
         }
+    }
+
+    /** Returns a copy of these settings with [key] set to the value in [other]. */
+    fun withSettingFrom(key: SettingKey, other: Settings): Settings = when (key) {
+        SettingKey.INVITES -> copy(invites = other.invites)
+        SettingKey.NOTIFICATIONS -> copy(notifications = other.notifications)
+        SettingKey.MESSAGES -> copy(messages = other.messages)
+        SettingKey.LAST_SEEN -> copy(showLastSeen = other.showLastSeen)
+        SettingKey.JUMP -> copy(jump = other.jump)
+        SettingKey.SERVER -> copy(showServer = other.showServer)
+        SettingKey.ALERT -> copy(alert = other.alert)
+    }
+
+    /** Resets every setting for which [allowed] returns false to its value in [defaults]. */
+    fun enforceDefaults(defaults: Settings, allowed: (SettingKey) -> Boolean): Settings {
+        var result = this
+        for (key in SettingKey.entries) {
+            if (!allowed(key)) result = result.withSettingFrom(key, defaults)
+        }
+        return result
     }
 
     private fun booleanState(enabled: Boolean): String = if (enabled) "on" else "off"

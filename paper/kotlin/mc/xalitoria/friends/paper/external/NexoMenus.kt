@@ -1,6 +1,7 @@
 package mc.xalitoria.friends.paper.external
 
 import com.xalitoria.friends.model.SettingKey
+import mc.xalitoria.friends.paper.data.constants.Permissions
 import mc.xalitoria.friends.paper.external.DefaultMenus.MAIN
 import mc.xalitoria.friends.paper.external.DefaultMenus.PROFILE
 import mc.xalitoria.friends.paper.external.DefaultMenus.REMOVE
@@ -14,19 +15,20 @@ import mc.xalitoria.friends.paper.external.DefaultMenus.name
 import mc.xalitoria.friends.paper.external.DefaultMenus.statusInput
 
 /**
- * Nexo-styled shipped menus: draws the resource pack's GUI backgrounds (`<white><shift:-18><glyph:id></white>`),
- * custom button items (`nexo:friend_*`) and `player_head` custom model data (`5000` little head, `10050` 2x2 big head).
+ * Nexo-styled shipped menus: draws the resource pack's GUI backgrounds (`<white><shift:-8><glyph:id></white>`),
+ * custom button items (`nexo:friend_*`) and scaled `player_head` `item-model` definitions (`xalifriends:little_head`,
+ * `xalifriends:big_head`).
  */
 internal object NexoMenus {
-    /** The ids of the glyphs in `friends/resourcepack/nexo/glyphs/friends.yml`; `<shift:-18>` moves one onto the chest background. */
+    /** The ids of the glyphs in `friends/resourcepack/nexo/glyphs/xalifriends.yml`; `<shift:-8>` moves one onto the chest background. */
     private const val GLYPH_FRIENDS = "xfriends_friends"
     private const val GLYPH_PROFILE = "xfriends_profile"
     private const val GLYPH_REQUESTS = "xfriends_requests"
     private const val GLYPH_SETTINGS_1 = "xfriends_settings_1"
     private const val GLYPH_SETTINGS_2 = "xfriends_settings_2"
 
-    private const val BIG_HEAD_MODEL = 10050
-    private const val LITTLE_HEAD_MODEL = 5000
+    private const val BIG_HEAD_MODEL = "xalifriends:big_head"
+    private const val LITTLE_HEAD_MODEL = "xalifriends:little_head"
 
     fun all(): Map<String, String> = linkedMapOf(
         name(MAIN) to friends(MAIN),
@@ -37,7 +39,7 @@ internal object NexoMenus {
         name(SETTINGS_2) to settings2(MAIN),
     )
 
-    private fun title(glyph: String): String = "<white><shift:-18><glyph:$glyph></white>"
+    private fun title(glyph: String): String = "<white><shift:-8><glyph:$glyph></white>"
 
     private fun friends(main: String): String = buildString {
         append(header("The friend list (Nexo pack), opened by /friend.", title(GLYPH_FRIENDS), 54, "&8Friends &7(%xfriends_friends%)"))
@@ -54,7 +56,7 @@ internal object NexoMenus {
         appendLine("  item {")
         appendLine("""    material = "player_head"""")
         appendLine("""    skull = "{name}"""")
-        appendLine("    model = $LITTLE_HEAD_MODEL")
+        appendLine("""    item-model = "$LITTLE_HEAD_MODEL"""")
         appendLine("""    name = "&6{star}&f{name}"""")
         appendLine("    lore = [")
         appendLine("""      "&7{state}"""")
@@ -114,7 +116,7 @@ internal object NexoMenus {
                 2,
             )
         )
-        appendLine(addItem("add", "nexo:friend_invite", "slot = 5", main, hidden = false))
+        appendLine(addItem("add", "nexo:friend_add", "slot = 5", main, hidden = false))
         appendLine(addItem("add_hitbox", "nexo:friend_empty", "slots = [6, 7]", main, hidden = true))
         appendLine(
             indent(
@@ -156,7 +158,7 @@ internal object NexoMenus {
         appendLine("""    material = "$material"""")
         if (includeModel) {
             appendLine("""    skull = "%xfriends_name%"""")
-            appendLine("    model = $BIG_HEAD_MODEL")
+            appendLine("""    item-model = "$BIG_HEAD_MODEL"""")
         }
         appendLine("    $placement")
         appendLine("""    name = "&e%xfriends_name%"""")
@@ -208,7 +210,7 @@ internal object NexoMenus {
                   h {
                     material = "player_head"
                     skull = "{name}"
-                    model = $LITTLE_HEAD_MODEL
+                    item-model = "$LITTLE_HEAD_MODEL"
                     name = "&f{name}"
                     lore = ["&7Requested: &f{date}", "", "&aLeft-click to accept", "&cRight-click to deny"]
                     bedrock { left-label = "&aAccept", right-label = "&cDeny" }
@@ -271,9 +273,16 @@ internal object NexoMenus {
                 click.any.actions = [{ type = "page", by = 1 }]
               }
               back {
-                material = "nexo:friend_empty"
-                slots = [48, 49, 50]
+                material = "nexo:friend_back"
+                slot = 48
                 name = "&eBack"
+                click.any.actions = [{ type = "open", menu = "$main" }]
+              }
+              back_hitbox {
+                material = "nexo:friend_empty"
+                slots = [49, 50]
+                name = "&eBack"
+                bedrock.hidden = true
                 click.any.actions = [{ type = "open", menu = "$main" }]
               }
             }
@@ -289,7 +298,7 @@ internal object NexoMenus {
               friend {
                 material = "player_head"
                 skull = "%xfriends_selected_name%"
-                model = $BIG_HEAD_MODEL
+                item-model = "$BIG_HEAD_MODEL"
                 slot = 10
                 name = "%xfriends_selected_star%&f%xfriends_selected_name%"
                 lore = [
@@ -358,9 +367,16 @@ internal object NexoMenus {
                 click.any.actions = [{ type = "xalifriends:jump", player = "%xfriends_selected_uuid%" }]
               }
               back {
-                material = "nexo:friend_empty"
-                slots = [48, 49, 50]
+                material = "nexo:friend_back"
+                slot = 48
                 name = "&eBack"
+                click.any.actions = [{ type = "open", menu = "$main" }]
+              }
+              back_hitbox {
+                material = "nexo:friend_empty"
+                slots = [49, 50]
+                name = "&eBack"
+                bedrock.hidden = true
                 click.any.actions = [{ type = "open", menu = "$main" }]
               }
             }
@@ -389,7 +405,7 @@ internal object NexoMenus {
               friend {
                 material = "player_head"
                 skull = "%xfriends_selected_name%"
-                model = $BIG_HEAD_MODEL
+                item-model = "$BIG_HEAD_MODEL"
                 slot = 10
                 name = "&f%xfriends_selected_name%"
                 lore = ["&7Friends since: &f%xfriends_selected_since%"]
@@ -416,9 +432,16 @@ internal object NexoMenus {
                 click.any.actions = [{ type = "open", menu = "$PROFILE" }]
               }
               back {
-                material = "nexo:friend_empty"
-                slots = [48, 49, 50]
+                material = "nexo:friend_back"
+                slot = 48
                 name = "&eBack"
+                click.any.actions = [{ type = "open", menu = "$PROFILE" }]
+              }
+              back_hitbox {
+                material = "nexo:friend_empty"
+                slots = [49, 50]
+                name = "&eBack"
+                bedrock.hidden = true
                 click.any.actions = [{ type = "open", menu = "$PROFILE" }]
               }
             }
@@ -427,27 +450,34 @@ internal object NexoMenus {
     }
 
     private fun settings1(main: String): String = buildString {
-        append(header("Friend settings page 1 (Nexo pack): requests, notifications, private messages, jumping and status.", title(GLYPH_SETTINGS_1), 54, "&8Friend Settings (1/2)"))
+        append(header("Friend settings page 1 (Nexo pack): alerts, requests, notifications, private messages and status.", title(GLYPH_SETTINGS_1), 54, "&8Friend Settings (1/2)"))
         appendLine("items {")
         appendLine(statusButton(SETTINGS_1))
-        appendLine(booleanToggle(SettingKey.INVITES, 10, [11, 12, 13, 14, 15], "Friend Requests"))
-        appendLine(booleanToggle(SettingKey.NOTIFICATIONS, 19, [20, 21, 22, 23, 24], "Notifications"))
-        appendLine(messagesToggle(28, [29, 30, 31, 32, 33]))
-        appendLine(booleanToggle(SettingKey.JUMP, 37, [38, 39, 40], "Allow Jumping"))
+        appendLine(booleanToggle(SettingKey.ALERT, 10, [11, 12], "Alerts"))
+        appendLine(booleanToggle(SettingKey.INVITES, 19, [20, 21, 22, 23, 24], "Friend Requests"))
+        appendLine(booleanToggle(SettingKey.NOTIFICATIONS, 28, [29, 30, 31, 32, 33], "Notifications"))
+        appendLine(messagesToggle(37, [38, 39, 40, 41, 42, 43]))
         appendLine(
             indent(
                 """
                 next_page {
-                  material = "nexo:friend_empty"
+                  material = "nexo:friend_arrow_right"
                   slot = 35
                   name = "&eMore Settings"
-                  lore = ["&7Last seen, server visibility"]
+                  lore = ["&7Last seen, server visibility, jumping"]
                   click.any.actions = [{ type = "open", menu = "$SETTINGS_2" }]
                 }
                 back {
-                  material = "nexo:friend_empty"
-                  slots = [48, 49, 50]
+                  material = "nexo:friend_back"
+                  slot = 48
                   name = "&eBack"
+                  click.any.actions = [{ type = "open", menu = "$main" }]
+                }
+                back_hitbox {
+                  material = "nexo:friend_empty"
+                  slots = [49, 50]
+                  name = "&eBack"
+                  bedrock.hidden = true
                   click.any.actions = [{ type = "open", menu = "$main" }]
                 }
                 """.trimIndent(),
@@ -458,25 +488,33 @@ internal object NexoMenus {
     }
 
     private fun settings2(main: String): String = buildString {
-        append(header("Friend settings page 2 (Nexo pack): last seen, server visibility and status.", title(GLYPH_SETTINGS_2), 54, "&8Friend Settings (2/2)"))
+        append(header("Friend settings page 2 (Nexo pack): last seen, server visibility, jumping and status.", title(GLYPH_SETTINGS_2), 54, "&8Friend Settings (2/2)"))
         appendLine("items {")
         appendLine(statusButton(SETTINGS_2))
-        appendLine(booleanToggle(SettingKey.LAST_SEEN, 10, [11, 12, 13, 14, 15], "Show Last Seen"))
+        appendLine(booleanToggle(SettingKey.LAST_SEEN, 10, [11, 12, 13, 14, 15, 16], "Show Last Seen"))
         appendLine(booleanToggle(SettingKey.SERVER, 19, [20, 21, 22, 23], "Show Current Server"))
+        appendLine(booleanToggle(SettingKey.JUMP, 28, [29, 30, 31], "Allow Jumping"))
         appendLine(
             indent(
                 """
                 prev_page {
-                  material = "nexo:friend_empty"
+                  material = "nexo:friend_arrow_left"
                   slot = 27
                   name = "&ePrevious Settings"
-                  lore = ["&7Requests, notifications, messages, jumping"]
+                  lore = ["&7Alerts, requests, notifications, messages"]
                   click.any.actions = [{ type = "open", menu = "$SETTINGS_1" }]
                 }
                 back {
-                  material = "nexo:friend_empty"
-                  slots = [48, 49, 50]
+                  material = "nexo:friend_back"
+                  slot = 48
                   name = "&eBack"
+                  click.any.actions = [{ type = "open", menu = "$main" }]
+                }
+                back_hitbox {
+                  material = "nexo:friend_empty"
+                  slots = [49, 50]
+                  name = "&eBack"
+                  bedrock.hidden = true
                   click.any.actions = [{ type = "open", menu = "$main" }]
                 }
                 """.trimIndent(),
@@ -487,13 +525,19 @@ internal object NexoMenus {
     }
 
     private fun statusButton(returnMenu: String): String = buildString {
-        appendLine("  status {")
-        appendLine("""    material = "nexo:friend_empty"""")
-        appendLine("    slots = [2, 3, 4, 5, 6]")
+        appendLine(statusItem("status", "nexo:friend_change_status", "slot = 2", returnMenu, hidden = false))
+        append(statusItem("status_hitbox", "nexo:friend_empty", "slots = [3, 4, 5, 6]", returnMenu, hidden = true))
+    }
+
+    private fun statusItem(key: String, material: String, placement: String, returnMenu: String, hidden: Boolean): String = buildString {
+        appendLine("  $key {")
+        appendLine("""    material = "$material"""")
+        appendLine("    $placement")
         appendLine("""    name = "&eChange Status"""")
         appendLine("""    lore = ["&7Current: &f%xfriends_status%", "", "&7Left-click to change status", "&7Right-click to clear status"]""")
         appendLine("    update = true")
-        appendLine("""    bedrock { left-label = "&eChange Status", right-label = "&cClear Status" }""")
+        if (hidden) appendLine("    bedrock.hidden = true")
+        else appendLine("""    bedrock { left-label = "&eChange Status", right-label = "&cClear Status" }""")
         appendLine("    click.left.actions = [")
         appendLine(statusInput(returnMenu, 6))
         appendLine("    ]")
@@ -503,12 +547,23 @@ internal object NexoMenus {
 
     private fun booleanToggle(setting: SettingKey, slot: Int, labelSlots: List<Int>, label: String): String {
         val key = setting.key
+        val permission = Permissions.toggle(setting)
+        val slots = labelSlots.joinToString()
         return indent(
             """
+            ${key}_locked {
+              material = "nexo:friend_toggle_gray"
+              slot = $slot
+              priority = 0
+              name = "&7$label"
+              lore = ["&7Current: &f%xfriends_setting_$key%", "", "&7Locked to default"]
+              update = true
+              view.require = [{ condition { type = "not", condition { type = "permission", node = "$permission" } } }]
+            }
             ${key}_on {
               material = "nexo:friend_toggle_on"
               slot = $slot
-              priority = 0
+              priority = 5
               name = "&e$label"
               lore = ["&7Current: &f%xfriends_setting_$key%", "", "&eClick to change"]
               update = true
@@ -524,9 +579,20 @@ internal object NexoMenus {
               update = true
               click.any.actions = [{ type = "xalifriends:toggle", setting = "$key" }]
             }
+            ${key}_label_locked {
+              material = "nexo:friend_empty"
+              slots = [$slots]
+              priority = 0
+              name = "&7$label"
+              lore = ["&7Current: &f%xfriends_setting_$key%", "", "&7Locked to default"]
+              update = true
+              bedrock.hidden = true
+              view.require = [{ condition { type = "not", condition { type = "permission", node = "$permission" } } }]
+            }
             ${key}_label {
               material = "nexo:friend_empty"
-              slots = [${labelSlots.joinToString()}]
+              slots = [$slots]
+              priority = 10
               name = "&e$label"
               lore = ["&7Current: &f%xfriends_setting_$key%", "", "&eClick to change"]
               update = true
@@ -539,13 +605,25 @@ internal object NexoMenus {
     }
 
     private fun messagesToggle(slot: Int, labelSlots: List<Int>): String {
-        val key = SettingKey.MESSAGES.key
+        val setting = SettingKey.MESSAGES
+        val key = setting.key
+        val permission = Permissions.toggle(setting)
+        val slots = labelSlots.joinToString()
         return indent(
             """
+            ${key}_locked {
+              material = "nexo:friend_toggle_gray"
+              slot = $slot
+              priority = 0
+              name = "&7Private Messages"
+              lore = ["&7Current: &f%xfriends_setting_$key%", "", "&7Locked to default"]
+              update = true
+              view.require = [{ condition { type = "not", condition { type = "permission", node = "$permission" } } }]
+            }
             ${key}_everyone {
               material = "nexo:friend_toggle_on"
               slot = $slot
-              priority = 0
+              priority = 5
               name = "&ePrivate Messages"
               lore = ["&7Current: &f%xfriends_setting_$key%", "", "&eClick to change"]
               update = true
@@ -555,7 +633,7 @@ internal object NexoMenus {
             ${key}_friends {
               material = "nexo:friend_toggle_onlyfriends"
               slot = $slot
-              priority = 5
+              priority = 10
               name = "&ePrivate Messages"
               lore = ["&7Current: &f%xfriends_setting_$key%", "", "&eClick to change"]
               update = true
@@ -565,15 +643,26 @@ internal object NexoMenus {
             ${key}_nobody {
               material = "nexo:friend_toggle_off"
               slot = $slot
-              priority = 10
+              priority = 15
               name = "&ePrivate Messages"
               lore = ["&7Current: &f%xfriends_setting_$key%", "", "&eClick to change"]
               update = true
               click.any.actions = [{ type = "xalifriends:toggle", setting = "$key" }]
             }
+            ${key}_label_locked {
+              material = "nexo:friend_empty"
+              slots = [$slots]
+              priority = 0
+              name = "&7Private Messages"
+              lore = ["&7Current: &f%xfriends_setting_$key%", "", "&7Locked to default"]
+              update = true
+              bedrock.hidden = true
+              view.require = [{ condition { type = "not", condition { type = "permission", node = "$permission" } } }]
+            }
             ${key}_label {
               material = "nexo:friend_empty"
-              slots = [${labelSlots.joinToString()}]
+              slots = [$slots]
+              priority = 10
               name = "&ePrivate Messages"
               lore = ["&7Current: &f%xfriends_setting_$key%", "", "&eClick to change"]
               update = true

@@ -1,6 +1,7 @@
 package mc.xalitoria.friends.paper.service
 
 import com.xalitoria.friends.model.SettingKey
+import com.xalitoria.friends.model.Settings
 import com.xalitoria.friends.protocol.Message.Notify
 import com.xalitoria.util.bukkit.seesVanished
 import com.xalitoria.util.message.fail
@@ -10,6 +11,8 @@ import com.xalitoria.util.message.send
 import com.xalitoria.util.serial.message.Recipient
 import com.xalitoria.util.serial.message.toSender
 import com.xalitoria.util.serial.message.toTarget
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import mc.xalitoria.friends.paper.FriendsRuntime
 import mc.xalitoria.friends.paper.XaliFriends.Companion.debug
 import mc.xalitoria.friends.paper.data.constants.Permissions
@@ -30,7 +33,9 @@ import net.xalitoria.friends.event.FriendRequestSendEvent
 import net.xalitoria.friends.event.FriendSettingToggleEvent
 import net.xalitoria.friends.event.FriendStatusChangeEvent
 import org.bukkit.entity.Player
+import java.util.EnumSet
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * What the friend commands and the menus' actions do. Every method runs off the main thread, fires cancellable
@@ -41,6 +46,61 @@ class FriendService(private val plugin: FriendsRuntime) {
     private val msg get() = plugin.messages.friend
     private val cache get() = plugin.cache
     private val view get() = plugin.presentation
+    private val pendingLockedSync = ConcurrentHashMap.newKeySet<UUID>()
+
+    /** Whether [player] has permission to change [key]. */
+    fun canToggle(player: Player, key: SettingKey): Boolean = player.hasPermission(Permissions.toggle(key))
+
+    /** The settings [player] has permission to change (call on a thread safe for permission checks). */
+    fun allowedToggles(player: Player): Set<SettingKey> =
+        SettingKey.entries.filterTo(EnumSet.noneOf(SettingKey::class.java)) { canToggle(player, it) }
+
+    /** Returns [stored] with every setting not in [allowed] reset to `config.yml`'s `defaults`. */
+    fun effectiveSettings(stored: Settings, allowed: Set<SettingKey>): Settings =
+        stored.enforceDefaults(plugin.config.data.defaults.settings()) { it in allowed }
+
+    /** Returns [stored] with every setting [player] cannot toggle reset to `config.yml`'s `defaults`. */
+    fun effectiveSettings(player: Player, stored: Settings): Settings =
+        effectiveSettings(stored, allowedToggles(player))
+
+    /** Effective settings for [profile]: enforces `config.yml` defaults immediately when that player is online here. */
+    fun effectiveSettings(profile: Profile): Settings {
+        val online = plugin.bukkitServer.getPlayer(profile.uuid) ?: return profile.settings
+        return effectiveSettings(online, profile.settings)
+    }
+
+    /**
+     * Resets any setting [player] lacks permission to change back to `config.yml`'s `defaults`, persisting to the
+     * database, reloading the cache, and notifying Redis when anything changed.
+     */
+    suspend fun syncLockedSettings(player: Player, allowed: Set<SettingKey> = allowedToggles(player)): Boolean {
+        val stored = PlayerRepository.get(player.uniqueId)?.settings ?: return false
+        val enforced = effectiveSettings(stored, allowed)
+        if (enforced == stored) {
+            if (cache.get(player.uniqueId)?.settings != stored) reload(player.uniqueId)
+            return false
+        }
+        PlayerRepository.saveSettings(player.uniqueId, enforced)
+        reload(player.uniqueId)
+        plugin.redis?.publish(RedisFriendEvent.PROFILE_UPDATED, player.uniqueId, player.name)
+        debug("Reset locked settings for {0} to defaults ({1} -> {2})", player.name, stored, enforced)
+        return true
+    }
+
+    /** Deduplicated async trigger for [syncLockedSettings]; captures [allowed] on the caller's thread. */
+    fun scheduleLockedSync(player: Player, allowed: Set<SettingKey> = allowedToggles(player)) {
+        val uuid = player.uniqueId
+        if (!pendingLockedSync.add(uuid)) return
+        plugin.scope.launch(Dispatchers.IO) {
+            try {
+                syncLockedSettings(player, allowed)
+            } catch (e: Exception) {
+                plugin.log.fail("Failed to reset locked settings for ${player.name}", e)
+            } finally {
+                pendingLockedSync.remove(uuid)
+            }
+        }
+    }
 
     suspend fun add(actor: Player, target: String) = withTarget(actor, target) { me, other ->
         val ownSide = cache.get(actor.uniqueId) ?: return@withTarget
@@ -48,7 +108,7 @@ class FriendService(private val plugin: FriendsRuntime) {
         if (other.uuid in ownSide.friendIds) return@withTarget actor.fail(msg.alreadyFriends(plugin.filler, otherName))
         if (ownSide.requests.any { it.profile.uuid == other.uuid }) return@withTarget actor.fail(msg.alreadyReceived(plugin.filler, otherName))
         if (atLimit(actor, ownSide)) return@withTarget actor.fail(msg.friendLimit(plugin.filler, limitOf(actor) ?: 0))
-        if (!other.settings.invites) return@withTarget actor.fail(msg.invitesOff(plugin.filler, otherName))
+        if (!effectiveSettings(other).invites) return@withTarget actor.fail(msg.invitesOff(plugin.filler, otherName))
         when (FriendRepository.checkBeforeAdd(actor.uniqueId, other.uuid, plugin.requestCutoff())) {
             FriendRepository.AddPrecheck.ALREADY_FRIENDS -> actor.fail(msg.alreadyFriends(plugin.filler, otherName))
             FriendRepository.AddPrecheck.ALREADY_RECEIVED -> actor.fail(msg.alreadyReceived(plugin.filler, otherName))
@@ -190,6 +250,12 @@ class FriendService(private val plugin: FriendsRuntime) {
     }
 
     suspend fun toggle(actor: Player, key: SettingKey, rawValue: String? = null) {
+        val allowed = allowedToggles(actor)
+        if (key !in allowed) {
+            syncLockedSettings(actor, allowed)
+            actor.fail(plugin.messages.commands.noPermission)
+            return
+        }
         val stored = PlayerRepository.get(actor.uniqueId)?.settings
             ?: return actor.fail(plugin.messages.commands.unexpectedError)
         val updated = if (rawValue == null) {
@@ -216,7 +282,7 @@ class FriendService(private val plugin: FriendsRuntime) {
         debug("{0} toggled {1} ({2} -> {3})", actor.name, key, oldState, newState)
     }
 
-    private fun sendToggleFeedback(actor: Player, key: SettingKey, settings: com.xalitoria.friends.model.Settings) {
+    private fun sendToggleFeedback(actor: Player, key: SettingKey, settings: Settings) {
         if (key == SettingKey.MESSAGES) actor pass msg.toggleMessages(plugin.filler, view.messages(settings.messages))
         else actor send msg.toggle(key, settings.isEnabled(key))
     }
@@ -239,7 +305,7 @@ class FriendService(private val plugin: FriendsRuntime) {
         val server = if (view.isOnline(actor, friendProfile)) link.serverOf(friendProfile.uuid, actor) else null
         when {
             server == null -> actor.fail(msg.jumpOffline(plugin.filler, name))
-            !friendProfile.settings.jump -> actor.fail(msg.jumpDenied(plugin.filler, name))
+            !effectiveSettings(friendProfile).jump -> actor.fail(msg.jumpDenied(plugin.filler, name))
             server == link.serverOf(actor.uniqueId, actor) -> actor.info(msg.jumpSame(plugin.filler, name))
             else -> {
                 if (fireCanceled(FriendJumpEvent(actor, friendProfile.uuid, name, server))) return
@@ -251,20 +317,37 @@ class FriendService(private val plugin: FriendsRuntime) {
     /** Whether [actor] may jump to [friend] now: the proxy, the setting, the permission, and the friend being somewhere else. */
     fun canJump(actor: Player, friend: Profile): Boolean {
         val link = plugin.link ?: return false
-        if (!plugin.config.data.proxy.jump || !friend.settings.jump || !actor.hasPermission(Permissions.JUMP)) return false
+        if (!plugin.config.data.proxy.jump || !effectiveSettings(friend).jump || !actor.hasPermission(Permissions.JUMP)) return false
         if (!view.isOnline(actor, friend)) return false
         val server = link.serverOf(friend.uuid, actor) ?: return false
         return server != link.serverOf(actor.uniqueId, actor)
     }
 
     /** Tells the players on this server who are friends with [uuid] that they [joined] the network (or the server, with no proxy plugin) or left it. */
-    fun announce(uuid: UUID, name: String, joined: Boolean, hiddenFrom: Set<UUID> = emptySet(), vanished: Boolean = false) {
+    fun announce(
+        uuid: UUID,
+        name: String,
+        joined: Boolean,
+        hiddenFrom: Set<UUID> = emptySet(),
+        vanished: Boolean = false,
+        silent: Boolean = false,
+    ) {
+        if (silent) return
         val local = plugin.bukkitServer.getPlayer(uuid)
+        if (local != null && local.hasPermission(Permissions.ALERT_SILENT)) return
+        val localAlert = local?.let { player ->
+            val cached = cache.get(uuid)?.settings
+            if (cached != null) effectiveSettings(player, cached).alert else null
+        }
+        if (localAlert == false) return
         val line = plugin.messages.notifications.presence(plugin.filler, joined, name)
         for (online in plugin.bukkitServer.onlinePlayers) {
             if (online.uniqueId == uuid || online.uniqueId in hiddenFrom) continue
             val snapshot = cache.get(online.uniqueId) ?: continue
-            if (uuid !in snapshot.friendIds || !snapshot.settings.notifications) continue
+            val notificationsOn = if (canToggle(online, SettingKey.NOTIFICATIONS)) snapshot.settings.notifications else plugin.config.data.defaults.notifications
+            if (!notificationsOn) continue
+            val friend = snapshot.friends.firstOrNull { it.profile.uuid == uuid } ?: continue
+            if (localAlert == null && !friend.profile.settings.alert) continue
             plugin.runOwned(online) {
                 if (!online.isOnline) return@runOwned
                 if (local != null && !plugin.vanish.canSee(online, local)) return@runOwned

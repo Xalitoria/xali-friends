@@ -1,0 +1,170 @@
+friend_arrow_left:
+  itemname: 'arrow_left'
+  material: PAPER
+  Pack:
+    texture: xalifriends:buttons/generated/arrow_left.png
+  Components:
+    item_model: nexo:friend_arrow_left
+friend_arrow_right:
+  itemname: 'arrow_right'
+  material: PAPER
+  Pack:
+    texture: xalifriends:buttons/generated/arrow_right.png
+  Components:
+    item_model: nexo:friend_arrow_right
+friend_cancel:
+  itemname: 'cancel'
+  material: PAPER
+  Pack:
+    texture: xalifriends:buttons/generated/cancel.png
+  Components:
+    item_model: nexo:friend_cancel
+friend_confirm:
+  itemname: 'confirm'
+  material: PAPER
+  Pack:
+    texture: xalifriends:buttons/generated/confirm.png
+  Components:
+    item_model: nexo:friend_confirm
+friend_like:
+  itemname: 'like'
+  material: PAPER
+  Pack:
+    texture: xalifriends:buttons/generated/like.png
+  Components:
+    item_model: nexo:friend_like
+friend_notify:
+  itemname: 'notify'
+  material: PAPER
+  Pack:
+    texture: xalifriends:buttons/generated/notify.png
+  Components:
+    item_model: nexo:friend_notify
+friend_no_notify:
+  itemname: 'no_notify'
+  material: PAPER
+  Pack:
+    texture: xalifriends:buttons/generated/no_notify.png
+  Components:
+    item_model: nexo:friend_no_notify
+friend_settings:
+  itemname: 'settings'
+  material: PAPER
+  Pack:
+    texture: xalifriends:buttons/generated/settings.png
+  Components:
+    item_model: nexo:friend_settings
+friend_toggle_off:
+  itemname: 'toggle_off'
+  material: PAPER
+  Pack:
+    texture: xalifriends:buttons/generated/toggle_off.png
+  Components:
+    item_model: nexo:friend_toggle_off
+friend_toggle_on:
+  itemname: 'toggle_on'
+  material: PAPER
+  Pack:
+    texture: xalifriends:buttons/generated/toggle_on.png
+  Components:
+    item_model: nexo:friend_toggle_on
+friend_toggle_onlyfriends:
+  itemname: 'toggle_onlyfriends'
+  material: PAPER
+  Pack:
+    texture: xalifriends:buttons/generated/toggle_onlyfriends.png
+  Components:
+    item_model: nexo:friend_toggle_onlyfriends
+friend_toggle_gray:
+  itemname: 'toggle_gray'
+  material: PAPER
+  Pack:
+    texture: xalifriends:buttons/generated/toggle_gray.png
+  Components:
+    item_model: nexo:friend_toggle_gray
+friend_sort:
+  itemname: 'sort'
+  material: PAPER
+  Pack:
+    texture: xalifriends:buttons/generated/sort.png
+  Components:
+    item_model: nexo:friend_sort
+friend_empty:
+  itemname: 'empty'
+  material: PAPER
+  Pack:
+    texture: xalifriends:buttons/generated/empty.png
+  Components:
+    item_model: nexo:friend_empty
+friend_accept:
+  itemname: 'accept'
+  material: PAPER
+  Pack:
+    model: xalifriends:accept
+    oversized_in_gui: true
+  Components:
+    item_model: nexo:friend_accept
+friend_deny:
+  itemname: 'deny'
+  material: PAPER
+  Pack:
+    model: xalifriends:deny
+    oversized_in_gui: true
+  Components:
+    item_model: nexo:friend_deny
+friend_invite:
+  itemname: 'invite'
+  material: PAPER
+  Pack:
+    model: xalifriends:invite
+    oversized_in_gui: true
+  Components:
+    item_model: nexo:friend_invite
+friend_jump:
+  itemname: 'jump'
+  material: PAPER
+  Pack:
+    model: xalifriends:jump
+    oversized_in_gui: true
+  Components:
+    item_model: nexo:friend_jump
+friend_send:
+  itemname: 'send'
+  material: PAPER
+  Pack:
+    model: xalifriends:send
+    oversized_in_gui: true
+  Components:
+    item_model: nexo:friend_send
+friend_teleport:
+  itemname: 'teleport'
+  material: PAPER
+  Pack:
+    model: xalifriends:teleport
+    oversized_in_gui: true
+  Components:
+    item_model: nexo:friend_teleport
+friend_add:
+  itemname: 'add'
+  material: PAPER
+  Pack:
+    model: xalifriends:add
+    oversized_in_gui: true
+  Components:
+    item_model: nexo:friend_add
+friend_back:
+  itemname: 'back'
+  material: PAPER
+  Pack:
+    model: xalifriends:back
+    oversized_in_gui: true
+  Components:
+    item_model: nexo:friend_back
+friend_change_status:
+  itemname: 'change_status'
+  material: PAPER
+  Pack:
+    model: xalifriends:change_status
+    oversized_in_gui: true
+  Components:
+    item_model: nexo:friend_change_status

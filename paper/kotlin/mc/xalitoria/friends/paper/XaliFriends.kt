@@ -57,6 +57,7 @@ import mc.xalitoria.friends.paper.webhook.WebhookDispatcher
 import net.xalitoria.friends.XaliFriendsApi
 import org.bukkit.Server
 import org.bukkit.command.CommandSender
+import org.bukkit.command.ConsoleCommandSender
 import org.bukkit.permissions.Permission
 import org.bukkit.permissions.PermissionDefault
 import org.bukkit.plugin.ServicePriority
@@ -162,10 +163,14 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
             return
         }
 
-        // Everyone may use the friend commands unless a permissions plugin says otherwise.
+        // Everyone may use the friend commands and toggles unless a permissions plugin says otherwise.
         pm.addPermission(Permission(Permissions.FRIEND, PermissionDefault.TRUE))
         pm.addPermission(Permission(Permissions.JUMP, PermissionDefault.TRUE))
         pm.addPermission(Permission(Permissions.VANISH_BYPASS, PermissionDefault.OP))
+        pm.addPermission(Permission(Permissions.ALERT_SILENT, PermissionDefault.FALSE))
+        for (setting in SettingKey.entries) {
+            pm.addPermission(Permission(Permissions.toggle(setting), PermissionDefault.TRUE))
+        }
 
         vanish = VanishHook.detect(this) { debug(it) }
         cache = FriendCache(this)
@@ -225,9 +230,10 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
     override suspend fun installPacks(sender: CommandSender?) {
         val packs = config.data.packs
         val msg = messages.commands.pack
-        fun pass(text: String) { logger pass text; sender?.pass(text) }
-        fun warn(text: String) { logger warn text; sender?.warn(text) }
-        fun fail(text: String) { logger fail text; sender?.fail(text) }
+        val logToConsole = sender !is ConsoleCommandSender
+        fun pass(text: String) { if (logToConsole) logger pass text; sender?.pass(text) }
+        fun warn(text: String) { if (logToConsole) logger warn text; sender?.warn(text) }
+        fun fail(text: String) { if (logToConsole) logger fail text; sender?.fail(text) }
 
         val handler = packs.handler
         if (handler.folder == null) {
@@ -321,7 +327,6 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
         } else false
         syncedMessages = loadCachedProxyMessages(backupBroken)
         if (::service.isInitialized) restartIntegrations()
-        logger.pass(messages.commands.reload.pass)
     }
 
     private fun restartIntegrations() {
@@ -385,6 +390,16 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
         } else null
 
         syncMenus()
+        for (online in server.onlinePlayers) {
+            runOwned(online) {
+                if (!online.isOnline) return@runOwned
+                val stored = cache.get(online.uniqueId)?.settings ?: return@runOwned
+                val allowed = service.allowedToggles(online)
+                if (service.effectiveSettings(stored, allowed) != stored) {
+                    service.scheduleLockedSync(online, allowed)
+                }
+            }
+        }
     }
 
     /** Connects or refreshes XaliMenu on reload without re-registering extensions if already hooked. */
@@ -450,6 +465,7 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
                     showLastSeen = profile.settings.showLastSeen,
                     jump = profile.settings.jump,
                     showServer = profile.settings.showServer,
+                    alert = profile.settings.alert,
                 ),
             )
         }
@@ -704,6 +720,7 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
         val showLastSeen: Boolean,
         val jump: Boolean,
         val showServer: Boolean,
+        val alert: Boolean,
     )
 
     companion object {

@@ -164,6 +164,14 @@ class FriendCache(private val plugin: FriendsRuntime) {
                         }
                     }
                     if (installed) _events.tryEmit(CacheEvent.Updated(snapshot))
+                    val online = plugin.bukkitServer.getPlayer(uuid) ?: continue
+                    plugin.runOwned(online) {
+                        if (!online.isOnline) return@runOwned
+                        val allowed = plugin.service.allowedToggles(online)
+                        if (plugin.service.effectiveSettings(snapshot.settings, allowed) != snapshot.settings) {
+                            plugin.service.scheduleLockedSync(online, allowed)
+                        }
+                    }
                 }
             } catch (e: Exception) {
                 plugin.log.fail("Failed to batch-refresh friends for ${tokens.size} online players", e)

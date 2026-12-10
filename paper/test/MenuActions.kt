@@ -142,20 +142,38 @@ class MenuActions {
         )
 
         val packDir = File("../resourcepack/nexo")
-        val itemsYaml = Yaml.default.parseToYamlNode(File(packDir, "items/friends.yml").readText()) as YamlMap
+        val itemsYaml = Yaml.default.parseToYamlNode(File(packDir, "items/xalifriends.yml").readText()) as YamlMap
         val packItems = itemsYaml.entries.keys.map { it.content }.toSet()
-        val glyphsYaml = Yaml.default.parseToYamlNode(File(packDir, "glyphs/friends.yml").readText()) as YamlMap
+        val glyphsYaml = Yaml.default.parseToYamlNode(File(packDir, "glyphs/xalifriends.yml").readText()) as YamlMap
         val packGlyphIds = glyphsYaml.entries.keys.map { it.content }.toSet()
         val allText = menus.values.joinToString("\n")
         val usedItems = Regex("""material\s*=\s*"nexo:([^"]+)"""").findAll(allText).map { it.groupValues[1] }.toSet()
         assertTrue(usedItems.isNotEmpty(), "nexo menus should use nexo items")
+        for (required in listOf("friend_toggle_gray", "friend_add", "friend_back", "friend_change_status")) {
+            assertTrue(required in usedItems, "nexo menus should use nexo:$required")
+        }
+        assertTrue("friend_invite" !in usedItems, "nexo menus should use nexo:friend_add instead of nexo:friend_invite")
         assertTrue(packItems.containsAll(usedItems), "missing nexo items in pack: ${usedItems - packItems}")
+
+        val nexoSettings = menus.getValue("settings-1") + "\n" + menus.getValue("settings-2")
+        val vanillaSettings = DefaultMenus.all(MainConfig.Gui.Style.VANILLA).getValue("settings-1")
+        val togglePattern = Regex("""type\s*=\s*"xalifriends:toggle",\s*setting\s*=\s*"(\w+)"""")
+        val allSettingKeys = SettingKey.entries.map { it.key }.toSet()
+        val nexoToggleKeys = togglePattern.findAll(nexoSettings).map { it.groupValues[1] }.toSet()
+        val vanillaToggleKeys = togglePattern.findAll(vanillaSettings).map { it.groupValues[1] }.toSet()
+        assertEquals(allSettingKeys, nexoToggleKeys, "Nexo settings menus should expose every SettingKey")
+        assertEquals(allSettingKeys, vanillaToggleKeys, "Vanilla settings menu should expose every SettingKey")
+        for (key in allSettingKeys) {
+            val node = """node = "xalifriends.toggle.$key""""
+            assertTrue(node in nexoSettings, "Nexo settings menus should guard $key with $node")
+            assertTrue(node in vanillaSettings, "Vanilla settings menu should guard $key with $node")
+        }
 
         for ([name, text] in menus) {
             val titleMatch = Regex("""^title\s*=\s*"([^"]+)"""", RegexOption.MULTILINE).find(text)
                 ?: error("$name has no title")
             val title = titleMatch.groupValues[1]
-            val glyph = Regex("""<white><shift:-18><glyph:([a-z0-9_]+)></white>""").matchEntire(title)?.groupValues?.get(1)
+            val glyph = Regex("""<white><shift:-8><glyph:([a-z0-9_]+)></white>""").matchEntire(title)?.groupValues?.get(1)
                 ?: error("$name title should be Nexo's shift and glyph tags: $title")
             assertTrue(glyph in packGlyphIds, "$name uses a glyph the pack does not have: $glyph")
             assertTrue("bedrock {" in text, "$name should configure a Bedrock title/mode")

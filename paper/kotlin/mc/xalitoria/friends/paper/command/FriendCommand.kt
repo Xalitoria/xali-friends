@@ -152,7 +152,13 @@ class FriendCommand(private val plugin: FriendsRuntime) {
         }
         .then(
             Commands.argument("setting", StringArgumentType.word())
-                .suggests { _, builder -> builder.suggestMatching(SettingKey.canonicalNames()) }
+                .suggests { ctx, builder ->
+                    val player = ctx.source.sender as? Player
+                    val allowed = if (player != null) {
+                        SettingKey.entries.filter { plugin.service.canToggle(player, it) }.map { it.key }
+                    } else SettingKey.canonicalNames()
+                    builder.suggestMatching(allowed)
+                }
                 .executes { ctx ->
                     val player = guard(ctx) ?: return@executes CommandResult.PASS()
                     val name = StringArgumentType.getString(ctx, "setting")
@@ -165,8 +171,11 @@ class FriendCommand(private val plugin: FriendsRuntime) {
                 .then(
                     Commands.argument("value", StringArgumentType.word())
                         .suggests { ctx, builder ->
-                            val setting = runCatching { StringArgumentType.getString(ctx, "setting") }.getOrNull()
-                            val suggestions = setting?.let(SettingKey::of)?.suggestedValues().orEmpty()
+                            val player = ctx.source.sender as? Player
+                            val setting = runCatching { StringArgumentType.getString(ctx, "setting") }.getOrNull()?.let(SettingKey::of)
+                            val suggestions = if (setting != null && (player == null || plugin.service.canToggle(player, setting))) {
+                                setting.suggestedValues()
+                            } else emptyList()
                             builder.suggestMatching(suggestions)
                         }
                         .executes { ctx ->

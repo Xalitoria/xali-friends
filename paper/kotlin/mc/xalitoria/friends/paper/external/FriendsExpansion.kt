@@ -23,7 +23,7 @@ import org.bukkit.entity.Player
  * - `friends`, `online`, `requests`: counts. `status`: the player's own status (or `words.no-status`); `status_raw` is empty when unset.
  * - `page_friends`, `pages_friends`, `page_requests`, `pages_requests`: the page the player's menu is on, and how many there are.
  * - `has_next_friends`, `has_previous_friends`, `has_next_requests`, `has_previous_requests`: true or false.
- * - `setting_invites`, `setting_notifications`, `setting_messages`, `setting_lastseen`, `setting_jump`, `setting_server`
+ * - `setting_invites`, `setting_notifications`, `setting_messages`, `setting_lastseen`, `setting_jump`, `setting_server`, `setting_alert`
  *   (and their [SettingKey] aliases): a setting as a localized word. With `_state` appended (`setting_messages_state`) it returns
  *   a fixed machine value: `on` or `off`, and for `messages` `everyone`, `friends` or `nobody`.
  * - `friend_<n>_<field>`: place n (from 1) of the friends page the player's menu is on. Fields: `present` (true/false),
@@ -58,13 +58,32 @@ class FriendsExpansion(private val plugin: XaliFriends) : PlaceholderExpansion()
             key == "status" -> status(snapshot.profile)
             key == "status_raw" -> snapshot.profile.status?.verbatim().orEmpty()
             key.startsWith("setting_") && key.endsWith("_state") ->
-                SettingKey.of(key.removePrefix("setting_").removeSuffix("_state"))?.let(snapshot.settings::stateOf)
+                SettingKey.of(key.removePrefix("setting_").removeSuffix("_state"))?.let { settingKey ->
+                    effectiveSettings(viewer, snapshot.settings, settingKey).stateOf(settingKey)
+                }
             key.startsWith("setting_") ->
-                SettingKey.of(key.removePrefix("setting_"))?.let { view.setting(snapshot.settings, it) }
+                SettingKey.of(key.removePrefix("setting_"))?.let { settingKey ->
+                    view.setting(effectiveSettings(viewer, snapshot.settings, settingKey), settingKey)
+                }
             // The rest is about the menu a player has open, and a player who is not online here has none.
             isMenu(key) -> if (viewer == null) "" else menu(viewer, snapshot, key)
             else -> null
         }
+    }
+
+    /**
+     * Effective settings for [key]: if [viewer] is online and lacks permission to change [key], returns `config.yml`'s
+     * default immediately and schedules a background DB reset when the stored value differs.
+     */
+    private fun effectiveSettings(
+        viewer: Player?,
+        stored: com.xalitoria.friends.model.Settings,
+        key: SettingKey,
+    ): com.xalitoria.friends.model.Settings {
+        if (viewer == null || plugin.service.canToggle(viewer, key)) return stored
+        val defaults = plugin.config.data.defaults.settings()
+        if (stored.stateOf(key) != defaults.stateOf(key)) plugin.service.scheduleLockedSync(viewer)
+        return defaults
     }
 
     /**

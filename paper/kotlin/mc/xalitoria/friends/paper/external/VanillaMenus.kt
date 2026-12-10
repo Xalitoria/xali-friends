@@ -1,6 +1,7 @@
 package mc.xalitoria.friends.paper.external
 
 import com.xalitoria.friends.model.SettingKey
+import mc.xalitoria.friends.paper.data.constants.Permissions
 import mc.xalitoria.friends.paper.external.DefaultMenus.MAIN
 import mc.xalitoria.friends.paper.external.DefaultMenus.PROFILE
 import mc.xalitoria.friends.paper.external.DefaultMenus.REMOVE
@@ -347,21 +348,33 @@ internal object VanillaMenus {
         appendLine("items {")
         appendLine("  filler { material = \"gray_stained_glass_pane\", slots = [${(0 until 36).joinToString()}], priority = 100, name = \" \" }")
         val toggles = listOf(
-            Toggle(SettingKey.INVITES, "paper", 10, "Friend Requests"),
-            Toggle(SettingKey.NOTIFICATIONS, "bell", 12, "Notifications"),
-            Toggle(SettingKey.MESSAGES, "writable_book", 14, "Private Messages"),
-            Toggle(SettingKey.LAST_SEEN, "clock", 16, "Show Last Seen"),
-            Toggle(SettingKey.JUMP, "ender_pearl", 20, "Allow Jumping"),
-            Toggle(SettingKey.SERVER, "compass", 24, "Show Current Server"),
+            Toggle(SettingKey.ALERT, "note_block", 10, "Alerts"),
+            Toggle(SettingKey.INVITES, "paper", 12, "Friend Requests"),
+            Toggle(SettingKey.NOTIFICATIONS, "bell", 14, "Notifications"),
+            Toggle(SettingKey.MESSAGES, "writable_book", 16, "Private Messages"),
+            Toggle(SettingKey.LAST_SEEN, "clock", 19, "Show Last Seen"),
+            Toggle(SettingKey.SERVER, "compass", 21, "Show Current Server"),
+            Toggle(SettingKey.JUMP, "ender_pearl", 23, "Allow Jumping"),
         )
         for (toggle in toggles) {
             val key = toggle.setting.key
+            val permission = Permissions.toggle(toggle.setting)
             appendLine(
                 indent(
                     """
+                    ${key}_locked {
+                      material = "gray_dye"
+                      slot = ${toggle.slot}
+                      priority = 0
+                      name = "&7${toggle.label}"
+                      lore = ["&7Current: &f%xfriends_setting_$key%", "", "&7Locked to default"]
+                      update = true
+                      view.require = [{ condition { type = "not", condition { type = "permission", node = "$permission" } } }]
+                    }
                     $key {
                       material = "${toggle.material}"
                       slot = ${toggle.slot}
+                      priority = 10
                       name = "&e${toggle.label}"
                       lore = ["&7Current: &f%xfriends_setting_$key%", "", "&eClick to change"]
                       update = true
@@ -374,7 +387,7 @@ internal object VanillaMenus {
         }
         appendLine("  status {")
         appendLine("""    material = "name_tag"""")
-        appendLine("    slot = 22")
+        appendLine("    slot = 25")
         appendLine("""    name = "&eYour Status"""")
         appendLine("""    lore = ["&7Current: &f%xfriends_status%", "", "&7Left-click to change status", "&7Right-click to clear status"]""")
         appendLine("    update = true")

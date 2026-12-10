@@ -38,6 +38,8 @@ class SettingsTest {
         assertEquals(SettingKey.LAST_SEEN, SettingKey.of("lastseen"))
         assertEquals(SettingKey.JUMP, SettingKey.of("jump"))
         assertEquals(SettingKey.SERVER, SettingKey.of("server"))
+        assertEquals(SettingKey.ALERT, SettingKey.of("alert"))
+        assertEquals(SettingKey.ALERT, SettingKey.of("ALERTS"))
 
         assertNull(SettingKey.of("notifies"))
         assertNull(SettingKey.of("unknown"))
@@ -47,7 +49,7 @@ class SettingsTest {
     @Test
     fun `canonical names are verbose and ordered`() {
         assertEquals(
-            listOf("invites", "notifications", "messages", "lastseen", "jump", "server"),
+            listOf("invites", "notifications", "messages", "lastseen", "jump", "server", "alert"),
             SettingKey.canonicalNames(),
         )
     }
@@ -57,10 +59,11 @@ class SettingsTest {
         var settings = Settings()
         assertEquals("on", settings.stateOf(SettingKey.INVITES))
         assertEquals("on", settings.stateOf(SettingKey.NOTIFICATIONS))
-        assertEquals("friends", settings.stateOf(SettingKey.MESSAGES))
+        assertEquals("everyone", settings.stateOf(SettingKey.MESSAGES))
         assertEquals("on", settings.stateOf(SettingKey.LAST_SEEN))
         assertEquals("on", settings.stateOf(SettingKey.JUMP))
         assertEquals("on", settings.stateOf(SettingKey.SERVER))
+        assertEquals("on", settings.stateOf(SettingKey.ALERT))
 
         settings = settings.toggled(SettingKey.INVITES)
         assertFalse(settings.invites)
@@ -71,12 +74,12 @@ class SettingsTest {
         assertEquals("off", settings.stateOf(SettingKey.NOTIFICATIONS))
 
         settings = settings.toggled(SettingKey.MESSAGES)
-        assertEquals(MessagePrivacy.ENABLED, settings.messages)
-        assertEquals("everyone", settings.stateOf(SettingKey.MESSAGES))
-
-        settings = settings.toggled(SettingKey.MESSAGES)
         assertEquals(MessagePrivacy.DISABLED, settings.messages)
         assertEquals("nobody", settings.stateOf(SettingKey.MESSAGES))
+
+        settings = settings.toggled(SettingKey.MESSAGES)
+        assertEquals(MessagePrivacy.FRIENDS_ONLY, settings.messages)
+        assertEquals("friends", settings.stateOf(SettingKey.MESSAGES))
 
         settings = settings.toggled(SettingKey.LAST_SEEN)
         assertFalse(settings.showLastSeen)
@@ -89,6 +92,46 @@ class SettingsTest {
         settings = settings.toggled(SettingKey.SERVER)
         assertFalse(settings.showServer)
         assertEquals("off", settings.stateOf(SettingKey.SERVER))
+
+        settings = settings.toggled(SettingKey.ALERT)
+        assertFalse(settings.alert)
+        assertEquals("off", settings.stateOf(SettingKey.ALERT))
+    }
+
+    @Test
+    fun `enforceDefaults resets only locked settings to config defaults`() {
+        val defaults = Settings(
+            invites = true,
+            notifications = false,
+            messages = MessagePrivacy.ENABLED,
+            showLastSeen = true,
+            jump = false,
+            showServer = true,
+            alert = false,
+        )
+        val stored = Settings(
+            invites = false,
+            notifications = true,
+            messages = MessagePrivacy.DISABLED,
+            showLastSeen = false,
+            jump = true,
+            showServer = false,
+            alert = true,
+        )
+        val allowed = setOf(SettingKey.INVITES, SettingKey.MESSAGES)
+        val enforced = stored.enforceDefaults(defaults) { it in allowed }
+        assertEquals(
+            Settings(
+                invites = false,
+                notifications = false,
+                messages = MessagePrivacy.DISABLED,
+                showLastSeen = true,
+                jump = false,
+                showServer = true,
+                alert = false,
+            ),
+            enforced,
+        )
     }
 
     @Test
@@ -101,6 +144,7 @@ class SettingsTest {
         assertTrue("    to-target: |-\n" in encoded, "request.to-target should use |- literal block scalar:\n$encoded")
         assertFalse("\\\n" in encoded, "single-line strings should not be backslash-wrapped at 80 chars:\n$encoded")
         assertTrue("toggle-notifications:" in encoded)
+        assertTrue("toggle-alert:" in encoded)
         assertTrue("toggle-messages:" in encoded)
         assertTrue("notifications:" in encoded)
         assertTrue("  request:\n" in encoded)

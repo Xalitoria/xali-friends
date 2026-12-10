@@ -21,7 +21,21 @@ class FriendProfile(
     val showLastSeen: Boolean,
     val jumpEnabled: Boolean,
     val showServer: Boolean,
+    val alertEnabled: Boolean,
 ) {
+    constructor(
+        uuid: UUID,
+        name: String,
+        status: String,
+        lastSeen: Instant?,
+        invitesEnabled: Boolean,
+        notificationsEnabled: Boolean,
+        messagePrivacy: String,
+        showLastSeen: Boolean,
+        jumpEnabled: Boolean,
+        showServer: Boolean,
+    ) : this(uuid, name, status, lastSeen, invitesEnabled, notificationsEnabled, messagePrivacy, showLastSeen, jumpEnabled, showServer, true)
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is FriendProfile) return false
@@ -34,13 +48,14 @@ class FriendProfile(
             messagePrivacy == other.messagePrivacy &&
             showLastSeen == other.showLastSeen &&
             jumpEnabled == other.jumpEnabled &&
-            showServer == other.showServer
+            showServer == other.showServer &&
+            alertEnabled == other.alertEnabled
     }
 
     override fun hashCode(): Int = Objects.hash(
-        uuid, name, status, lastSeen, invitesEnabled, notificationsEnabled, messagePrivacy, showLastSeen, jumpEnabled, showServer,
+        uuid, name, status, lastSeen, invitesEnabled, notificationsEnabled, messagePrivacy, showLastSeen, jumpEnabled, showServer, alertEnabled,
     )
 
     override fun toString(): String =
-        "FriendProfile(uuid=$uuid, name=$name, status=$status, invites=$invitesEnabled, notifications=$notificationsEnabled, messages=$messagePrivacy)"
+        "FriendProfile(uuid=$uuid, name=$name, status=$status, invites=$invitesEnabled, notifications=$notificationsEnabled, messages=$messagePrivacy, alert=$alertEnabled)"
 }

@@ -108,7 +108,7 @@ any file on parse error, keeping the previous configuration active until you fix
 | `friends.limit` | off | A limit per group. A player gets the highest limit among the groups they hold the permission `xalifriends.group.<group>` for, and always the default group's. `enabled`, `default-group` and `groups` (group to limit) set it. |
 | `friends.request-expiry` | `0` | Minutes a request stays open; `0` keeps it until it is answered. |
 | `friends.per-page` | `5` | Lines per page of `/friend list` and `/friend requests`. |
-| `defaults` | all on, messages from friends only | What a new player starts with: `friend-requests`, `notifications`, `private-messages` (`ENABLED`, `FRIENDS_ONLY` or `DISABLED`), `show-last-seen`, `jump`, `show-server`. |
+| `defaults` | all on, messages from everyone | What a new player starts with: `friend-requests`, `notifications`, `private-messages` (`ENABLED`, `FRIENDS_ONLY` or `DISABLED`), `show-last-seen`, `jump`, `show-server`, `alert`. |
 | `notifications` | `1`, `1` | `online-friends-minimum` and `requests-minimum`: how many friends online, or requests waiting, a joining player needs before being told. |
 | `gui` | on | `enabled`, `menu` (the main menu: an id or the name of a menu of your own), `style` (`auto`, `vanilla` or `nexo`), `write-menus`, and legacy `friends-per-page` / `requests-per-page`, see [The menus](#the-menus). |
 | `packs` | none | The [resource pack](#the-resource-pack) installer. |
@@ -134,16 +134,23 @@ any file on parse error, keeping the previous configuration active until you fix
 | `/friend list [page]`, `requests [page]` | The friends, and the requests waiting. |
 | `/friend status <text>`, `removestatus` | Say what the player is up to (64 characters). |
 | `/friend jump <friend>` | Go to the server a friend is on (behind Velocity). |
-| `/friend toggle <invites\|notifications\|messages\|lastseen\|jump\|server> [value]` | Change a setting (or set it explicitly: `true`/`false`/`on`/`off` for booleans; `none`/`friends`/`all` for `messages`). Shorthands are also accepted: `invs`/`inv`, `notifs`/`notify`, `msgs`/`msg`. |
+| `/friend toggle <invites\|notifications\|messages\|lastseen\|jump\|server\|alert> [value]` | Change a setting (or set it explicitly: `true`/`false`/`on`/`off` for booleans; `none`/`friends`/`all` for `messages`). Shorthands are also accepted: `invs`/`inv`, `notifs`/`notify`, `msgs`/`msg`, `alerts`. |
 | `/friend admin reload` | Reload the config and messages. Permission `xalifriends.reload`. |
 | `/friend admin menus reset [auto\|vanilla\|nexo] [menu]` | Put the shipped menus, or one (`reset profile`, `reset nexo profile`), back into `plugins/XaliFriends/menus`, keeping each file it replaces as `<name>.conf.bak`, and have XaliMenu read them. Permission `xalifriends.reload`. |
 | `/friend admin pack update` | Install the menu resource pack into Nexo or ItemsAdder again, see [The resource pack](#the-resource-pack). Permission `xalifriends.pack`. |
 | `/xalifriendsv reload` (Velocity; aliases `/friendsv`, `/xfriendsv`) | Reload Velocity's `config.yml` and master language file, and push updated messages to every online Paper server immediately. Permission `xalifriendsv.reload`. |
 
-Everyone may use the friend commands (`xalifriends.friend`, default on; `xalifriends.jump`, default on, for `jump`). Staff
-with `xalifriends.vanish.bypass` (default op) can still see vanished friends on Paper when no vanish plugin's layered
-permission applies. A player is named by name or UUID and found by the last name they were seen under, so a request can
-go to someone who is offline.
+Everyone may use the friend commands (`xalifriends.friend`, default on; `xalifriends.jump`, default on, for `jump`) and
+change each setting (`xalifriends.toggle.invites`, `xalifriends.toggle.notifications`, `xalifriends.toggle.messages`,
+`xalifriends.toggle.lastseen`, `xalifriends.toggle.jump`, `xalifriends.toggle.server`, and `xalifriends.toggle.alert`, all default on). If a player
+lacks `xalifriends.toggle.<setting>`, that setting automatically resets to its `defaults` value in `config.yml` (on
+join, reload, cache refresh, toggle attempt, or menu view), `/friend toggle` refuses and hides it from tab-completion,
+and the shipped settings menus show a non-clickable locked icon (`nexo:friend_toggle_gray` in `nexo` style, `gray_dye`
+in `vanilla` style) displaying the default value. Players with `xalifriends.alert.silent` (default off) do not trigger
+join/leave alerts for their friends (checked on Velocity when behind the proxy, and on Paper standalone or locally),
+while remaining visible as online in friends lists, menus, and `/friend jump`. Staff with `xalifriends.vanish.bypass` (default op) can still see
+vanished friends on Paper when no vanish plugin's layered permission applies. A player is named by name or UUID and
+found by the last name they were seen under, so a request can go to someone who is offline.
 
 Messages in `language/<language>.yml` support legacy `&` codes, hex (`&#RRGGBB`, `&x&R&R&G&G&B&B`), named colors
 (`{#gold}`), CMI gradients (`{#15803D>}text{#4ADE80<}`) and MiniMessage tags (such as
@@ -172,7 +179,7 @@ typed cannot add formatting or click actions of their own.
 
 ### Friends-only messages
 
-With XaliChat, `messages` (aliases `msgs`, `msg`) decides who may send a player private messages: **no one**, **friends only** (the default) or **everyone**.
+With XaliChat, `messages` (aliases `msgs`, `msg`) decides who may send a player private messages: **no one**, **friends only** or **everyone** (the default).
 `/xfriend toggle messages` or the settings menu cycles through all three. XaliChat asks this plugin through its `PrivateMessageGate`, for messages from the same
 server and from other servers. The sender is told the player is not accepting messages from them. Staff with
 `xalichat.bypass.message.ignore` are not stopped. See
@@ -207,7 +214,7 @@ dialogs on Java 1.21.6+, anvils on older Java clients and forms on Bedrock).
 
 | Condition | Keys | Holds when |
 |---|---|---|
-| `xalifriends:setting` | `setting` (`invites`, `notifications`, `messages`, `lastseen`, `jump` or `server`; shorthands accepted), `value` (`on`/`off`, or `everyone`/`friends`/`nobody` for `messages`). | The viewer's setting matches `value`. |
+| `xalifriends:setting` | `setting` (`invites`, `notifications`, `messages`, `lastseen`, `jump`, `server` or `alert`; shorthands accepted), `value` (`on`/`off`, or `everyone`/`friends`/`nobody` for `messages`). | The viewer's setting matches `value`. |
 | `xalifriends:has-requests` | | The viewer has at least one pending friend request. |
 | `xalifriends:selected` | `check`: `present`, `favorite`, `jumpable` or `online`. | The friend picked for `xalifriends:profile` satisfies `check`. |
 
@@ -219,7 +226,7 @@ dialogs on Java 1.21.6+, anvils on older Java clients and forms on Bedrock).
 | `xalifriends:accept`, `deny` | `player`: a UUID, a name or `all`. Placeholders and `{uuid}` are filled in. |
 | `xalifriends:remove`, `jump` | `player` |
 | `xalifriends:favorite` | `player`; optional `state` (`true`/`false`/`on`/`off`) to set explicitly instead of toggling. |
-| `xalifriends:toggle` | `setting`: `invites`, `notifications`, `messages`, `lastseen`, `jump` or `server` (shorthands accepted); optional `value` (`true`/`false`/`on`/`off` or `none`/`friends`/`all`). |
+| `xalifriends:toggle` | `setting`: `invites`, `notifications`, `messages`, `lastseen`, `jump`, `server` or `alert` (shorthands accepted); optional `value` (`true`/`false`/`on`/`off` or `none`/`friends`/`all`). |
 | `xalifriends:status` | `text`: the new status (empty clears it; `{input}` from an `input` prompt). |
 | `xalifriends:clear-status` | |
 | `xalifriends:select` | `player`: a friend's UUID or name (`{uuid}` from a catalog); also keeps `place` (1-based) for legacy menus. |
@@ -237,7 +244,7 @@ versions (using `%xfriends_friend_<n>_...%`, `xalifriends:page` or `/xfriend` pl
 |---|---|
 | `xalifriends:friends` | The viewer's friends (online first). |
 | `xalifriends:requests` | Players with a pending incoming request to the viewer. |
-| `xalifriends:settings` | Setting keys (`invites`, `notifications`, `messages`, `lastseen`, `jump`, `server`). |
+| `xalifriends:settings` | Setting keys (`invites`, `notifications`, `messages`, `lastseen`, `jump`, `server`, `alert`). |
 
 **Activators** (menus that can open automatically on events):
 
@@ -265,7 +272,7 @@ nobody has asked for ten minutes. The ones about the menu (`page_`, `pages_`, `h
 | `friends`, `online`, `requests` | Counts. `status` is the player's own status (`words.no-status` when unset); `status_raw` is empty when unset. A status carries no colors or tags of its own, here and in `friend_<n>_status`: a player typed it. |
 | `page_friends`, `pages_friends`, `page_requests`, `pages_requests` | The page a legacy menu is on, and how many there are. |
 | `has_next_friends`, `has_previous_friends`, `has_next_requests`, `has_previous_requests` | `true` or `false` (for legacy menus). |
-| `setting_invites`, `setting_notifications`, `setting_messages`, `setting_lastseen`, `setting_jump`, `setting_server` | A setting as a word (from `words` in the language file); shorthands (`invs`/`inv`, `notifs`/`notify`, `msgs`/`msg`) are also accepted. With `_state` appended (`setting_messages_state`): fixed machine values (`on`/`off`, and `everyone`/`friends`/`nobody` for `messages`). |
+| `setting_invites`, `setting_notifications`, `setting_messages`, `setting_lastseen`, `setting_jump`, `setting_server`, `setting_alert` | A setting as a word (from `words` in the language file); shorthands (`invs`/`inv`, `notifs`/`notify`, `msgs`/`msg`, `alerts`) are also accepted. With `_state` appended (`setting_messages_state`): fixed machine values (`on`/`off`, and `everyone`/`friends`/`nobody` for `messages`). |
 | `friend_<n>_<field>` | Place *n* (from 1) of the friends on the current page (legacy menus). Fields: `present`, `name`, `uuid`, `status`, `online`, `state`, `seen` (online, and on which server when that is known and shown), `last_seen` (just the last-seen date, or hidden/never), `server` (empty when unknown or hidden), `jumpable` (`true` when the viewer may jump to them now), `since`, `favorite`, `marker`, `star` (`favorite-marker` + space for favorites, empty otherwise). |
 | `request_<n>_<field>` | The same for requests: `present`, `name`, `uuid`, `date`. |
 | `selected_<field>` | The friend picked in the menu, with a friend's fields. |

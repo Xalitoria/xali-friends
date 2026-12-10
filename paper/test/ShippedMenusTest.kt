@@ -99,6 +99,9 @@ class ShippedMenusTest {
             for ([name, text] in mc.xalitoria.friends.paper.external.DefaultMenus.all(style)) {
                 assertFalse(Regex("(?m)^(layout|legend)\\b").containsMatchIn(text), "$style $name has a menu-level layout or legend: XaliMenu ignores them")
                 assertTrue(name in ShippedMenus.NAMES, "$style $name is not a name of ShippedMenus")
+                if (style == mc.xalitoria.friends.paper.data.config.MainConfig.Gui.Style.NEXO) {
+                    assertFalse(Regex("""(?m)^\s*model\s*=""").containsMatchIn(text), "Nexo $name should use item-model rather than legacy custom_model_data")
+                }
             }
         }
     }

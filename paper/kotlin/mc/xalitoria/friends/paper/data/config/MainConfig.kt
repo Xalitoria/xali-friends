@@ -100,7 +100,7 @@ data class MainConfig(
         val notifications: Boolean = true,
         @YamlComment("ENABLED (everyone), FRIENDS_ONLY or DISABLED (nobody).")
         @SerialName("private-messages")
-        val privateMessages: MessagePrivacy = MessagePrivacy.FRIENDS_ONLY,
+        val privateMessages: MessagePrivacy = MessagePrivacy.ENABLED,
         @SerialName("show-last-seen")
         val showLastSeen: Boolean = true,
         @YamlComment("Whether friends may jump to a player's server (with the proxy plugin).")
@@ -108,6 +108,8 @@ data class MainConfig(
         @SerialName("show-server")
         @YamlComment("Whether friends are told which server a player is on (with the proxy plugin).")
         val showServer: Boolean = true,
+        @YamlComment("Whether friends are alerted when a player joins or leaves.")
+        val alert: Boolean = true,
     ) {
         fun settings(): Settings = Settings(
             invites = friendRequests,
@@ -116,6 +118,7 @@ data class MainConfig(
             showLastSeen = showLastSeen,
             jump = jump,
             showServer = showServer,
+            alert = alert,
         )
     }
 

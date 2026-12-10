@@ -71,32 +71,32 @@ class PackInstall {
     @Test
     fun aPackIsUnpackedIntoTheHandlersFolderAndNotFetchedAgainUntilItChanges() {
         val requests = mutableListOf<String>()
-        val first = zip("items/friends.yml" to "a", "pack/assets/minecraft/textures/x.png" to "png")
+        val first = zip("items/xalifriends.yml" to "a", "pack/external_packs/xalifriends/assets/xalifriends/textures/x.png" to "png")
         val result = install(release(first, requests = requests)).single()
         assertEquals(Status.INSTALLED, result.status, result.detail)
-        assertEquals("a", plugins.resolve("Nexo/items/friends.yml").readText())
-        assertTrue(plugins.resolve("Nexo/pack/assets/minecraft/textures/x.png").exists())
+        assertEquals("a", plugins.resolve("Nexo/items/xalifriends.yml").readText())
+        assertTrue(plugins.resolve("Nexo/pack/external_packs/xalifriends/assets/xalifriends/textures/x.png").exists())
         assertEquals(2, requests.size, "the checksum and the zip")
 
         requests.clear()
         assertEquals(Status.CURRENT, install(release(first, requests = requests)).single().status)
         assertEquals(listOf("$base/friends-gui-nexo.zip.sha256"), requests, "only the checksum is fetched")
 
-        val second = zip("items/friends.yml" to "b")
+        val second = zip("items/xalifriends.yml" to "b")
         assertEquals(Status.INSTALLED, install(release(second)).single().status)
-        assertEquals("b", plugins.resolve("Nexo/items/friends.yml").readText())
+        assertEquals("b", plugins.resolve("Nexo/items/xalifriends.yml").readText())
     }
 
     @Test
     fun itemsAdderGetsItsOwnFolderAndFile() {
         val requests = mutableListOf<String>()
-        val bytes = zip("contents/xalifriends/configs/items.yml" to "x")
+        val bytes = zip("contents/xalifriends/configs/xalifriends.yml" to "x")
         val downloader = Downloader { url ->
             requests += url
             if (url.endsWith(".sha256")) "${PackInstaller.sha256(bytes)}  f\n".toByteArray() else bytes
         }
         assertEquals(Status.INSTALLED, install(downloader, Handler.ITEMSADDER).single().status)
-        assertTrue(plugins.resolve("ItemsAdder/contents/xalifriends/configs/items.yml").exists())
+        assertTrue(plugins.resolve("ItemsAdder/contents/xalifriends/configs/xalifriends.yml").exists())
         assertEquals("$base/friends-gui-itemsadder.zip.sha256", requests.first())
     }
 

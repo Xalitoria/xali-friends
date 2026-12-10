@@ -22,7 +22,7 @@ There is one pack per place it can be installed:
 | Folder | Zip | Goes |
 |---|---|---|
 | `vanilla` | `friends-gui-vanilla.zip` | A resource pack: host it and set it in `server.properties`, or send it from a plugin. |
-| `nexo` | `friends-gui-nexo.zip` | Unpacked into `plugins/Nexo` (`items/`, `glyphs/`, `pack/`). |
+| `nexo` | `friends-gui-nexo.zip` | Unpacked into `plugins/Nexo` (`items/xalifriends.yml`, `glyphs/xalifriends.yml`, `pack/external_packs/xalifriends/`). |
 | `itemsadder` | `friends-gui-itemsadder.zip` | Unpacked into `plugins/ItemsAdder` (`contents/xalifriends/`). |
 
 XaliFriends can install the Nexo and ItemsAdder packs itself, see
@@ -49,15 +49,15 @@ in its `config.yml` is `nexo` or `itemsadder` (the default is `none`, which down
 
 ### Glyphs
 
-The menu backgrounds use the `xfriends_` prefix in Nexo (`glyphs/friends.yml`, used as `<glyph:xfriends_id>`, since Nexo glyph ids are not namespaced) and the `xalifriends` namespace in ItemsAdder (`font_images` in `contents/xalifriends/configs/items.yml`, used as `:xalifriends:id:` or `<glyph:xalifriends:id>`). The vanilla pack has no ids, only the characters. The textures are in `friends/ui`, named like the unprefixed id.
+The menu backgrounds use the `xfriends_` prefix in Nexo (`glyphs/xalifriends.yml`, used as `<glyph:xfriends_id>`, since Nexo glyph ids are not namespaced) and the `xalifriends` namespace in ItemsAdder (`font_images` in `contents/xalifriends/configs/xalifriends.yml`, used as `:xalifriends:id:` or `<glyph:xalifriends:id>`). The vanilla pack has no ids, only the characters. The textures live under `textures/ui/` in the `xalifriends` namespace across all three packs, named like the unprefixed id.
 
 | Nexo glyph | ItemsAdder font image | Character | Background | Shipped Nexo menus that draw it |
 |---|---|---|---|---|
 | `xfriends_friends` | `xalifriends:friends` | `ᛧ` | Friend list | `xalifriends:friends` |
 | `xfriends_profile` | `xalifriends:profile` | `᛫` | A friend's profile | `xalifriends:profile`, `xalifriends:remove` |
 | `xfriends_requests` | `xalifriends:requests` | `᛬` | Friend requests | `xalifriends:requests` |
-| `xfriends_settings_1` | `xalifriends:settings_1` | `᛭` | Settings, page 1 (with jumping) | `xalifriends:settings-1` |
-| `xfriends_settings_2` | `xalifriends:settings_2` | `ᛸ` | Settings, page 2 | `xalifriends:settings-2` |
+| `xfriends_settings_1` | `xalifriends:settings_1` | `᛭` | Settings, page 1 (alerts, requests, notifications, private messages) | `xalifriends:settings-1` |
+| `xfriends_settings_2` | `xalifriends:settings_2` | `ᛸ` | Settings, page 2 (online time, server, jumping) | `xalifriends:settings-2` |
 | `xfriends_settings_1_teleport` | `xalifriends:settings_1_teleport` | `ᛴ` | Settings, page 1 labeled "teleport requests" instead of jumping | none |
 | `xfriends_change_status` | `xalifriends:change_status` | `ᛨ` | Anvil screen for changing the status | none |
 
@@ -107,11 +107,14 @@ ViaVersion and ViaBackwards 5.12.2.
   and can turn them back into `overrides` for formats below 1.21.4 (`LegacyItemOverridesConverter`), but its range never
   goes that low, so that code does not run. It does not rewrite a model that exists in the current layout only.
 
-That last point matters for exactly one file. `player_head.json` uses the special model `player_head`, which exists from
-format 63 (1.21.6). Formats 46-62 (1.21.4 and 1.21.5) call it `head` with `"kind": "player"`; this was read from the
-client jars of 1.21.4, 1.21.5, 1.21.6, 1.21.8, 1.21.9 and 1.21.11. The Nexo pack therefore carries
-`pack/external_packs/friends-gui`, an import with an overlay `friends_1_21_4` for formats 46-62 that holds the old form.
-Nexo merged it into its `pack.mcmeta` and renamed the models it points at the same way as in the root file.
+That last point matters for the two scaled head item definitions (`xalifriends:little_head` and `xalifriends:big_head`). They
+use the special model `player_head`, which exists from format 63 (1.21.6). Formats 46-62 (1.21.4 and 1.21.5) call it
+`head` with `"kind": "player"`; this was read from the client jars of 1.21.4, 1.21.5, 1.21.6, 1.21.8, 1.21.9 and
+1.21.11. The Nexo pack therefore keeps all of its resource pack files in a single external pack at
+`pack/external_packs/xalifriends` (with `assets/xalifriends/` alongside its `pack.mcmeta` and the `xalifriends_1_21_4` overlay for
+formats 46-62). Nexo merges `pack/external_packs` (`Pack.import.external_packs: true`, the default) before
+`pack/assets/` and before generating item models and glyphs, keeps the overlay in its `pack.mcmeta`, and leaves
+`plugins/Nexo/pack/assets/` untouched for server-specific overrides.
 
 The vanilla pack does not have this overlay: it starts at format 84 and promises nothing below that. Nothing else in it
 differs by format: `range_dispatch` on `custom_model_data` and the `items` atlas are the same from 1.21.4.
@@ -125,28 +128,34 @@ differs by format: `range_dispatch` on `custom_model_data` and the `items` atlas
 - **`pack.mcmeta`**: `pack_format: 15` became the format range above.
 - **Item models**: `models/item/paper.json` and `models/item/player_head.json` picked a model by `overrides` on
   `custom_model_data`, which the game has ignored since 1.21.4. `items/paper.json` and `items/player_head.json` now do
-  it with a `range_dispatch` on `minecraft:custom_model_data` (the same thresholds: 3700-3716 for the buttons, 5000 and
-  10050 for the heads) and set `oversized_in_gui: true` so the 2x2 big head and multi-slot buttons are not clipped to a
-  16x16 slot in Minecraft 1.21.6+/26.x. The vanilla definition is the fallback. The legacy `models/item` and
-  `models/block` files are gone.
-- **Heads**: the two head variants are `special` models on the base models `friends:item/little_head` and `big_head`,
+  it with a `range_dispatch` on `minecraft:custom_model_data` (thresholds 3700-3722 for the buttons including
+  `toggle_gray`, `add`, `back`, and `change_status`, and 5000 and 10050 for the heads) and set `oversized_in_gui: true`
+  so the 2x2 big head and multi-slot buttons are not clipped to a 16x16 slot in Minecraft 1.21.6+/26.x. The vanilla
+  definition is the fallback. The legacy `models/item` and `models/block` files are gone.
+- **Heads**: the two head variants are `special` models on the base models `xalifriends:item/little_head` and `big_head`,
   which now hold only their `display` transform. The original also had an override for `skeleton_skull` (5050) pointing
   at a model that was never in the pack, so it was not carried over.
-- **Atlas**: the textures sit outside `textures/item`, so `atlases/items.json` adds them (`friends/buttons` and
-  `required/particle`). The old `blocks.json` also listed twelve textures the pack never had.
-- **Nexo**: the Oraxen folder became Nexo's own layout. Items use `itemname` and `Pack: texture:` or `model:`; the six wide
-  buttons (`friend_accept`, `friend_deny`, `friend_invite`, `friend_jump`, `friend_send`, `friend_teleport`) also set
-  `Pack.oversized_in_gui: true` and `Components.item_model: nexo:<id>` so they render unclipped in 1.21.6+/26.x even when
-  `Pack.generation.prefer_item_models` is disabled in Nexo's `settings.yml` (Nexo does not propagate `oversized_in_gui` onto
-  the generated `minecraft:paper` definition). The textures and models are under
-  `pack/assets/minecraft/` rather than Oraxen's `pack/textures` and `pack/models`, which Nexo converts only from an actual
-  Oraxen folder. Item ids are the original's with a `friend_` prefix (`friend_like`, `friend_empty`, ...), so they do not
-  clash with other Nexo items.
-- **ItemsAdder**: moved from the original's `friendsystem` namespace to `xalifriends` (`contents/xalifriends/`), so glyphs and items use `xalifriends:<id>` without needing a prefix.
+- **Namespace and atlas**: all custom textures, models, and dedicated `item_model` definitions live under the `xalifriends`
+  namespace across all three packs (`buttons/generated/`, `buttons/items/`, and `ui/`; the legacy `required/` folder is
+  gone — the transparent hitbox icon lives at `buttons/generated/empty.png`, and vanilla's negative-shift glyphs use
+  Minecraft's native `space` font provider instead of a bitmap hack). In the vanilla pack, `atlases/items.json` adds the
+  `buttons/` directory source and `assets/xalifriends/items/` exposes direct `xalifriends:<id>` item models alongside
+  the `custom_model_data` dispatch in `assets/minecraft/items/{paper,player_head}.json`.
+- **Nexo**: the Oraxen folder became Nexo's own layout. Every item sets `Components.item_model: nexo:<id>` (so no
+  `custom_model_data` fallback on `minecraft:paper` is needed even when `Pack.generation.prefer_item_models` is disabled
+  in Nexo's `settings.yml`); the nine wide buttons (`friend_accept`, `friend_add`, `friend_back`, `friend_change_status`,
+  `friend_deny`, `friend_invite`, `friend_jump`, `friend_send`, `friend_teleport`) also set `Pack.oversized_in_gui: true`
+  so they render unclipped in 1.21.6+/26.x.
+  Scaled player heads use dedicated `item_model` definitions (`xalifriends:little_head` and `xalifriends:big_head` under
+  `assets/xalifriends/items/`, plus their `xalifriends_1_21_4` overlay) instead of overriding `minecraft:player_head` with
+  `custom_model_data`. All resource pack assets live together under `pack/external_packs/xalifriends/assets/xalifriends/` (zero
+  files under `assets/minecraft/`); only Nexo's YAML definitions (`items/xalifriends.yml` and `glyphs/xalifriends.yml`) sit at
+  the top of `plugins/Nexo/`. Item ids are the original's with a `friend_` prefix (`friend_like`, `friend_empty`, ...),
+  so they do not clash with other Nexo items.
+- **ItemsAdder**: moved from the original's `friendsystem` namespace to `xalifriends` (`contents/xalifriends/`, config in `configs/xalifriends.yml`), with matching `buttons/` and `ui/` paths so glyphs and items use `xalifriends:<id>` without needing a prefix.
 - **No party**: the original's party screens (the `party` and `member` glyphs) are gone, and so are the two backgrounds with a
   party button or a party setting. `xfriends_friends` (`xalifriends:friends`) and `xfriends_settings_2` (`xalifriends:settings_2`) are the original's `friends_no_party` and `settings2_no_party`.
-- **Glyphs**: renamed, see [Glyphs](#glyphs). The original packs disagreed about `anvil` (now `xfriends_change_status` / `xalifriends:change_status`): 40 in the vanilla font, 37 in Oraxen's and ItemsAdder's. All
-  three use 40 now. In the vanilla pack the glyphs are in `minecraft:default`. **Nexo puts them in its `nexo:default`
+- **Glyphs**: renamed, see [Glyphs](#glyphs). The GUI backgrounds are cropped tight to the frame (`176x236` at `height: 236, ascent: 27` for the six-row chests and `176x182` at `height: 182, ascent: 30` for `change_status`, using a `-8` left shift), and their interactive buttons (`back`, `change_status`, page arrows) are rendered as real menu items instead of being baked into the background images. In the vanilla pack the glyphs are in `minecraft:default`. **Nexo puts them in its `nexo:default`
   font**, so text that uses them needs `"font": "nexo:default"` there. ItemsAdder puts them in its own font as well.
 
 ## Troubleshooting
@@ -180,8 +189,11 @@ user $ ./gradlew :friends:resourcepack:test
 - every JSON file reads, and the format range covers every 26.x pack version;
 - nothing of the legacy layout is left, item definitions pick models that exist, models find their textures in an atlas,
   glyphs point at textures and language files are flat;
-- the Nexo and ItemsAdder items, models and glyphs have their files, the Nexo glyphs are the vanilla ones, and the Nexo
-  head overlay matches the root `player_head.json` for clients that call the model `head`.
+- the Nexo and ItemsAdder items, models and glyphs have their files, the Nexo glyphs are the vanilla ones, every Nexo
+  asset lives under `pack/external_packs/xalifriends/assets/xalifriends/` (no `assets/minecraft/` overrides), all three
+  packs share the exact same `xalifriends` texture set (with no `required/` folder), and the Nexo
+  `xalifriends_1_21_4` head overlay matches `assets/xalifriends/items/{little_head,big_head}.json` for clients that call the
+  model `head`.
 
 The folders are the sources: edit them, rebuild the zips and attach the new zips to a release.
 

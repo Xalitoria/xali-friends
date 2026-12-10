@@ -117,7 +117,7 @@ class LegacyMigration(
             rows += Player(
                 uuid, name,
                 row[legacy.player.invites] ?: true, row[legacy.player.notifies] ?: true,
-                (MessagePrivacy.of(row[legacy.player.msgs]) ?: MessagePrivacy.FRIENDS_ONLY).id.toByte(),
+                (MessagePrivacy.of(row[legacy.player.msgs]) ?: MessagePrivacy.ENABLED).id.toByte(),
                 row[legacy.player.showLastSeen] ?: true,
                 row[legacy.player.jump] ?: true,
                 row[legacy.player.showServer] ?: true,

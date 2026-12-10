@@ -1,0 +1,35 @@
+xfriends_friends:
+  texture: xalifriends:ui/friends.png
+  ascent: 27
+  height: 236
+  char: ᛧ
+xfriends_change_status:
+  texture: xalifriends:ui/change_status.png
+  ascent: 30
+  height: 182
+  char: ᛨ
+xfriends_profile:
+  texture: xalifriends:ui/profile.png
+  ascent: 27
+  height: 236
+  char: ᛫
+xfriends_requests:
+  texture: xalifriends:ui/requests.png
+  ascent: 27
+  height: 236
+  char: ᛬
+xfriends_settings_1:
+  texture: xalifriends:ui/settings_1.png
+  ascent: 27
+  height: 236
+  char: ᛭
+xfriends_settings_1_teleport:
+  texture: xalifriends:ui/settings_1_teleport.png
+  ascent: 27
+  height: 236
+  char: ᛴ
+xfriends_settings_2:
+  texture: xalifriends:ui/settings_2.png
+  ascent: 27
+  height: 236
+  char: ᛸ

@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mc.xalitoria.friends.paper.XaliFriends
 import mc.xalitoria.friends.paper.XaliFriends.Companion.debug
+import mc.xalitoria.friends.paper.data.constants.Permissions
 import mc.xalitoria.friends.paper.data.db.DatabaseManager.dbTransaction
 import mc.xalitoria.friends.paper.data.db.repository.PlayerRepository
 import org.bukkit.entity.Player
@@ -44,10 +45,21 @@ class PlayerListener(private val plugin: XaliFriends) : Listener {
     @EventHandler
     fun onJoin(event: PlayerJoinEvent) {
         val player = event.player
+        val allowed = plugin.service.allowedToggles(player)
+        val cachedSettings = plugin.cache.get(player.uniqueId)?.settings
+        if (cachedSettings == null || plugin.service.effectiveSettings(cachedSettings, allowed) != cachedSettings) {
+            plugin.service.scheduleLockedSync(player, allowed)
+        }
         val initialVanished = plugin.vanish.isVanished(player)
         // With the proxy plugin the proxy announces arrivals once for the whole network; alone, this server does.
         if (plugin.link == null) {
-            plugin.service.announce(player.uniqueId, player.name, joined = true, vanished = initialVanished)
+            plugin.service.announce(
+                player.uniqueId,
+                player.name,
+                joined = true,
+                vanished = initialVanished,
+                silent = player.hasPermission(Permissions.ALERT_SILENT),
+            )
             summary(player)
         } else {
             // Report initial vanish immediately on join so silent-vanish joins never leak.
@@ -87,7 +99,13 @@ class PlayerListener(private val plugin: XaliFriends) : Listener {
     fun onQuit(event: PlayerQuitEvent) {
         val player = event.player
         if (plugin.link == null) {
-            plugin.service.announce(player.uniqueId, player.name, joined = false, vanished = plugin.vanish.isVanished(player))
+            plugin.service.announce(
+                player.uniqueId,
+                player.name,
+                joined = false,
+                vanished = plugin.vanish.isVanished(player),
+                silent = player.hasPermission(Permissions.ALERT_SILENT),
+            )
         }
         plugin.link?.forget(player.uniqueId)
         plugin.cache.drop(player.uniqueId)

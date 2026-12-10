@@ -46,7 +46,7 @@ class Presentation(private val plugin: FriendsRuntime) {
 
     /** The server [friend] is on, as players read it; empty when it isn't known, they are hidden from [viewer], or they keep it to themselves. */
     fun server(friend: Profile, viewer: Player? = null): String {
-        if (!friend.settings.showServer || !isOnline(viewer, friend)) return ""
+        if (!plugin.service.effectiveSettings(friend).showServer || !isOnline(viewer, friend)) return ""
         val link = plugin.link ?: return ""
         return link.serverOf(friend.uuid, viewer)?.let(link::displayName).orEmpty()
     }
@@ -61,11 +61,11 @@ class Presentation(private val plugin: FriendsRuntime) {
 
     /** "Last seen: <date>", or that it's hidden when the friend chose to hide it. */
     fun lastSeen(friend: Profile): String =
-        if (friend.settings.showLastSeen) words.lastSeen(plugin.filler, date(friend.lastSeen)) else words.lastSeenHidden
+        if (plugin.service.effectiveSettings(friend).showLastSeen) words.lastSeen(plugin.filler, date(friend.lastSeen)) else words.lastSeenHidden
 
     /** Just the last-seen date (or `words.hidden` when hidden, `words.never` when never recorded). */
     fun lastSeenDate(friend: Profile): String =
-        if (friend.settings.showLastSeen) date(friend.lastSeen) else words.hidden
+        if (plugin.service.effectiveSettings(friend).showLastSeen) date(friend.lastSeen) else words.hidden
 
     fun status(profile: Profile): String = profile.status ?: words.noStatus
 
@@ -85,5 +85,6 @@ class Presentation(private val plugin: FriendsRuntime) {
         SettingKey.LAST_SEEN -> toggle(settings.showLastSeen)
         SettingKey.JUMP -> toggle(settings.jump)
         SettingKey.SERVER -> toggle(settings.showServer)
+        SettingKey.ALERT -> toggle(settings.alert)
     }
 }

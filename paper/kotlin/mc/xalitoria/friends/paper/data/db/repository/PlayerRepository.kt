@@ -26,10 +26,11 @@ object PlayerRepository {
         settings = Settings(
             invites = this[PlayerTable.invites],
             notifications = this[PlayerTable.notifications],
-            messages = MessagePrivacy.of(this[PlayerTable.messages].toInt()) ?: MessagePrivacy.FRIENDS_ONLY,
+            messages = MessagePrivacy.of(this[PlayerTable.messages].toInt()) ?: MessagePrivacy.ENABLED,
             showLastSeen = this[PlayerTable.showLastSeen],
             jump = this[PlayerTable.jump],
             showServer = this[PlayerTable.showServer],
+            alert = this[PlayerTable.alert],
         ),
         lastSeen = this[PlayerTable.lastSeen]?.let(Instant::ofEpochMilli),
         status = this[PlayerTable.status],
@@ -75,6 +76,7 @@ object PlayerRepository {
                     it[showLastSeen] = defaults.showLastSeen
                     it[jump] = defaults.jump
                     it[showServer] = defaults.showServer
+                    it[alert] = defaults.alert
                     it[lastSeen] = now
                 }
                 Profile(uuid, name, defaults, Instant.ofEpochMilli(now), status = null)
@@ -101,6 +103,21 @@ object PlayerRepository {
         }
     }
 
+    /** Persists all toggle columns from [settings] in a single update. */
+    suspend fun saveSettings(uuid: UUID, settings: Settings) {
+        dbTransaction {
+            PlayerTable.update({ PlayerTable.uuid eq uuid.toKotlinUuid() }) {
+                it[invites] = settings.invites
+                it[notifications] = settings.notifications
+                it[messages] = settings.messages.id.toByte()
+                it[showLastSeen] = settings.showLastSeen
+                it[jump] = settings.jump
+                it[showServer] = settings.showServer
+                it[alert] = settings.alert
+            }
+        }
+    }
+
     /** Persists the column corresponding to [key] from [settings]. */
     suspend fun saveSetting(uuid: UUID, key: SettingKey, settings: Settings) {
         dbTransaction {
@@ -112,6 +129,7 @@ object PlayerRepository {
                     SettingKey.LAST_SEEN -> it[showLastSeen] = settings.showLastSeen
                     SettingKey.JUMP -> it[jump] = settings.jump
                     SettingKey.SERVER -> it[showServer] = settings.showServer
+                    SettingKey.ALERT -> it[alert] = settings.alert
                 }
             }
         }
@@ -128,6 +146,7 @@ object PlayerRepository {
                     SettingKey.LAST_SEEN -> it[showLastSeen] = enabled
                     SettingKey.JUMP -> it[jump] = enabled
                     SettingKey.SERVER -> it[showServer] = enabled
+                    SettingKey.ALERT -> it[alert] = enabled
                     SettingKey.MESSAGES -> error("Unreachable")
                 }
             }

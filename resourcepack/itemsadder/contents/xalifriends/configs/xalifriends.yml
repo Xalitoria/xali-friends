@@ -1,0 +1,268 @@
+info:
+  namespace: xalifriends
+ 
+font_images:
+  friends:
+    show_in_gui: true
+    path: ui/friends.png
+    symbol: ᛧ
+    scale_ratio: 236
+    y_position: 27
+
+  change_status:
+    show_in_gui: true
+    path: ui/change_status.png
+    symbol: ᛨ
+    scale_ratio: 182
+    y_position: 30
+
+  profile:
+    show_in_gui: true
+    path: ui/profile.png
+    symbol: ᛫
+    scale_ratio: 236
+    y_position: 27
+
+  requests:
+    show_in_gui: true
+    path: ui/requests.png
+    symbol: ᛬
+    scale_ratio: 236
+    y_position: 27
+
+  settings_1:
+    show_in_gui: true
+    path: ui/settings_1.png
+    symbol: ᛭
+    scale_ratio: 236
+    y_position: 27
+
+  settings_1_teleport:
+    show_in_gui: true
+    path: ui/settings_1_teleport.png
+    symbol: ᛴ
+    scale_ratio: 236
+    y_position: 27
+    
+  settings_2:
+    show_in_gui: true
+    path: ui/settings_2.png
+    symbol: ᛸ
+    scale_ratio: 236
+    y_position: 27
+  
+items:
+  arrow_left:
+    display_name: 'arrow_left'
+    resource:
+      material: PAPER
+      model_id: 3701
+      generate: true
+      textures:
+      - buttons/generated/arrow_left.png
+
+  arrow_right:
+    display_name: 'arrow_right'
+    resource:
+      material: PAPER
+      model_id: 3702
+      generate: true
+      textures:
+      - buttons/generated/arrow_right.png
+
+  cancel:
+    display_name: 'cancel'
+    resource:
+      material: PAPER
+      model_id: 3703
+      generate: true
+      textures:
+      - buttons/generated/cancel.png
+
+  confirm:
+    display_name: 'confirm'
+    resource:
+      material: PAPER
+      model_id: 3704
+      generate: true
+      textures:
+      - buttons/generated/confirm.png
+
+  like:
+    display_name: 'like'
+    resource:
+      material: PAPER
+      model_id: 3705
+      generate: true
+      textures:
+      - buttons/generated/like.png
+
+  notify:
+    display_name: 'notify'
+    resource:
+      material: PAPER
+      model_id: 3706
+      generate: true
+      textures:
+      - buttons/generated/notify.png
+
+  no_notify:
+    display_name: 'no_notify'
+    resource:
+      material: PAPER
+      model_id: 3715
+      generate: true
+      textures:
+      - buttons/generated/no_notify.png
+
+
+  settings:
+    display_name: 'settings'
+    resource:
+      material: PAPER
+      model_id: 3707
+      generate: true
+      textures:
+      - buttons/generated/settings.png
+
+  toggle_off:
+    display_name: 'toggle_off'
+    resource:
+      material: PAPER
+      model_id: 3708
+      generate: true
+      textures:
+      - buttons/generated/toggle_off.png
+
+  toggle_on:
+    display_name: 'toggle_on'
+    resource:
+      material: PAPER
+      model_id: 3709
+      generate: true
+      textures:
+      - buttons/generated/toggle_on.png
+
+  toggle_onlyfriends:
+    display_name: 'toggle_onlyfriends'
+    resource:
+      material: PAPER
+      model_id: 3718
+      generate: true
+      textures:
+      - buttons/generated/toggle_onlyfriends.png
+
+  toggle_gray:
+    display_name: 'toggle_gray'
+    resource:
+      material: PAPER
+      model_id: 3719
+      generate: true
+      textures:
+      - buttons/generated/toggle_gray.png
+      
+  sort:
+    display_name: 'sort'
+    resource:
+      material: PAPER
+      model_id: 3716
+      generate: true
+      textures:
+      - buttons/generated/sort.png
+
+  accept:
+    display_name: 'accept'
+    resource:
+      material: PAPER
+      model_id: 3710
+      generate: false
+      model_path: accept.json
+
+  deny:
+    display_name: 'deny'
+    resource:
+      material: PAPER
+      model_id: 3711
+      generate: false
+      model_path: deny.json
+      
+  invite:
+    display_name: 'invite'
+    resource:
+      material: PAPER
+      model_id: 3712
+      generate: false
+      model_path: invite.json
+
+  jump:
+    display_name: 'jump'
+    resource:
+      material: PAPER
+      model_id: 3713
+      generate: false
+      model_path: jump.json
+
+  send:
+    display_name: 'send'
+    resource:
+      material: PAPER
+      model_id: 3714
+      generate: false
+      model_path: send.json
+
+  empty:
+    display_name: 'empty'
+    resource:
+      material: PAPER
+      model_id: 3700
+      generate: true
+      textures:
+      - buttons/generated/empty.png
+      
+  little_head:
+    display_name: 'little_head'
+    resource:
+      material: PLAYER_HEAD
+      model_id: 5000
+      generate: false
+      model_path: item/little_head.json
+      
+  big_head:
+    display_name: 'big_head'
+    resource:
+      material: PLAYER_HEAD
+      model_id: 10050
+      generate: false
+      model_path: item/big_head.json
+      
+  teleport:
+    display_name: 'teleport'
+    resource:
+      material: PAPER
+      model_id: 3717
+      generate: false
+      model_path: teleport.json
+
+  add:
+    display_name: 'add'
+    resource:
+      material: PAPER
+      model_id: 3720
+      generate: false
+      model_path: add.json
+
+  back:
+    display_name: 'back'
+    resource:
+      material: PAPER
+      model_id: 3721
+      generate: false
+      model_path: back.json
+
+  change_status:
+    display_name: 'change_status'
+    resource:
+      material: PAPER
+      model_id: 3722
+      generate: false
+      model_path: change_status.json

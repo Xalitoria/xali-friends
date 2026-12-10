@@ -24,7 +24,7 @@ XaliFriends writes its default menu files to `plugins/XaliFriends/menus/` and re
 
 - **`auto`** *(default)* — Writes `nexo` when `packs.handler` is `nexo`, otherwise `vanilla`.
 - **`vanilla`** — Uses standard Minecraft items with no resource pack required.
-- **`nexo`** — Uses custom backgrounds (`<white><shift:-18><glyph:xfriends_*></white>`), `nexo:friend_*` buttons, and scaled `player_head` models (`friends:little_head`, `friends:big_head`), keeping plain `bedrock` titles for Geyser clients.
+- **`nexo`** — Uses custom backgrounds (`<white><shift:-8><glyph:xfriends_*></white>`), `nexo:friend_*` buttons, and scaled `player_head` models (`xalifriends:little_head`, `xalifriends:big_head`), keeping plain `bedrock` titles for Geyser clients.
 
 When a player lacks `xalifriends.toggle.<setting>`, both settings menus display a non-clickable locked icon (`nexo:friend_toggle_gray` in `nexo`, `gray_dye` in `vanilla`) showing the server default.
 
@@ -131,7 +131,7 @@ GUI backgrounds, button textures, and scaled head models live in [xali-friends-r
 | Variant | Zip File | Destination |
 |---|---|---|
 | **Vanilla** | `friends-gui-vanilla.zip` | Host manually and reference in `server.properties` or a pack-sending plugin. |
-| **Nexo** | `friends-gui-nexo.zip` | Unpacked into `plugins/Nexo/` (`items/friends.yml`, `glyphs/friends.yml`, `pack/external_packs/friends/`). |
+| **Nexo** | `friends-gui-nexo.zip` | Unpacked into `plugins/Nexo/` (`items/xalifriends.yml`, `glyphs/xalifriends.yml`, `pack/external_packs/xalifriends/`). |
 | **ItemsAdder** | `friends-gui-itemsadder.zip` | Unpacked into `plugins/ItemsAdder/` (`contents/xalifriends/`). |
 
 ### Automatic Pack Installer (Nexo and ItemsAdder)
@@ -161,13 +161,13 @@ On startup (after Nexo or ItemsAdder enables) and on `/friend admin pack update`
 | `xfriends_friends` | `xalifriends:friends` | `ᛧ` | Friend list | `xalifriends:friends` |
 | `xfriends_profile` | `xalifriends:profile` | `᛫` | Friend profile | `xalifriends:profile`, `xalifriends:remove` |
 | `xfriends_requests` | `xalifriends:requests` | `᛬` | Friend requests | `xalifriends:requests` |
-| `xfriends_settings_1` | `xalifriends:settings_1` | `᛭` | Settings page 1 (jumping) | `xalifriends:settings-1` |
-| `xfriends_settings_2` | `xalifriends:settings_2` | `ᛸ` | Settings page 2 | `xalifriends:settings-2` |
+| `xfriends_settings_1` | `xalifriends:settings_1` | `᛭` | Settings page 1 (alerts, requests, notifications, messages) | `xalifriends:settings-1` |
+| `xfriends_settings_2` | `xalifriends:settings_2` | `ᛸ` | Settings page 2 (online time, server, jumping) | `xalifriends:settings-2` |
 | `xfriends_settings_1_teleport` | `xalifriends:settings_1_teleport` | `ᛴ` | Settings page 1 ("teleport requests" label) | *(optional)* |
 | `xfriends_change_status` | `xalifriends:change_status` | `ᛨ` | Anvil screen for status editing | *(optional)* |
 
 ### Minecraft Versions and ViaVersion Notes
 
 - **Vanilla pack:** Declares `"min_format": 84, "max_format": 97` for Minecraft 26.1 (84.0), 26.2 (88.0), and 26.3 (97.1), using `range_dispatch` on `minecraft:custom_model_data` and `oversized_in_gui: true` for wide buttons and 2×2 heads.
-- **Nexo pack:** Uses `Components.item_model: nexo:<id>`, `Pack.oversized_in_gui: true` on wide buttons, and dedicated head models (`friends:little_head`, `friends:big_head`) inside `pack/external_packs/friends/` with no overrides under `assets/minecraft/`. Includes a `friends_1_21_4` overlay (pack formats 46–62) so ViaBackwards 1.21.4–1.21.5 clients render scaled heads alongside 1.21.6+ and 26.x clients.
+- **Nexo pack:** Uses `Components.item_model: nexo:<id>`, `Pack.oversized_in_gui: true` on wide buttons, and dedicated head models (`xalifriends:little_head`, `xalifriends:big_head`) inside `pack/external_packs/xalifriends/assets/xalifriends/` with no overrides under `assets/minecraft/`. Includes an `xalifriends_1_21_4` overlay (pack formats 46–62) so ViaBackwards 1.21.4–1.21.5 clients render scaled heads alongside 1.21.6+ and 26.x clients.
 - **ItemsAdder pack:** Uses the `xalifriends` namespace (`contents/xalifriends/`) to avoid conflicts with other packs.

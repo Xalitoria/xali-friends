@@ -17,9 +17,10 @@ object PlayerTable : Table(DatabaseManager.tableName("player")) {
     val showLastSeen = bool("show_last_seen").default(true)
     val jump = bool("jump").default(true)
     val showServer = bool("show_server").default(true)
+    val alert = bool("alert").default(true)
 
     /** 0 nobody, 1 friends only, 2 everyone (see [MessagePrivacy]). */
-    val messages = byte("messages").default(MessagePrivacy.FRIENDS_ONLY.id.toByte())
+    val messages = byte("messages").default(MessagePrivacy.ENABLED.id.toByte())
     val lastSeen = long("last_seen").nullable()
     val status = varchar("status", 64).nullable()
 

@@ -34,9 +34,9 @@ sealed interface Message {
         }
     }
 
-    /** `JOINED`: [who] came onto the proxy. */
-    class Joined(val who: Located) : Message {
-        override fun encode() = write("JOINED") { writeLocated(who) }
+    /** `JOINED`: [who] came onto the proxy; [silent] suppresses friend join alerts (`xalifriends.alert.silent`). */
+    class Joined(val who: Located, val silent: Boolean = false) : Message {
+        override fun encode() = write("JOINED") { writeLocated(who); writeBoolean(silent) }
     }
 
     /** `MOVED`: [who] changed server; [who] holds the new one. */
@@ -44,9 +44,9 @@ sealed interface Message {
         override fun encode() = write("MOVED") { writeLocated(who) }
     }
 
-    /** `LEFT`: the player [uuid], called [name], left the proxy. */
-    class Left(val uuid: UUID, val name: String) : Message {
-        override fun encode() = write("LEFT") { writeUuid(uuid); writeUTF(name) }
+    /** `LEFT`: the player [uuid], called [name], left the proxy; [silent] suppresses friend leave alerts (`xalifriends.alert.silent`). */
+    class Left(val uuid: UUID, val name: String, val silent: Boolean = false) : Message {
+        override fun encode() = write("LEFT") { writeUuid(uuid); writeUTF(name); writeBoolean(silent) }
     }
 
     /** `JUMP`: the player [player] wants to go to the server [target] is on. The server has checked that they are friends. */
@@ -104,9 +104,9 @@ sealed interface Message {
         fun decode(bytes: ByteArray): Message? = DataInputStream(ByteArrayInputStream(bytes)).run {
             when (readUTF()) {
                 "LOCATIONS" -> Locations(readBoolean(), List(readInt().also { require(it in 0..10_000) }) { readLocated() })
-                "JOINED" -> Joined(readLocated())
+                "JOINED" -> Joined(readLocated(), if (available() > 0) readBoolean() else false)
                 "MOVED" -> Moved(readLocated())
-                "LEFT" -> Left(readUuid(), readUTF())
+                "LEFT" -> Left(readUuid(), readUTF(), if (available() > 0) readBoolean() else false)
                 "JUMP" -> Jump(readUuid(), readUuid())
                 "JUMP_RESULT" -> JumpResult(readUuid(), JumpResult.Status.entries[readByte().toInt()], readUTF())
                 "NOTIFY" -> Notify(Notify.Kind.entries[readByte().toInt()], readUuid(), readUuid(), readUTF())

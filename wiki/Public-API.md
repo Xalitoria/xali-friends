@@ -7,7 +7,7 @@ XaliFriends bundles the API inside `xali-friends-<version>-paper.jar` at runtime
 ## Dependency Setup
 
 - **Repository:** `https://maven.xali.host/releases`
-- **Artifact:** `net.xalitoria.friends:api:0.7.3`
+- **Artifact:** `net.xalitoria.friends:api:0.8.0`
 
 ### Gradle (Kotlin DSL)
 
@@ -18,7 +18,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("net.xalitoria.friends:api:0.7.3")
+    compileOnly("net.xalitoria.friends:api:0.8.0")
 }
 ```
 
@@ -37,7 +37,7 @@ dependencies {
     <dependency>
         <groupId>net.xalitoria.friends</groupId>
         <artifactId>api</artifactId>
-        <version>0.7.3</version>
+        <version>0.8.0</version>
         <scope>provided</scope>
     </dependency>
 </dependencies>

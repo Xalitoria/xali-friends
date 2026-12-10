@@ -37,13 +37,13 @@ data class MessageConfig(
         val unexpectedError: String = "An unexpected error occurred. Please try again.",
         @YamlComment("Placeholders: {setting}")
         @SerialName("unknown-setting")
-        private val unknownSetting: String = "Unknown setting '{setting}'. Available settings: invites, notifications, messages, lastseen, jump, server.",
+        private val unknownSetting: String = "Unknown setting '{setting}'. Available settings: invites, notifications, messages, lastseen, jump, server, alert.",
         @YamlComment("Placeholders: {value}, {setting}, {valid}")
         @SerialName("invalid-value")
         private val invalidValue: String = "Invalid value '{value}' for {setting}. Valid values: {valid}.",
         @YamlComment("Placeholders: {label}")
         @SerialName("toggle-usage")
-        private val toggleUsage: String = "Usage: /{label} toggle <invites|notifications|messages|lastseen|jump|server> [value]",
+        private val toggleUsage: String = "Usage: /{label} toggle <invites|notifications|messages|lastseen|jump|server|alert> [value]",
         @YamlMultiLineStringStyle(MultiLineStringStyle.Literal)
         @YamlComment("Placeholders: {label}")
         private val help: String = """
@@ -55,7 +55,7 @@ data class MessageConfig(
             &d/{label} &rrequests [page] &7- View pending friend requests
             &d/{label} &rstatus <text> &7- Set your status (&r/{label} removestatus&7 to clear)
             &d/{label} &rjump <friend> &7- Join the server a friend is on
-            &d/{label} &rtoggle <invites|notifications|messages|lastseen|jump|server> [value] &7- Change a setting
+            &d/{label} &rtoggle <invites|notifications|messages|lastseen|jump|server|alert> [value] &7- Change a setting
         """.trimIndent(),
         @SerialName("admin-help")
         @YamlComment("Placeholders: {label}")
@@ -202,6 +202,8 @@ data class MessageConfig(
         val toggleJump: State = State("Friend jumping enabled.", "Friend jumping disabled."),
         @SerialName("toggle-server")
         val toggleServer: State = State("Current server visibility enabled.", "Current server visibility disabled."),
+        @SerialName("toggle-alert")
+        val toggleAlert: State = State("Join/leave alerts to friends enabled.", "Join/leave alerts to friends disabled."),
         @SerialName("jump-unavailable")
         val jumpUnavailable: String = "Jumping to friends is not available on this server.",
         @YamlComment("Placeholders: {player}")
@@ -279,6 +281,7 @@ data class MessageConfig(
             SettingKey.LAST_SEEN -> toggleLastSeen.get(enabled)
             SettingKey.JUMP -> toggleJump.get(enabled)
             SettingKey.SERVER -> toggleServer.get(enabled)
+            SettingKey.ALERT -> toggleAlert.get(enabled)
             SettingKey.MESSAGES -> null
         }
         fun jumpOffline(filler: SafeFiller, name: String): String = filler.fill(jumpOffline, "player" to name)

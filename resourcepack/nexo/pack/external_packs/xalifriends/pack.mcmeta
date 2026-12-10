@@ -1,0 +1,15 @@
+{
+  "pack": {
+    "description": "XaliFriends GUI assets",
+    "min_format": 46,
+    "max_format": 199
+  },
+  "overlays": {
+    "entries": [
+      {
+        "directory": "xalifriends_1_21_4",
+        "formats": [46, 62]
+      }
+    ]
+  }
+}

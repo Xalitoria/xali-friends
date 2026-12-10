@@ -32,5 +32,6 @@ class Upgrade {
         assertEquals(false, row[PlayerTable.invites], "what was there is kept")
         assertEquals(true, row[PlayerTable.jump])
         assertEquals(true, row[PlayerTable.showServer])
+        assertEquals(true, row[PlayerTable.alert])
     }
 }

@@ -204,8 +204,11 @@ class FriendMenuExtensions(private val plugin: XaliFriends, private val api: Xal
 
     private class SettingCondition(private val plugin: XaliFriends, private val key: SettingKey, private val expected: String) : Condition {
         override fun test(ctx: MenuContext): Boolean {
-            val settings = plugin.cache.get(ctx.player.uniqueId)?.settings ?: return false
-            return settings.stateOf(key) == expected
+            val viewer = ctx.player
+            val stored = plugin.cache.get(viewer.uniqueId)?.settings ?: return false
+            val effective = plugin.service.effectiveSettings(viewer, stored)
+            if (effective != stored) plugin.service.scheduleLockedSync(viewer)
+            return effective.stateOf(key) == expected
         }
     }
 

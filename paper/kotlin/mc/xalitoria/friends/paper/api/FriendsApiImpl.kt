@@ -1,5 +1,6 @@
 package mc.xalitoria.friends.paper.api
 
+import com.xalitoria.friends.model.SettingKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
@@ -45,8 +46,16 @@ class FriendsApiImpl(private val plugin: FriendsRuntime) : XaliFriendsApi {
     override fun getProfile(player: UUID): CompletableFuture<FriendProfile?> =
         async { PlayerRepository.get(player)?.toApi() }
 
-    override fun canMessage(sender: UUID?, receiver: UUID): Boolean =
-        MessageRule.allows(plugin.cache.get(receiver), sender)
+    override fun canMessage(sender: UUID?, receiver: UUID): Boolean {
+        val snapshot = plugin.cache.get(receiver)
+        val online = plugin.bukkitServer.getPlayer(receiver)
+        val privacy = if (snapshot != null && online != null && !plugin.service.canToggle(online, SettingKey.MESSAGES)) {
+            plugin.config.data.defaults.privateMessages
+        } else {
+            snapshot?.settings?.messages
+        }
+        return MessageRule.allows(snapshot, sender, privacy)
+    }
 
     override fun isVisibleOnline(viewer: Player?, target: UUID): Boolean {
         val local = plugin.bukkitServer.getPlayer(target)
@@ -86,6 +95,7 @@ class FriendsApiImpl(private val plugin: FriendsRuntime) : XaliFriendsApi {
             showLastSeen = settings.showLastSeen,
             jumpEnabled = settings.jump,
             showServer = settings.showServer,
+            alertEnabled = settings.alert,
         )
     }
 }

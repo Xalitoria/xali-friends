@@ -94,7 +94,7 @@ class CommandAndServiceTest {
 
     private suspend fun joinPlayer(
         name: String,
-        permissions: Set<String> = setOf(Permissions.FRIEND, Permissions.JUMP),
+        permissions: Set<String> = setOf(Permissions.FRIEND, Permissions.JUMP) + Permissions.ALL_TOGGLES,
         vanished: Boolean = false,
         settings: Settings = Settings(),
     ): FakePlayer {
@@ -208,6 +208,9 @@ class CommandAndServiceTest {
         assertEquals(setOf(bob.uuid), api.getFriends(alice.uuid).get())
         assertEquals(alice.name, api.getProfileCached(alice.uuid)?.name)
         assertTrue(api.canMessage(bob.uuid, alice.uuid))
+        assertTrue(api.canMessage(carol.uuid, alice.uuid), "default private-messages is ENABLED (everyone)")
+        runCmd(alice.player, "xalifriends toggle messages friends")
+        assertTrue(api.canMessage(bob.uuid, alice.uuid))
         assertFalse(api.canMessage(carol.uuid, alice.uuid))
 
         // Favorite toggle on & off, plus explicit [true|false] state and tab-completion.
@@ -274,12 +277,12 @@ class CommandAndServiceTest {
         assertTrue(alice.text().any { "Usage: /friend toggle" in it }, alice.text().toString())
 
         // Toggle via shorthands & canonical names.
-        for (input in listOf("inv", "invs", "notifs", "notify", "msgs", "msg", "lastseen", "jump", "server", "notifications", "messages", "invites")) {
+        for (input in listOf("inv", "invs", "notifs", "notify", "msgs", "msg", "lastseen", "jump", "server", "alert", "alerts", "notifications", "messages", "invites")) {
             alice.clear()
             runCmd(alice.player, "xalifriends toggle $input")
             assertFalse(alice.text().any { "Unknown setting" in it }, "shorthand '$input' should be accepted: ${alice.text()}")
         }
-        assertTrue(runtime.events.count { it is FriendSettingToggleEvent } == 12)
+        assertTrue(runtime.events.count { it is FriendSettingToggleEvent } == 14)
 
         // Explicit values for messages (`none|friends|all`) and boolean settings (`true|false|on|off`).
         runCmd(alice.player, "xalifriends toggle msg none")
@@ -293,6 +296,11 @@ class CommandAndServiceTest {
         assertFalse(runtime.cache.get(alice.uuid)!!.settings.notifications)
         runCmd(alice.player, "xalifriends toggle notifications on")
         assertTrue(runtime.cache.get(alice.uuid)!!.settings.notifications)
+
+        runCmd(alice.player, "xalifriends toggle alerts false")
+        assertFalse(runtime.cache.get(alice.uuid)!!.settings.alert)
+        runCmd(alice.player, "xalifriends toggle alert on")
+        assertTrue(runtime.cache.get(alice.uuid)!!.settings.alert)
 
         // Invalid value is rejected cleanly with valid options.
         alice.clear()
@@ -309,6 +317,58 @@ class CommandAndServiceTest {
         runCmd(alice.player, "xalifriends toggle msg")
         val secondPrivacy = runtime.cache.get(alice.uuid)!!.settings.messages
         assertEquals(initialPrivacy.toggled(), secondPrivacy)
+    }
+
+    @Test
+    fun `toggles without permission are refused, hidden from tab-completion, and reset to defaults`() = runBlocking<Unit> {
+        val defaults = runtime.config.data.defaults.settings()
+        val alice = joinPlayer(
+            "LockedToggleAlice",
+            permissions = setOf(Permissions.FRIEND, Permissions.toggle(SettingKey.INVITES), Permissions.toggle(SettingKey.MESSAGES)),
+            settings = Settings(
+                invites = false,
+                notifications = false,
+                messages = MessagePrivacy.DISABLED,
+                showLastSeen = false,
+                jump = false,
+                showServer = false,
+                alert = false,
+            ),
+        )
+
+        // Tab-completion only suggests settings the player has permission to toggle.
+        assertEquals(listOf("invites", "messages"), suggest(alice.player, "xalifriends toggle "))
+        assertEquals(listOf("false", "true"), suggest(alice.player, "xalifriends toggle invites "))
+        assertEquals(emptyList(), suggest(alice.player, "xalifriends toggle lastseen "))
+
+        // Attempting to toggle a locked setting fails with noPermission, fires no event, and resets locked settings to defaults.
+        val eventsBefore = runtime.events.size
+        runCmd(alice.player, "xalifriends toggle lastseen false")
+        assertTrue(alice.text().any { "permission" in it.lowercase() }, alice.text().toString())
+        assertEquals(eventsBefore, runtime.events.size, "denied toggle should not fire FriendSettingToggleEvent")
+
+        val afterDenied = PlayerRepository.get(alice.uuid)!!.settings
+        assertEquals(false, afterDenied.invites, "permitted setting should stay unchanged")
+        assertEquals(MessagePrivacy.DISABLED, afterDenied.messages, "permitted setting should stay unchanged")
+        assertEquals(defaults.notifications, afterDenied.notifications, "locked notifications should reset to default")
+        assertEquals(defaults.showLastSeen, afterDenied.showLastSeen, "locked lastseen should reset to default")
+        assertEquals(defaults.jump, afterDenied.jump, "locked jump should reset to default")
+        assertEquals(defaults.showServer, afterDenied.showServer, "locked server should reset to default")
+        assertEquals(defaults.alert, afterDenied.alert, "locked alert should reset to default")
+        assertEquals(afterDenied, runtime.cache.get(alice.uuid)!!.settings)
+
+        // Revoking a previously permitted toggle mid-session enforces default immediately and resets on cache refresh.
+        alice.permissions.remove(Permissions.toggle(SettingKey.INVITES))
+        alice.permissions.remove(Permissions.toggle(SettingKey.MESSAGES))
+        val stranger = joinPlayer("StrangerPm")
+        assertEquals(MessagePrivacy.ENABLED, defaults.messages)
+        assertTrue(FriendsApiImpl(runtime).canMessage(stranger.uuid, alice.uuid), "locked messages must immediately enforce default (ENABLED)")
+        runtime.cache.refreshOnce()
+        runtime.scope.coroutineContext[Job]?.children?.toList()?.forEach { it.join() }
+
+        val afterRefresh = PlayerRepository.get(alice.uuid)!!.settings
+        assertEquals(defaults, afterRefresh, "revoked permissions should reset all locked settings to defaults")
+        assertEquals(defaults, runtime.cache.get(alice.uuid)!!.settings)
     }
 
     @Test
@@ -438,6 +498,88 @@ class CommandAndServiceTest {
         runtime.service.announce(staff.uuid, staff.name, joined = true, vanished = true)
         assertTrue(player.text().isEmpty(), "vanished join must not notify normal friend")
         assertTrue(seniorStaff.text().any { "${staff.name} joined." in it })
+    }
+
+    @Test
+    fun `alert silent permission suppresses join and leave alerts without hiding online status`() = runBlocking<Unit> {
+        val friend = joinPlayer("Watcher")
+        val silent = joinPlayer("SilentVip", permissions = setOf(Permissions.FRIEND, Permissions.ALERT_SILENT))
+
+        FriendRepository.addRequest(silent.uuid, friend.uuid)
+        FriendRepository.accept(friend.uuid, silent.uuid)
+        runtime.cache.load(friend.uuid)
+        runtime.cache.load(silent.uuid)
+
+        val silentProfile = PlayerRepository.get(silent.uuid)!!
+        assertTrue(runtime.presentation.isOnline(friend.player, silentProfile), "alert.silent must not hide online status")
+
+        var notifyEvents = 0
+        runtime.eventHook = { event -> if (event is FriendOnlineNotifyEvent) notifyEvents++ }
+
+        friend.clear()
+        runtime.service.announce(silent.uuid, silent.name, joined = true)
+        runtime.service.announce(silent.uuid, silent.name, joined = false)
+        assertTrue(friend.text().isEmpty(), "local player with xalifriends.alert.silent must not alert friends")
+        assertEquals(0, notifyEvents, "FriendOnlineNotifyEvent must not fire for silent alerts")
+
+        // Proxy-flagged silent join/leave for a remote player also suppresses alerts.
+        val remote = joinPlayer("RemoteSilent")
+        FriendRepository.addRequest(remote.uuid, friend.uuid)
+        FriendRepository.accept(friend.uuid, remote.uuid)
+        runtime.cache.load(friend.uuid)
+
+        friend.clear()
+        runtime.service.announce(remote.uuid, remote.name, joined = true, silent = true)
+        runtime.service.announce(remote.uuid, remote.name, joined = false, silent = true)
+        assertTrue(friend.text().isEmpty(), "proxy silent flag must suppress join/leave alerts")
+        assertEquals(0, notifyEvents)
+
+        // Without permission or silent flag, alerts are delivered normally.
+        runtime.service.announce(remote.uuid, remote.name, joined = true)
+        assertTrue(friend.text().any { "${remote.name} joined." in it })
+        assertEquals(1, notifyEvents)
+    }
+
+    @Test
+    fun `alert setting controls whether friends are notified on join and leave`() = runBlocking<Unit> {
+        val friend = joinPlayer("AlertWatcher")
+        val alice = joinPlayer("AlertAlice", settings = Settings(alert = false))
+
+        FriendRepository.addRequest(alice.uuid, friend.uuid)
+        FriendRepository.accept(friend.uuid, alice.uuid)
+        runtime.cache.load(friend.uuid)
+        runtime.cache.load(alice.uuid)
+
+        val aliceProfile = PlayerRepository.get(alice.uuid)!!
+        assertTrue(runtime.presentation.isOnline(friend.player, aliceProfile), "alert=false must not hide online status")
+
+        // Local player with alert=false does not alert friends.
+        friend.clear()
+        runtime.service.announce(alice.uuid, alice.name, joined = true)
+        runtime.service.announce(alice.uuid, alice.name, joined = false)
+        assertTrue(friend.text().isEmpty(), "alert=false should suppress join/leave alerts")
+
+        // Remote player (not online locally) with alert=false in friend's cached snapshot also suppresses alerts.
+        runtime.onlinePlayers.remove(alice.uuid)
+        friend.clear()
+        runtime.service.announce(alice.uuid, alice.name, joined = true)
+        assertTrue(friend.text().isEmpty(), "remote friend with alert=false should suppress alerts")
+
+        // Re-joining locally and toggling alert back on restores join/leave alerts.
+        runtime.onlinePlayers[alice.uuid] = alice
+        runCmd(alice.player, "xalifriends toggle alert on")
+        assertTrue(runtime.cache.get(alice.uuid)!!.settings.alert)
+        friend.clear()
+        runtime.service.announce(alice.uuid, alice.name, joined = true)
+        assertTrue(friend.text().any { "${alice.name} joined." in it })
+
+        // Turning alert off and revoking xalifriends.toggle.alert enforces default (true) immediately on announce.
+        runCmd(alice.player, "xalifriends toggle alert off")
+        assertFalse(runtime.cache.get(alice.uuid)!!.settings.alert)
+        alice.permissions.remove(Permissions.toggle(SettingKey.ALERT))
+        friend.clear()
+        runtime.service.announce(alice.uuid, alice.name, joined = true)
+        assertTrue(friend.text().any { "${alice.name} joined." in it }, "locked alert should enforce config default (true)")
     }
 
     @Test

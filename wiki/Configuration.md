@@ -33,7 +33,7 @@ friends:
 defaults:
   friend-requests: true
   notifications: true
-  private-messages: FRIENDS_ONLY
+  private-messages: ENABLED
   show-last-seen: true
   jump: true
   show-server: true
@@ -152,7 +152,7 @@ Applied when a player joins for the first time, and enforced whenever a player l
 |---|---|---|
 | `defaults.friend-requests` | `true` | Accept incoming friend requests (`invites`). |
 | `defaults.notifications` | `true` | Receive friend join/leave alerts (`notifications`). |
-| `defaults.private-messages` | `FRIENDS_ONLY` | Private message access via XaliChat: `ENABLED` (everyone), `FRIENDS_ONLY` (friends only), or `DISABLED` (nobody). |
+| `defaults.private-messages` | `ENABLED` | Private message access via XaliChat: `ENABLED` (everyone), `FRIENDS_ONLY` (friends only), or `DISABLED` (nobody). |
 | `defaults.show-last-seen` | `true` | Show last-seen timestamp to friends (`lastseen`). |
 | `defaults.jump` | `true` | Allow friends to `/friend jump` to this player's server (`jump`). |
 | `defaults.show-server` | `true` | Show current Velocity server to friends (`server`). |

@@ -6,6 +6,7 @@ import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -31,15 +32,33 @@ class Protocol {
 
     @Test
     fun `presence events survive the trip`() {
-        val joined = assertIs<Message.Joined>(roundTrip(Message.Joined(Located(a, "Alice", "lobby", setOf(b), vanished = true)))).who
+        val joinedMsg = assertIs<Message.Joined>(roundTrip(Message.Joined(Located(a, "Alice", "lobby", setOf(b), vanished = true), silent = true)))
+        val joined = joinedMsg.who
         assertEquals("lobby", joined.server)
         assertEquals(setOf(b), joined.hiddenFrom)
         assertTrue(joined.vanished)
+        assertTrue(joinedMsg.silent)
         assertEquals(a, assertIs<Message.Moved>(roundTrip(Message.Moved(Located(a, "Alice", "creative")))).who.uuid)
-        val left = assertIs<Message.Left>(roundTrip(Message.Left(a, "Alice")))
+        val left = assertIs<Message.Left>(roundTrip(Message.Left(a, "Alice", silent = true)))
         assertEquals(a to "Alice", left.uuid to left.name)
+        assertTrue(left.silent)
+        val loudLeft = assertIs<Message.Left>(roundTrip(Message.Left(a, "Alice")))
+        assertFalse(loudLeft.silent)
         val vanished = assertIs<Message.Vanished>(roundTrip(Message.Vanished(a, true)))
         assertEquals(a to true, vanished.player to vanished.vanished)
+
+        // Wire compatibility: older JOINED/LEFT frames without the trailing silent boolean default to false.
+        val legacyLeftBytes = java.io.ByteArrayOutputStream().also { out ->
+            java.io.DataOutputStream(out).apply {
+                writeUTF("LEFT")
+                writeLong(a.mostSignificantBits)
+                writeLong(a.leastSignificantBits)
+                writeUTF("Alice")
+            }
+        }.toByteArray()
+        val decodedLegacyLeft = assertIs<Message.Left>(Message.decode(legacyLeftBytes))
+        assertEquals(a to "Alice", decodedLegacyLeft.uuid to decodedLegacyLeft.name)
+        assertFalse(decodedLegacyLeft.silent)
     }
 
     @Test

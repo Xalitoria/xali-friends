@@ -115,13 +115,27 @@ class ProxyLink(private val plugin: XaliFriends, val secret: String) : PluginMes
             is Message.Joined -> {
                 located[message.who.uuid] = message.who
                 arrivals[message.who.uuid] = System.currentTimeMillis()
-                plugin.service.announce(message.who.uuid, message.who.name, joined = true, hiddenFrom = message.who.hiddenFrom, vanished = message.who.vanished)
+                plugin.service.announce(
+                    message.who.uuid,
+                    message.who.name,
+                    joined = true,
+                    hiddenFrom = message.who.hiddenFrom,
+                    vanished = message.who.vanished,
+                    silent = message.silent,
+                )
             }
             is Message.Moved -> located[message.who.uuid] = message.who
             is Message.Left -> {
                 arrivals.remove(message.uuid)
                 val previous = located.remove(message.uuid)
-                plugin.service.announce(message.uuid, message.name, joined = false, hiddenFrom = previous?.hiddenFrom.orEmpty(), vanished = previous?.vanished == true)
+                plugin.service.announce(
+                    message.uuid,
+                    message.name,
+                    joined = false,
+                    hiddenFrom = previous?.hiddenFrom.orEmpty(),
+                    vanished = previous?.vanished == true,
+                    silent = message.silent,
+                )
             }
             is Message.JumpResult -> jumped(message)
             is Message.Notify -> plugin.scope.launch { plugin.service.receive(message.kind, message.target, message.fromName, message.from) }

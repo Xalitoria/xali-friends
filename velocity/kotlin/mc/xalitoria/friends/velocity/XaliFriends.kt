@@ -251,7 +251,7 @@ class XaliFriends(
         }
         shareMessages(server)
         val first = present.add(player.uniqueId)
-        broadcast(if (first) Joined(who) else Moved(who))
+        broadcast(if (first) Joined(who, silent = player.hasPermission(PERMISSION_ALERT_SILENT)) else Moved(who))
     }
 
     @Subscribe
@@ -259,7 +259,7 @@ class XaliFriends(
         val player = event.player
         serverVanished.remove(player.uniqueId)
         if (!present.remove(player.uniqueId)) return
-        broadcast(Left(player.uniqueId, player.username))
+        broadcast(Left(player.uniqueId, player.username, silent = player.hasPermission(PERMISSION_ALERT_SILENT)))
     }
 
     @Subscribe
@@ -417,6 +417,7 @@ class XaliFriends(
         const val COMMAND = "xalifriendsv"
         val COMMAND_ALIASES = arrayOf("friendsv", "xfriendsv")
         const val PERMISSION_RELOAD = "xalifriendsv.reload"
+        const val PERMISSION_ALERT_SILENT = "xalifriends.alert.silent"
         private const val MESSAGES_DEBOUNCE_MILLIS = 5_000L
         private const val LOCATIONS_HEADER_BYTES = 16
         private const val LOCATIONS_BUDGET_BYTES = 24_000

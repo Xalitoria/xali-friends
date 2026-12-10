@@ -18,7 +18,7 @@ subprojects {
         "resourcepack" -> "com.xalitoria.friends"
         else -> error("No group for $path")
     }
-    version = "0.7.3"
+    version = "0.8.0"
 }
 
 tasks.named("build") {

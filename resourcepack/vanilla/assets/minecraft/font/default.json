@@ -4,100 +4,73 @@
       "chars": [
         "ᛧ"
       ],
-      "file": "friends/ui/friends.png",
-      "ascent": 37,
-      "height": 256,
+      "file": "xalifriends:ui/friends.png",
+      "ascent": 27,
+      "height": 236,
       "type": "bitmap"
     },
     {
       "chars": [
         "ᛨ"
       ],
-      "file": "friends/ui/change_status.png",
-      "ascent": 40,
-      "height": 256,
+      "file": "xalifriends:ui/change_status.png",
+      "ascent": 30,
+      "height": 182,
       "type": "bitmap"
     },
     {
       "chars": [
         "᛫"
       ],
-      "file": "friends/ui/profile.png",
-      "ascent": 37,
-      "height": 256,
+      "file": "xalifriends:ui/profile.png",
+      "ascent": 27,
+      "height": 236,
       "type": "bitmap"
     },
     {
       "chars": [
         "᛬"
       ],
-      "file": "friends/ui/requests.png",
-      "ascent": 37,
-      "height": 256,
+      "file": "xalifriends:ui/requests.png",
+      "ascent": 27,
+      "height": 236,
       "type": "bitmap"
     },
     {
       "chars": [
         "᛭"
       ],
-      "file": "friends/ui/settings_1.png",
-      "ascent": 37,
-      "height": 256,
+      "file": "xalifriends:ui/settings_1.png",
+      "ascent": 27,
+      "height": 236,
       "type": "bitmap"
     },
     {
       "chars": [
         "ᛴ"
       ],
-      "file": "friends/ui/settings_1_teleport.png",
-      "ascent": 37,
-      "height": 256,
+      "file": "xalifriends:ui/settings_1_teleport.png",
+      "ascent": 27,
+      "height": 236,
       "type": "bitmap"
     },
     {
       "chars": [
         "ᛸ"
       ],
-      "file": "friends/ui/settings_2.png",
-      "ascent": 37,
-      "height": 256,
+      "file": "xalifriends:ui/settings_2.png",
+      "ascent": 27,
+      "height": 236,
       "type": "bitmap"
     },
     {
-      "chars": [
-        "ᛮ"
-      ],
-      "file": "required/null.png",
-      "ascent": -32768,
-      "height": -18,
-      "type": "bitmap"
-    },
-    {
-      "chars": [
-        "ᛯ"
-      ],
-      "file": "required/null.png",
-      "ascent": -32768,
-      "height": -4,
-      "type": "bitmap"
-    },
-    {
-      "chars": [
-        "ᛰ"
-      ],
-      "file": "required/null.png",
-      "ascent": -32768,
-      "height": -66,
-      "type": "bitmap"
-    },
-    {
-      "chars": [
-        "ᛱ"
-      ],
-      "file": "required/null.png",
-      "ascent": -32768,
-      "height": -6,
-      "type": "bitmap"
+      "type": "space",
+      "advances": {
+        "ᛮ": -8,
+        "ᛯ": -4,
+        "ᛰ": -66,
+        "ᛱ": -6
+      }
     }
   ]
 }

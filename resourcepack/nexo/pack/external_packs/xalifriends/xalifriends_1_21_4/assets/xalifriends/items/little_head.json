@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "xalifriends:item/little_head",
+    "model": {
+      "type": "minecraft:head",
+      "kind": "player"
+    }
+  }
+}
