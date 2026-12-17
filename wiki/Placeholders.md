@@ -6,8 +6,8 @@ XaliFriends registers a **PlaceholderAPI** expansion (`%xfriends_...%`) for scor
 
 - **Prefix:** `xfriends` (stays loaded across `/papi reload`).
 - **Offline player support:** `name`, `friends`, `online`, `requests`, `status`, `status_raw`, and `setting_*` work for offline and remote-server players. The first lookup loads in the background (returning empty until ready), refreshes every 30 seconds while in use, and clears after 10 minutes of inactivity.
-- **Menu placeholders:** `page_*`, `pages_*`, `has_*`, `friend_*`, `request_*`, and `selected_*` apply only to the viewer's open menu on the current server and return empty for offline players.
-- **Injection protection:** `status` and `status_raw` are always displayed as plain text so players cannot sneak in color codes, gradients, or MiniMessage tags.
+- **Online-only menu placeholders:** `page_*`, `pages_*`, `has_*`, `friend_*`, `request_*`, and `selected_*` read the viewer's current or most recently selected menu state on this server (they return empty for offline players).
+- **Injection protection:** `status` and `status_raw` are always shown as plain text so players cannot sneak in color codes, gradients, or MiniMessage tags.
 
 ### Profile and Count Placeholders
 
@@ -22,12 +22,14 @@ XaliFriends registers a **PlaceholderAPI** expansion (`%xfriends_...%`) for scor
 
 ### Setting Placeholders
 
-Replace `<key>` with any full setting name (`invites`, `notifications`, `messages`, `lastseen`, `jump`, `server`, `alert`) or shorthand (`invs`/`inv`, `notifs`/`notify`, `msgs`/`msg`, `alerts`). When an **online** player lacks `xalifriends.toggle.<setting>`, the `config.yml` default is returned; offline players return their stored database value.
+Replace `<key>` with any full setting name (`invites`, `notifications`, `messages`, `lastseen`, `jump`, `server`, `alert`) or shorthand (`invs`/`inv`, `notifs`/`notify`, `msgs`/`msg`, `alerts`). When an **online** player lacks `xalifriends.toggle.<setting>`, the `config.yml` default is returned; offline players return their saved database value.
 
 | Placeholder | Output |
 |---|---|
-| `%xfriends_setting_<key>%` | Localized value from `words` in the language file (for example, `On`/`Off`, or `&aEveryone`/`&eFriends Only`/`&cNo One` for `messages`). |
+| `%xfriends_setting_<key>%` | Localized value from `words` in the language file (for example, `On`/`Off`, or `&aEveryone` / `&eFriends Only` / `&cNo One` for `messages`). |
 | `%xfriends_setting_<key>_state%` | Fixed value for scripts and conditions: `on` or `off`, and `everyone`, `friends`, or `nobody` for `messages`. |
+
+*(Reminder for `messages`: `DISABLED` in `config.yml` = `nobody` in `_state` and commands = `"No One"` in chat; `FRIENDS_ONLY` = `friends` = `"Friends Only"`; `ENABLED` = `everyone` = `"Everyone"`.)*
 
 ### Selected Friend Placeholders
 
@@ -44,7 +46,7 @@ Used inside `xalifriends:profile` and `xalifriends:remove` after clicking a frie
 | `%xfriends_selected_seen%` | Online text (with `on <server>` when known and `server` is enabled), or formatted `words.last-seen` / `words.last-seen-hidden`. |
 | `%xfriends_selected_last_seen%` | Formatted last-seen date (using `date-format` in the server's default time zone, not UTC), `words.hidden`, or `words.never`. |
 | `%xfriends_selected_server%` | Friendly server name (`proxy.server-names`) when online and `server` is enabled, else empty. |
-| `%xfriends_selected_jumpable%` | `true` when the viewer can jump to the selected friend right now, else `false`. |
+| `%xfriends_selected_jumpable%` | `true` if the viewer meets local Paper jump checks right now, else `false` (Velocity can still block the jump if the target server is in `blocked-servers` or the player lacks proxy permissions). |
 | `%xfriends_selected_since%` | Formatted date the friendship began. |
 | `%xfriends_selected_favorite%` | `true` or `false`. |
 | `%xfriends_selected_marker%` | `words.favorite-marker` (`&6★`) or `words.plain-marker` (`&7-`). |
@@ -109,18 +111,16 @@ Messages: Friends Only
 Invites: On
 ```
 
-### Chat Hover Tooltip
+### Chat Hover Tooltip (XaliChat)
 
-**File:** `plugins/XaliChat/config.yml` *(hover snippet)*
+Add a MiniMessage `<hover:show_text:...>` tag directly to `chat-format` in XaliChat's `config.yml`:
+
+**File:** `plugins/XaliChat/config.yml` *(chat-format snippet)*
 ```yaml
-hover:
-  - "&f%xfriends_name%"
-  - "&7Status: &f%xfriends_status%"
-  - "&7Friends: &a%xfriends_online% online &7(%xfriends_friends% total)"
-  - "&7Messages: %xfriends_setting_messages%"
+chat-format: "<hover:show_text:'<white>%xfriends_name%</white><newline><gray>Status: <white>%xfriends_status%</white><newline>Friends: <green>%xfriends_online% online</green> <gray>(%xfriends_friends% total)</gray><newline>Messages: %xfriends_setting_messages%'>{vault_prefix}{player}{vault_suffix}</hover>&7: &f{message}"
 ```
 
-**What you see in-game:**
+**What you see when hovering over Alex's name in chat:**
 
 ```text
 Alex
@@ -131,11 +131,11 @@ Messages: Friends Only
 
 ## Internal Message Placeholders
 
-Messages in `plugins/XaliFriends/language/<language>.yml` (and Velocity's master language file) use named placeholders. Player-typed values (like usernames and statuses) are always treated as plain text so players cannot inject colors or click commands.
+Messages in `plugins/XaliFriends/language/<language>.yml` (and Velocity's master language file) use named placeholders. Player-typed values (like usernames and statuses) are always treated as plain text so players cannot inject colors or clickable commands.
 
 ### Formatters
 
-- `{count|number}` — Formats whole numbers using your language locale's grouping separator (for example, `1,250` in `en-us`).
+- `{count|number}` — Formats whole numbers with your locale's separator (for example, `1,250` in `en-us`).
 - `{count|plural:one,many}` — Picks singular or plural words based on the number (for example, `{count|plural:friend,friends}` or `{count|plural:request,requests}`).
 
 ### Command and Admin Messages
@@ -153,7 +153,7 @@ Messages in `plugins/XaliFriends/language/<language>.yml` (and Velocity's master
 
 | Message Keys | Placeholders |
 |---|---|
-| `friend.request`, `friend.accepted`, `friend.denied`, `friend.removed` *(two-sided: `to-sender` / `to-target`)* | `{player}` (the other player), `{sender_name}`, `{target_name}`, plus Paper relational `{sender_*}` / `{target_*}` placeholders when both players are on the same server |
+| `friend.request`, `friend.accepted`, `friend.denied`, `friend.removed` *(two-sided: `to-sender` / `to-target`)* | `{player}` (the other player), `{sender_name}`, `{target_name}`, plus `{sender_*}` / `{target_*}` player placeholders (filled with details about the sender or target when both players are on the same Paper server) |
 | `friend.target-invalid`, `friend.already-friends`, `friend.already-received`, `friend.already-requested`, `friend.invites-off`, `friend.no-request`, `friend.not-friends` | `{player}` |
 | `friend.favorite`, `friend.favorite-already`, `friend.favorite-not` | `{player}` |
 | `friend.jump-offline`, `friend.jump-denied`, `friend.jump-same`, `friend.jump-failed` | `{player}` |

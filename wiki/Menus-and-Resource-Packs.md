@@ -1,6 +1,6 @@
 # Menus and Resource Packs
 
-Install **[XaliMenu](https://wiki.xalitoria.com/xali-menu/)** (`0.8.0+`) and **PlaceholderAPI** to unlock paged interactive menus and optional GUI resource packs for Nexo, ItemsAdder, or vanilla hosting. XaliFriends also includes clean text prompts: native dialogs on Java 1.21.6+, anvils on older Java versions, and forms on Bedrock.
+Install **[XaliMenu](https://wiki.xalitoria.com/xali-menu/)** (`0.8.0+`) and **PlaceholderAPI** to unlock paged menus and optional GUI resource packs for Nexo, ItemsAdder, or vanilla hosting. XaliFriends also includes clean text prompts: native dialogs on Minecraft Java Edition `1.21.6+`, anvils on older Java versions, and Bedrock forms via Geyser.
 
 ## Shipped Menus (`xalifriends:*`)
 
@@ -46,7 +46,7 @@ Examples:
 Replaced files are backed up as `<name>.conf.bak`, and XaliMenu reloads the `xalifriends` folder right away.
 
 > [!TIP]
-> Older versions put `friends.conf`, `friends-requests.conf`, `friend-profile.conf`, `friends-remove.conf`, `friends-settings-1.conf`, and `friends-settings-2.conf` in `plugins/XaliMenu/menus/`. The five `friends-*` / `friend-*` files are ignored now, though `friends.conf` is still opened if `gui.menu` is set to `friends`. Make sure `gui.menu` is `xalifriends:friends` and delete the old files.
+> Older versions put `friends.conf`, `friends-requests.conf`, `friend-profile.conf`, `friends-remove.conf`, `friends-settings-1.conf`, and `friends-settings-2.conf` in `plugins/XaliMenu/menus/`. The five `friends-*` / `friend-*` files are ignored now, though `friends.conf` still opens if `gui.menu` is set to `friends`. Make sure `gui.menu` is `xalifriends:friends`, back up any custom edits, and delete the old files.
 
 ## XaliMenu Extensions
 
@@ -54,7 +54,7 @@ You can build your own custom XaliMenu `.conf` menus using every catalog, condit
 
 ### Custom Menu Example
 
-This custom menu lists your online friends using `xalifriends:friends` and highlights a requests button whenever you have pending invites (`xalifriends:has-requests`):
+This custom menu lists your online friends using `xalifriends:friends` and shows a requests bell whenever you have pending invites (`xalifriends:has-requests`):
 
 **File:** `plugins/XaliMenu/menus/quick-friends.conf`
 ```hocon
@@ -126,7 +126,7 @@ items {
 
 ### Actions
 
-Mutating actions check `xalifriends.friend`, run off the gameplay thread so the server never lags, and then run `after`. Valid `after` values: `refresh` (default; `close` for `jump`), `close`, `none`, or `open:<menu>`.
+Actions that change friend data check `xalifriends.friend`, run in the background so gameplay stays smooth, and then run `after`. Valid `after` values: `refresh` (default; `close` for `jump`), `close`, `none`, or `open:<menu>`.
 
 | Action | Keys | Behavior |
 |---|---|---|
@@ -142,22 +142,38 @@ Mutating actions check `xalifriends.friend`, run off the gameplay thread so the 
 | `xalifriends:select` | `player` (UUID or name, such as `{uuid}`) or legacy `place` (1-based) | Selects a friend for `xalifriends:profile` right away. |
 | `xalifriends:page` | `list` (`friends` or `requests`), optional `move` (`next`, `previous`, or `first`) | Turns pages in legacy placeholder-based menus. |
 
-**File:** `plugins/XaliFriends/menus/custom.conf` *(action snippets)*
+Example item buttons using these actions:
+
+**File:** `plugins/XaliFriends/menus/custom.conf` *(separate item snippets)*
 ```hocon
-# Accept a request from the xalifriends:requests catalog
-click.left.actions = [
-  { type = "xalifriends:accept", player = "{uuid}" }
-]
+items {
+  # Accept a request from the xalifriends:requests catalog
+  accept-btn {
+    material = "lime_dye"
+    name = "&aAccept"
+    click.left.actions = [
+      { type = "xalifriends:accept", player = "{uuid}" }
+    ]
+  }
 
-# Remove the selected friend and return to the main list
-click.any.actions = [
-  { type = "xalifriends:remove", player = "%xfriends_selected_uuid%", after = "open:xalifriends:friends" }
-]
+  # Remove the selected friend and return to the main list
+  remove-btn {
+    material = "barrier"
+    name = "&cRemove Friend"
+    click.any.actions = [
+      { type = "xalifriends:remove", player = "%xfriends_selected_uuid%", after = "open:xalifriends:friends" }
+    ]
+  }
 
-# Cycle private-message privacy (nobody -> friends -> everyone)
-click.any.actions = [
-  { type = "xalifriends:toggle", setting = "messages", after = "refresh" }
-]
+  # Cycle private-message privacy (nobody -> friends -> everyone)
+  messages-toggle {
+    material = "writable_book"
+    name = "&ePrivate Messages"
+    click.any.actions = [
+      { type = "xalifriends:toggle", setting = "messages", after = "refresh" }
+    ]
+  }
+}
 ```
 
 ### Completers and Activator
@@ -184,7 +200,7 @@ open-with = [
 
 ## Resource Packs
 
-GUI backgrounds, custom button textures, and scaled head models live in [xali-friends-resourcepack](https://github.com/Xalitoria/xali-friends-resourcepack). Choose your resource-pack setup below:
+GUI backgrounds, custom button textures, and scaled head models live in [xali-friends-resourcepack](https://github.com/Xalitoria/xali-friends-resourcepack). Pick your setup below:
 
 ### Nexo
 
@@ -202,18 +218,20 @@ packs:
     - friends-gui
 ```
 
-Run these commands afterward to install and rebuild your Nexo pack:
+Reload XaliFriends first so it reads the new config, then download the pack and rebuild Nexo:
 
 ```text
+/friend admin reload
 /friend admin pack update
 /nexo reload
 ```
 
-The Nexo pack uses `Components.item_model: nexo:<id>`, `Pack.oversized_in_gui: true` for wide buttons, and dedicated scaled head models (`xalifriends:little_head`, `xalifriends:big_head`) without overriding `assets/minecraft/`. It also includes an `xalifriends_1_21_4` overlay (`[46, 62]`) so ViaBackwards 1.21.4–1.21.5 clients display scaled heads alongside 1.21.6+ and 26.x clients. Its `pack.mcmeta` uses `min_format: 46` and `max_format: 199`.
+> [!TIP]
+> If XaliFriends already wrote plain `vanilla` menu files earlier, switch them to the Nexo layout with `/friend admin menus reset nexo`.
 
 ### ItemsAdder
 
-XaliFriends downloads `friends-gui-itemsadder.zip`, verifies its SHA-256 checksum, and unpacks it into `plugins/ItemsAdder/contents/xalifriends/` so it never clashes with other packs.
+XaliFriends downloads `friends-gui-itemsadder.zip`, checks its SHA-256 checksum, and unpacks it into `plugins/ItemsAdder/contents/xalifriends/` so it never clashes with other packs.
 
 **File:** `plugins/XaliFriends/config.yml`
 ```yaml
@@ -224,16 +242,19 @@ packs:
     - friends-gui
 ```
 
-Run these commands afterward to install and rebuild your ItemsAdder pack:
+Reload XaliFriends first, then download and rebuild your ItemsAdder pack:
 
 ```text
+/friend admin reload
 /friend admin pack update
 /iazip
 ```
 
+*(Note: Shipped `nexo` menus use `nexo:` item IDs and glyphs; for ItemsAdder, use `gui.style: vanilla` or build custom menus referencing the ItemsAdder font images below.)*
+
 ### Vanilla
 
-Download `friends-gui-vanilla.zip` from [xali-friends-resourcepack Releases](https://github.com/Xalitoria/xali-friends-resourcepack/releases) and host it yourself in `server.properties` or a pack-sending plugin.
+Download `friends-gui-vanilla.zip` from [xali-friends-resourcepack Releases](https://github.com/Xalitoria/xali-friends-resourcepack/releases) and host it yourself in `server.properties` (compute its SHA-1 with `sha1sum friends-gui-vanilla.zip`) or a pack-sending plugin.
 
 **File:** `plugins/XaliFriends/config.yml`
 ```yaml
@@ -244,12 +265,19 @@ packs:
   handler: none
 ```
 
-The vanilla pack targets Minecraft 26.1 through 26.3 (`min_format: 84`, `max_format: 97`). Minecraft format 65+ rejects `pack_format` beside `min_format`/`max_format`. It uses `minecraft:custom_model_data` dispatch and `oversized_in_gui: true` for wide buttons and 2×2 heads.
-
 ### Automatic Pack Installer Notes
 
 > [!NOTE]
 > `packs.url` must start with `https://`. If you self-host the pack files, serve both `<pack>-<handler>.zip` and `<pack>-<handler>.zip.sha256` from the same build. XaliFriends checks the SHA-256 hash against `plugins/XaliFriends/packs/` and only re-downloads when the pack changes. For safety, downloads are capped at `100 MB` zipped, `5,000` files, and `200 MB` unpacked.
+
+### Advanced Compatibility
+
+Technical pack-format details for multi-version servers and ViaBackwards setups:
+
+| Pack | Minecraft Versions | `pack.mcmeta` Format Range | Rendering Details |
+|---|---|---|---|
+| **Vanilla (`friends-gui-vanilla.zip`)** | `26.1`–`26.4.1` | `min_format: 84`, `max_format: 104` | Uses `minecraft:custom_model_data` dispatch and `oversized_in_gui: true` for wide buttons and 2×2 heads. Format 65+ omits legacy `pack_format`. |
+| **Nexo (`friends-gui-nexo.zip`)** | `1.21.4+` and `26.x` | `min_format: 46`, `max_format: 199` | Uses `Components.item_model: nexo:<id>`, `Pack.oversized_in_gui: true`, and scaled head models (`xalifriends:little_head`, `xalifriends:big_head`) without touching `assets/minecraft/`. Includes an `xalifriends_1_21_4` overlay (`[46, 62]`) for ViaBackwards `1.21.4`–`1.21.5` clients. |
 
 ### Background Glyphs
 

@@ -1,6 +1,6 @@
 # Installation
 
-This page covers server requirements, optional integrations, installing the Paper and Velocity jars, setting up a database, configuring Velocity modern forwarding, and building from source.
+Install XaliFriends on Paper/Folia (and optionally Velocity), pick a database, connect optional plugins, and set up Velocity's forwarding secret.
 
 ## Requirements
 
@@ -12,13 +12,13 @@ This page covers server requirements, optional integrations, installing the Pape
 
 ### Optional Integrations
 
-XaliFriends runs standalone with no required dependencies — all `/friend` chat commands (such as `/friend list`, `/friend add`, and `/friend toggle`) work out of the box. Optional plugins unlock extra features automatically:
+XaliFriends runs standalone with no required plugins — all `/friend` chat commands (such as `/friend list`, `/friend add`, and `/friend toggle`) work right away. Optional plugins unlock extra features automatically:
 
 | Plugin | Load Order | What It Adds |
 |---|---|---|
 | **[XaliMenu](https://wiki.xalitoria.com/xali-menu/)** (`0.8.0+`; `0.10.0+` for web editor) | Before XaliFriends | Powers all `xalifriends:*` menus, catalogs, conditions, actions, tab-completers, and request popups. If XaliMenu is missing while `gui.enabled: true`, `/friend` prints a menu-unavailable error; set `gui.enabled: false` so `/friend` prints help instead. |
-| **[PlaceholderAPI](https://hangar.papermc.io/HelpChat/PlaceholderAPI)** | Before XaliFriends | Registers `%xfriends_...%` placeholders for XaliMenu, scoreboards, chat, and ConditionalEvents. Needed alongside XaliMenu for GUI menus. |
-| **[XaliChat](https://wiki.xalitoria.com/xali-chat/)** | Before XaliFriends | Enforces each player's `messages` privacy setting (`everyone`, `friends`, or `nobody`) on private messages, and shares network online status when running without the Velocity jar. |
+| **[PlaceholderAPI](https://hangar.papermc.io/HelpChat/PlaceholderAPI)** | Before XaliFriends | Adds `%xfriends_...%` placeholders for XaliMenu, scoreboards, chat, and ConditionalEvents. Needed alongside XaliMenu for GUI menus. |
+| **[XaliChat](https://wiki.xalitoria.com/xali-chat/)** | Before XaliFriends | Enforces each player's `messages` privacy toggle (`everyone`, `friends`, or `nobody`) on private messages. Also provides a network online-status fallback when the proxy link is inactive (set `proxy.enabled: false` if you intentionally run without the Velocity jar). |
 | **XaliStaff** | Before XaliFriends | Registers the `friends` alert channel and sends join/leave and request alerts to XaliStaff client mod users. |
 | **[PremiumVanish](https://www.spigotmc.org/resources/premiumvanish-stay-hidden-bungee-velocity-support.14404/)** / **[SuperVanish](https://www.spigotmc.org/resources/supervanish-be-invisible.1331/)** | Before XaliFriends | Hides vanished staff from friends lists, join/leave alerts, tab-completion, and `/friend jump`. PremiumVanish also hooks on Velocity for cross-server vanish levels. |
 | **[ConditionalEvents](https://www.spigotmc.org/resources/conditionalevents-custom-actions-for-specific-events.82271/)** | Any | Lets you react to or cancel any of the 9 Bukkit events in `net.xalitoria.friends.event.*`. |
@@ -29,26 +29,26 @@ XaliFriends runs standalone with no required dependencies — all `/friend` chat
 ### Paper / Folia Servers
 
 1. Download `xali-friends-<version>-paper.jar` from [GitHub Releases](https://github.com/Xalitoria/xali-friends/releases) or build from source.
-2. Copy the jar into `plugins/` on each backend server.
+2. Put the jar into `plugins/` on each backend server.
 3. Start the server once to generate `plugins/XaliFriends/config.yml`, `plugins/XaliFriends/language/en-us.yml`, and (when XaliMenu and PlaceholderAPI are installed) `plugins/XaliFriends/menus/*.conf`.
-4. Stop the server, edit `plugins/XaliFriends/config.yml`, and start the server again.
+4. Stop the server, edit `plugins/XaliFriends/config.yml`, and start it again.
 
 > [!IMPORTANT]
-> Back up any database that contains **FriendSystem 4.9.8** tables before starting XaliFriends. On first startup, XaliFriends migrates legacy `player`, `friend`, and `request` tables into `xalifriends_*` tables and removes the old tables. See [Network and Migration](Network-and-Migration#migrating-from-friendsystem).
+> Back up any database containing **FriendSystem 4.9.8** tables before starting XaliFriends. On first startup, XaliFriends imports legacy `player`, `friend`, and `request` tables into `xalifriends_*` tables and removes the old tables. See [Network and Migration](Network-and-Migration#migrating-from-friendsystem).
 
 ### Velocity Proxy (Optional)
 
 1. Download `xali-friends-<version>-velocity.jar` from [GitHub Releases](https://github.com/Xalitoria/xali-friends/releases).
-2. Copy the jar into `plugins/` on your Velocity proxy.
+2. Put the jar into `plugins/` on your Velocity proxy.
 3. Start Velocity once to generate `plugins/xalifriends/config.yml` and `plugins/xalifriends/language/en-us.yml`.
 4. Set up modern forwarding with the same secret on Velocity and every Paper server (see [Velocity Forwarding Secret](#velocity-forwarding-secret)).
 
 ## Database Setup
 
-XaliFriends supports **SQLite** (the default for single servers), **MariaDB**, and **MySQL** (for multi-server networks).
+XaliFriends supports **SQLite** (default for single servers), **MariaDB**, and **MySQL** (for multi-server networks).
 
 > [!NOTE]
-> Restart the server after changing `database` settings so XaliFriends reconnects cleanly. `table-prefix` can only contain letters, digits, and underscores.
+> Restart the server after changing `database` settings so XaliFriends reconnects cleanly. `table-prefix` can only use letters, digits, and underscores.
 
 ### Single Server (SQLite)
 
@@ -68,7 +68,7 @@ database:
 
 ### Multi-Server Network (MariaDB / MySQL)
 
-Point every Paper server in your network at the same database:
+Point every Paper server in your network at the same shared database using its private hostname or LAN IP (only use `127.0.0.1` if every Minecraft server and your database run on the exact same machine):
 
 **File:** `plugins/XaliFriends/config.yml`
 ```yaml
@@ -77,11 +77,12 @@ database:
   type: mariadb
   table-prefix: xalifriends_
   mysql:
-    host: 127.0.0.1
+    # Use your shared private DB hostname or LAN IP (127.0.0.1 only works on the same machine)
+    host: db.internal
     port: 3306
     database: friends
     username: xalifriends
-    password: "strong-password"
+    password: "replace-with-strong-password"
     # Enable TLS encryption if your database requires it
     use-ssl: false
     pool-size: 10
@@ -101,7 +102,7 @@ XaliFriends creates four tables using `table-prefix` (default `xalifriends_`):
 
 ## Velocity Forwarding Secret
 
-Paper and Velocity sign every message on the `xalifriends:main` plugin channel using Velocity's modern forwarding secret so spoofed messages are blocked.
+Paper and Velocity sign every message on the `xalifriends:main` plugin channel using Velocity's modern forwarding secret so fake messages are rejected.
 
 1. Enable modern forwarding on Velocity:
 
@@ -126,7 +127,11 @@ Paper and Velocity sign every message on the `xalifriends:main` plugin channel u
 
 3. Keep `proxy.enabled: true` (default) in `plugins/XaliFriends/config.yml`.
 
-If the secret is missing or does not match, Paper stays in standalone mode and Velocity drops invalid messages.
+> [!NOTE]
+> **Missing secret vs. mismatched secret:**
+> - **No secret set in `config/paper-global.yml`:** Paper automatically stays in standalone mode without starting the proxy link.
+> - **Non-empty secret that does not match Velocity:** Paper still starts the proxy link, and Velocity drops its messages with signature errors.
+> - **Changing the secret:** Reloading an already active proxy link does not re-read `paper-global.yml` — do a **full server restart** after fixing the secret.
 
 ## Building from Source
 
