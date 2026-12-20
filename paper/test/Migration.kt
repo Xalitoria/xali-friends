@@ -10,6 +10,8 @@ import org.jetbrains.exposed.v1.jdbc.deleteAll
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import java.nio.file.Path
+import java.sql.DriverManager
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -104,8 +106,7 @@ class Migration {
     fun `requests keep who sent them and when`() {
         val setup = Setup()
         setup.migration.run()
-        val rows = transaction(setup.target.db) { RequestTable.selectAll().toList() }
-        val request = rows.single()
+        val request = transaction(setup.target.db) { RequestTable.selectAll().single() }
         assertEquals(old, request[RequestTable.target].toJavaUuid())
         assertEquals(asker, request[RequestTable.requester].toJavaUuid())
         assertEquals(Instant.parse("2024-09-07T09:15:00Z").toEpochMilli(), request[RequestTable.sentAt])
@@ -119,7 +120,7 @@ class Migration {
         assertEquals(Instant.parse("2024-09-01T03:30:15Z").toEpochMilli(), players(setup.target.db).getValue(old)[PlayerTable.lastSeen])
     }
 
-    private fun legacyTables(file: java.nio.file.Path): List<String> = java.sql.DriverManager.getConnection("jdbc:sqlite:$file").use { c ->
+    private fun legacyTables(file: Path): List<String> = DriverManager.getConnection("jdbc:sqlite:$file").use { c ->
         c.metaData.getTables(null, null, "%", arrayOf("TABLE")).use { rs -> buildList { while (rs.next()) add(rs.getString("TABLE_NAME")) } }
     }
 
@@ -180,8 +181,7 @@ class Migration {
         val one = TestDb.sqlite()
         TestDb.fillLegacy(one.file)
         TestDb.createSchema(one.db)
-        val report = LegacyMigration(one.db, one.db, LegacyTables(""), ZoneOffset.UTC).run()
-        assertNotNull(report)
+        assertNotNull(LegacyMigration(one.db, one.db, LegacyTables(""), ZoneOffset.UTC).run())
         assertEquals(3, players(one.db).size)
     }
 }

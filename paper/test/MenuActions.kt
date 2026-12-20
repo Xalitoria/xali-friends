@@ -1,9 +1,11 @@
-import com.xalitoria.util.message.SafeFiller
 import com.charleskorn.kaml.Yaml
 import com.charleskorn.kaml.YamlMap
 import com.xalitoria.friends.config.MessageConfig
 import com.xalitoria.friends.model.SettingKey
+import com.xalitoria.util.strings.SafeFiller
 import mc.xalitoria.friends.paper.data.config.MainConfig
+import mc.xalitoria.friends.paper.data.config.MainConfig.Gui.Style
+import mc.xalitoria.friends.paper.data.config.MainConfig.Packs.Handler
 import mc.xalitoria.friends.paper.external.After
 import mc.xalitoria.friends.paper.external.DefaultMenus
 import mc.xalitoria.friends.paper.external.FriendActionKinds
@@ -12,6 +14,7 @@ import mc.xalitoria.friends.paper.external.FriendMenuKinds
 import mc.xalitoria.friends.paper.external.SelectedCheck
 import mc.xalitoria.friends.paper.service.Listings
 import java.io.File
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -53,10 +56,10 @@ class MenuActions {
         assertEquals(7, FriendMenuKinds.repeat(7))
         assertFailsWith<IllegalArgumentException> { FriendMenuKinds.repeat(0) }
         assertFailsWith<IllegalArgumentException> { FriendMenuKinds.repeat(10) }
-        assertEquals("on", FriendMenuKinds.settingValue(SettingKey.INVITES, "ON"))
-        assertFailsWith<IllegalArgumentException> { FriendMenuKinds.settingValue(SettingKey.INVITES, "friends") }
-        assertEquals("friends", FriendMenuKinds.settingValue(SettingKey.MESSAGES, "friends"))
-        assertFailsWith<IllegalArgumentException> { FriendMenuKinds.settingValue(SettingKey.MESSAGES, "on") }
+        assertEquals("on", FriendMenuKinds.settingValue(INVITES, "ON"))
+        assertFailsWith<IllegalArgumentException> { FriendMenuKinds.settingValue(INVITES, "friends") }
+        assertEquals("friends", FriendMenuKinds.settingValue(MESSAGES, "friends"))
+        assertFailsWith<IllegalArgumentException> { FriendMenuKinds.settingValue(MESSAGES, "on") }
         assertEquals(SelectedCheck.FAVORITE, FriendMenuKinds.selectedCheck("Favorite"))
         assertFailsWith<IllegalArgumentException> { FriendMenuKinds.selectedCheck("unknown") }
         assertEquals("Online on Survival", FriendMenuKinds.plain("&aOnline &7on Survival"))
@@ -64,22 +67,13 @@ class MenuActions {
 
     @Test
     fun `menu style follows packs handler when auto`() {
-        assertEquals(MainConfig.Gui.Style.VANILLA, MainConfig().menuStyle())
+        assertEquals(Style.VANILLA, MainConfig().menuStyle())
+        assertEquals(Style.NEXO, MainConfig(packs = MainConfig.Packs(handler = Handler.NEXO)).menuStyle())
         assertEquals(
-            MainConfig.Gui.Style.NEXO,
-            MainConfig(packs = MainConfig.Packs(handler = MainConfig.Packs.Handler.NEXO)).menuStyle(),
+            Style.VANILLA,
+            MainConfig(gui = MainConfig.Gui(style = Style.VANILLA), packs = MainConfig.Packs(handler = Handler.NEXO)).menuStyle(),
         )
-        assertEquals(
-            MainConfig.Gui.Style.VANILLA,
-            MainConfig(
-                gui = MainConfig.Gui(style = MainConfig.Gui.Style.VANILLA),
-                packs = MainConfig.Packs(handler = MainConfig.Packs.Handler.NEXO),
-            ).menuStyle(),
-        )
-        assertEquals(
-            MainConfig.Gui.Style.NEXO,
-            MainConfig(gui = MainConfig.Gui(style = MainConfig.Gui.Style.NEXO)).menuStyle(),
-        )
+        assertEquals(Style.NEXO, MainConfig(gui = MainConfig.Gui(style = Style.NEXO)).menuStyle())
     }
 
     @Test
@@ -92,7 +86,7 @@ class MenuActions {
             FriendMenuKinds.SELECTED_CONDITION,
         )
 
-        for (style in listOf(MainConfig.Gui.Style.VANILLA, MainConfig.Gui.Style.NEXO)) {
+        for (style in listOf(Style.VANILLA, Style.NEXO)) {
             val menus = DefaultMenus.all(style)
             val allText = menus.values.joinToString("\n")
 
@@ -135,7 +129,7 @@ class MenuActions {
 
     @Test
     fun `nexo menus reference only items and glyphs shipped in the nexo resource pack`() {
-        val menus = DefaultMenus.all(MainConfig.Gui.Style.NEXO)
+        val menus = DefaultMenus.all(NEXO)
         assertEquals(
             setOf("friends", "requests", "profile", "remove", "settings-1", "settings-2"),
             menus.keys,
@@ -149,14 +143,12 @@ class MenuActions {
         val allText = menus.values.joinToString("\n")
         val usedItems = Regex("""material\s*=\s*"nexo:([^"]+)"""").findAll(allText).map { it.groupValues[1] }.toSet()
         assertTrue(usedItems.isNotEmpty(), "nexo menus should use nexo items")
-        for (required in listOf("friend_toggle_gray", "friend_add", "friend_back", "friend_change_status")) {
-            assertTrue(required in usedItems, "nexo menus should use nexo:$required")
-        }
+        for (required in listOf("friend_toggle_gray", "friend_add", "friend_back", "friend_change_status")) assertTrue(required in usedItems, "nexo menus should use nexo:$required")
         assertTrue("friend_invite" !in usedItems, "nexo menus should use nexo:friend_add instead of nexo:friend_invite")
         assertTrue(packItems.containsAll(usedItems), "missing nexo items in pack: ${usedItems - packItems}")
 
         val nexoSettings = menus.getValue("settings-1") + "\n" + menus.getValue("settings-2")
-        val vanillaSettings = DefaultMenus.all(MainConfig.Gui.Style.VANILLA).getValue("settings-1")
+        val vanillaSettings = DefaultMenus.all(VANILLA).getValue("settings-1")
         val togglePattern = Regex("""type\s*=\s*"xalifriends:toggle",\s*setting\s*=\s*"(\w+)"""")
         val allSettingKeys = SettingKey.entries.map { it.key }.toSet()
         val nexoToggleKeys = togglePattern.findAll(nexoSettings).map { it.groupValues[1] }.toSet()
@@ -182,7 +174,7 @@ class MenuActions {
 
     @Test
     fun `written menus are formatted with consistent two-space indentation`() {
-        for (style in listOf(MainConfig.Gui.Style.VANILLA, MainConfig.Gui.Style.NEXO)) {
+        for (style in listOf(Style.VANILLA, Style.NEXO)) {
             for ([name, text] in DefaultMenus.all(style)) {
                 var depth = 0
                 for ([index, raw] in text.lines().withIndex()) {
@@ -194,11 +186,7 @@ class MenuActions {
                     assertEquals(depth * 2, leading, "$style/$name line ${index + 1} expected ${depth * 2} spaces, got $leading: '$raw'")
                     val opened = trimmed.count { it == '{' || it == '[' }
                     val closed = trimmed.count { it == '}' || it == ']' }
-                    if (trimmed.startsWith("}") || trimmed.startsWith("]")) {
-                        depth += opened - (closed - 1)
-                    } else {
-                        depth += opened - closed
-                    }
+                    depth += opened - if (trimmed.startsWith("}") || trimmed.startsWith("]")) closed - 1 else closed
                 }
                 assertEquals(0, depth, "$style/$name unbalanced braces/brackets")
             }
@@ -208,7 +196,7 @@ class MenuActions {
     @Test
     fun `messages separate admin help and handle singular counts`() {
         val messages = MessageConfig()
-        val filler = SafeFiller(java.util.Locale.US)
+        val filler = SafeFiller(Locale.US)
         val playerHelp = messages.commands.help(filler, "friend", admin = false)
         assertTrue("/friend" in playerHelp)
         assertTrue("notifications|messages" in playerHelp)
@@ -230,7 +218,7 @@ class MenuActions {
 
     @Test
     fun `default friend menus use last_seen catalog placeholder and selected_star on profile`() {
-        for (style in listOf(MainConfig.Gui.Style.VANILLA, MainConfig.Gui.Style.NEXO)) {
+        for (style in listOf(Style.VANILLA, Style.NEXO)) {
             val menus = DefaultMenus.all(style)
             assertTrue("{last_seen}" in menus.getValue("friends"), "$style friends should use {last_seen}")
             assertTrue("%xfriends_selected_star%" in menus.getValue("profile"), "$style profile should use %xfriends_selected_star%")

@@ -58,13 +58,13 @@ class PackInstaller(private val downloader: Downloader, private val plugins: Pat
 
     /** Installs each of [packs] for [handler] from [url]; a failure of one is its [Result] and does not stop the others. */
     suspend fun install(handler: Handler, url: String, packs: List<String>): List<Result> {
-        val folder = handler.folder ?: return emptyList()
+        val folder = handler.folder ?: return []
         return packs.map { pack ->
             try {
                 require(NAME.matches(pack)) { "'$pack' is not a pack name" }
                 install(url.trimEnd('/'), "$pack-${handler.id}.zip", plugins.resolve(folder))
             } catch (e: Exception) {
-                Result(pack, Status.FAILED, e.message ?: e::class.simpleName.orEmpty())
+                Result(pack, FAILED, e.message ?: e::class.simpleName.orEmpty())
             }
         }
     }
@@ -73,18 +73,18 @@ class PackInstaller(private val downloader: Downloader, private val plugins: Pat
         val expected = parseChecksum(String(downloader.get("$base/$file.sha256"), Charsets.UTF_8))
             ?: error("$file.sha256 doesn't hold a SHA-256 checksum")
         val marker = state.resolve("$file.sha256")
-        if (marker.exists() && marker.readText().trim() == expected && target.exists()) return Result(file, Status.CURRENT, expected)
+        if (marker.exists() && marker.readText().trim() == expected && target.exists()) return Result(file, CURRENT, expected)
 
         val zip = downloader.get("$base/$file")
         val actual = sha256(zip)
         check(actual == expected) { "$file doesn't match its checksum (expected $expected, got $actual)" }
         val count = withContext(Dispatchers.IO) {
-            val count = unzip(zip, target)
-            state.createDirectories()
-            marker.writeText(expected + "\n")
-            count
+            unzip(zip, target).also {
+                state.createDirectories()
+                marker.writeText(expected + "\n")
+            }
         }
-        return Result(file, Status.INSTALLED, "$count files into ${target.fileName}")
+        return Result(file, INSTALLED, "$count files into ${target.fileName}")
     }
 
     companion object {

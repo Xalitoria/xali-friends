@@ -1,10 +1,10 @@
-import com.xalitoria.util.message.SafeFiller
 import com.xalitoria.friends.config.MessageConfig
 import com.xalitoria.friends.model.MessagePrivacy
 import com.xalitoria.friends.model.SettingKey
 import com.xalitoria.friends.model.Settings
 import com.xalitoria.util.config.YamlFile
 import com.xalitoria.util.message.PLAIN
+import com.xalitoria.util.strings.SafeFiller
 import com.xalitoria.util.message.toComponent
 import mc.xalitoria.friends.paper.data.config.MainConfig
 import net.kyori.adventure.text.Component
@@ -12,6 +12,7 @@ import net.kyori.adventure.text.event.ClickEvent
 import net.kyori.adventure.text.format.NamedTextColor
 import net.kyori.adventure.text.format.TextDecoration
 import java.nio.file.Files
+import java.util.Locale
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
 import kotlin.test.Test
@@ -57,45 +58,45 @@ class SettingsTest {
     @Test
     fun `toggling updates each setting and stateOf reports fixed machine values`() {
         var settings = Settings()
-        assertEquals("on", settings.stateOf(SettingKey.INVITES))
-        assertEquals("on", settings.stateOf(SettingKey.NOTIFICATIONS))
-        assertEquals("everyone", settings.stateOf(SettingKey.MESSAGES))
-        assertEquals("on", settings.stateOf(SettingKey.LAST_SEEN))
-        assertEquals("on", settings.stateOf(SettingKey.JUMP))
-        assertEquals("on", settings.stateOf(SettingKey.SERVER))
-        assertEquals("on", settings.stateOf(SettingKey.ALERT))
+        assertEquals("on", settings.stateOf(INVITES))
+        assertEquals("on", settings.stateOf(NOTIFICATIONS))
+        assertEquals("everyone", settings.stateOf(MESSAGES))
+        assertEquals("on", settings.stateOf(LAST_SEEN))
+        assertEquals("on", settings.stateOf(JUMP))
+        assertEquals("on", settings.stateOf(SERVER))
+        assertEquals("on", settings.stateOf(ALERT))
 
-        settings = settings.toggled(SettingKey.INVITES)
+        settings = settings.toggled(INVITES)
         assertFalse(settings.invites)
-        assertEquals("off", settings.stateOf(SettingKey.INVITES))
+        assertEquals("off", settings.stateOf(INVITES))
 
-        settings = settings.toggled(SettingKey.NOTIFICATIONS)
+        settings = settings.toggled(NOTIFICATIONS)
         assertFalse(settings.notifications)
-        assertEquals("off", settings.stateOf(SettingKey.NOTIFICATIONS))
+        assertEquals("off", settings.stateOf(NOTIFICATIONS))
 
-        settings = settings.toggled(SettingKey.MESSAGES)
+        settings = settings.toggled(MESSAGES)
         assertEquals(MessagePrivacy.DISABLED, settings.messages)
-        assertEquals("nobody", settings.stateOf(SettingKey.MESSAGES))
+        assertEquals("nobody", settings.stateOf(MESSAGES))
 
-        settings = settings.toggled(SettingKey.MESSAGES)
+        settings = settings.toggled(MESSAGES)
         assertEquals(MessagePrivacy.FRIENDS_ONLY, settings.messages)
-        assertEquals("friends", settings.stateOf(SettingKey.MESSAGES))
+        assertEquals("friends", settings.stateOf(MESSAGES))
 
-        settings = settings.toggled(SettingKey.LAST_SEEN)
+        settings = settings.toggled(LAST_SEEN)
         assertFalse(settings.showLastSeen)
-        assertEquals("off", settings.stateOf(SettingKey.LAST_SEEN))
+        assertEquals("off", settings.stateOf(LAST_SEEN))
 
-        settings = settings.toggled(SettingKey.JUMP)
+        settings = settings.toggled(JUMP)
         assertFalse(settings.jump)
-        assertEquals("off", settings.stateOf(SettingKey.JUMP))
+        assertEquals("off", settings.stateOf(JUMP))
 
-        settings = settings.toggled(SettingKey.SERVER)
+        settings = settings.toggled(SERVER)
         assertFalse(settings.showServer)
-        assertEquals("off", settings.stateOf(SettingKey.SERVER))
+        assertEquals("off", settings.stateOf(SERVER))
 
-        settings = settings.toggled(SettingKey.ALERT)
+        settings = settings.toggled(ALERT)
         assertFalse(settings.alert)
-        assertEquals("off", settings.stateOf(SettingKey.ALERT))
+        assertEquals("off", settings.stateOf(ALERT))
     }
 
     @Test
@@ -185,7 +186,7 @@ class SettingsTest {
                     <click:run_command:"/friend accept {player}">&a&l[ACCEPT]</click> <click:run_command:"/friend deny {player}">&c&l[DENY]</click>
         """.trimIndent()
         val decoded = MessageConfig.decode(yaml)
-        val rendered = decoded.friend.received(SafeFiller(java.util.Locale.US), "Alice")!!.toComponent()
+        val rendered = decoded.friend.received(SafeFiller(Locale.US), "Alice")!!.toComponent()
         val plain = PLAIN.serialize(rendered)
         assertTrue("Alice has sent you a friend request." in plain, plain)
         assertTrue("[ACCEPT]" in plain, plain)
@@ -236,9 +237,7 @@ class SettingsTest {
 
     private fun findTextNode(component: Component, needle: String): Component? {
         if (PLAIN.serialize(component) == needle && component.children().isEmpty()) return component
-        for (child in component.children()) {
-            findTextNode(child, needle)?.let { return it }
-        }
+        for (child in component.children()) findTextNode(child, needle)?.let { return it }
         return null
     }
 }

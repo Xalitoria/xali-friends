@@ -20,6 +20,9 @@ data class ProxyConfig(
     val syncMessages: Boolean = true,
     @YamlComment("Which language file under plugins/xalifriends/language/<language>.yml to load and share with Paper servers.")
     val language: String = MessageConfig.DEFAULT_LANGUAGE,
+    @SerialName("blocked-servers")
+    @YamlComment("Servers that /friend jump refuses unless the player has xalifriends.jump.bypass (e.g. staff, lobby-dev).")
+    val blockedServers: List<String> = emptyList(),
 ) {
     companion object {
         private val yaml = Yaml(

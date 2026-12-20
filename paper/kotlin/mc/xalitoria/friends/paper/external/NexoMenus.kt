@@ -31,10 +31,10 @@ internal object NexoMenus {
     private const val LITTLE_HEAD_MODEL = "xalifriends:little_head"
 
     fun all(): Map<String, String> = linkedMapOf(
-        name(MAIN) to friends(MAIN),
-        name(REQUESTS) to requests(MAIN),
-        name(PROFILE) to profile(MAIN),
-        name(REMOVE) to remove(MAIN),
+        name(MAIN)       to friends(MAIN),
+        name(REQUESTS)   to requests(MAIN),
+        name(PROFILE)    to profile(MAIN),
+        name(REMOVE)     to remove(MAIN),
         name(SETTINGS_1) to settings1(MAIN),
         name(SETTINGS_2) to settings2(MAIN),
     )
@@ -83,66 +83,56 @@ internal object NexoMenus {
         appendLine("items {")
         appendLine(profileItem("profile", "player_head", "slot = 10", main, hidden = false, includeModel = true))
         appendLine(profileItem("profile_hitbox", "nexo:friend_empty", "slots = [0, 1, 9]", main, hidden = true, includeModel = false))
-        appendLine(
-            indent(
-                """
-                settings {
-                  material = "nexo:friend_settings"
-                  slot = 2
-                  name = "&eSettings"
-                  lore = ["&7Requests, notifications, messages, privacy"]
-                  click.any.actions = [{ type = "open", menu = "$SETTINGS_1" }]
-                }
-                requests {
-                  material = "nexo:friend_notify"
-                  slot = 11
-                  priority = 0
-                  name = "&eRequests &7(%xfriends_requests%)"
-                  lore = ["&7Players who asked to be your friend"]
-                  update = true
-                  view.require = [{ condition { type = "xalifriends:has-requests" } }]
-                  click.any.actions = [{ type = "open", menu = "$REQUESTS" }]
-                }
-                no_requests {
-                  material = "nexo:friend_no_notify"
-                  slot = 11
-                  priority = 10
-                  name = "&eRequests &7(0)"
-                  lore = ["&7No friend requests waiting"]
-                  update = true
-                  click.any.actions = [{ type = "open", menu = "$REQUESTS" }]
-                }
-                """.trimIndent(),
-                2,
-            )
-        )
+        appendLine(indent("""
+            settings {
+              material = "nexo:friend_settings"
+              slot = 2
+              name = "&eSettings"
+              lore = ["&7Requests, notifications, messages, privacy"]
+              click.any.actions = [{ type = "open", menu = "$SETTINGS_1" }]
+            }
+            requests {
+              material = "nexo:friend_notify"
+              slot = 11
+              priority = 0
+              name = "&eRequests &7(%xfriends_requests%)"
+              lore = ["&7Players who asked to be your friend"]
+              update = true
+              view.require = [{ condition { type = "xalifriends:has-requests" } }]
+              click.any.actions = [{ type = "open", menu = "$REQUESTS" }]
+            }
+            no_requests {
+              material = "nexo:friend_no_notify"
+              slot = 11
+              priority = 10
+              name = "&eRequests &7(0)"
+              lore = ["&7No friend requests waiting"]
+              update = true
+              click.any.actions = [{ type = "open", menu = "$REQUESTS" }]
+            }
+        """.trimIndent(), 2))
         appendLine(addItem("add", "nexo:friend_add", "slot = 5", main, hidden = false))
         appendLine(addItem("add_hitbox", "nexo:friend_empty", "slots = [6, 7]", main, hidden = true))
-        appendLine(
-            indent(
-                """
-                prev {
-                  material = "nexo:friend_arrow_left"
-                  slot = 36
-                  name = "&ePrevious Page"
-                  lore = ["&7Page {page_prev} of {pages}"]
-                  bedrock.hidden = true
-                  view.require = [{ condition { type = "compare", left = "{page}", op = "GT", right = "1" } }]
-                  click.any.actions = [{ type = "page", by = -1 }]
-                }
-                next {
-                  material = "nexo:friend_arrow_right"
-                  slot = 44
-                  name = "&eNext Page"
-                  lore = ["&7Page {page_next} of {pages}"]
-                  bedrock.hidden = true
-                  view.require = [{ condition { type = "compare", left = "{page}", op = "LT", right = "{pages}" } }]
-                  click.any.actions = [{ type = "page", by = 1 }]
-                }
-                """.trimIndent(),
-                2,
-            )
-        )
+        appendLine(indent("""
+            prev {
+              material = "nexo:friend_arrow_left"
+              slot = 36
+              name = "&ePrevious Page"
+              lore = ["&7Page {page_prev} of {pages}"]
+              bedrock.hidden = true
+              view.require = [{ condition { type = "compare", left = "{page}", op = "GT", right = "1" } }]
+              click.any.actions = [{ type = "page", by = -1 }]
+            }
+            next {
+              material = "nexo:friend_arrow_right"
+              slot = 44
+              name = "&eNext Page"
+              lore = ["&7Page {page_next} of {pages}"]
+              bedrock.hidden = true
+              view.require = [{ condition { type = "compare", left = "{page}", op = "LT", right = "{pages}" } }]
+              click.any.actions = [{ type = "page", by = 1 }]
+            }
+        """.trimIndent(), 2))
         appendLine("}")
     }
 
@@ -453,37 +443,32 @@ internal object NexoMenus {
         append(header("Friend settings page 1 (Nexo pack): alerts, requests, notifications, private messages and status.", title(GLYPH_SETTINGS_1), 54, "&8Friend Settings (1/2)"))
         appendLine("items {")
         appendLine(statusButton(SETTINGS_1))
-        appendLine(booleanToggle(SettingKey.ALERT, 10, [11, 12], "Alerts"))
-        appendLine(booleanToggle(SettingKey.INVITES, 19, [20, 21, 22, 23, 24], "Friend Requests"))
-        appendLine(booleanToggle(SettingKey.NOTIFICATIONS, 28, [29, 30, 31, 32, 33], "Notifications"))
+        appendLine(booleanToggle(ALERT, 10, [11, 12], "Alerts"))
+        appendLine(booleanToggle(INVITES, 19, [20, 21, 22, 23, 24], "Friend Requests"))
+        appendLine(booleanToggle(NOTIFICATIONS, 28, [29, 30, 31, 32, 33], "Notifications"))
         appendLine(messagesToggle(37, [38, 39, 40, 41, 42, 43]))
-        appendLine(
-            indent(
-                """
-                next_page {
-                  material = "nexo:friend_arrow_right"
-                  slot = 35
-                  name = "&eMore Settings"
-                  lore = ["&7Last seen, server visibility, jumping"]
-                  click.any.actions = [{ type = "open", menu = "$SETTINGS_2" }]
-                }
-                back {
-                  material = "nexo:friend_back"
-                  slot = 48
-                  name = "&eBack"
-                  click.any.actions = [{ type = "open", menu = "$main" }]
-                }
-                back_hitbox {
-                  material = "nexo:friend_empty"
-                  slots = [49, 50]
-                  name = "&eBack"
-                  bedrock.hidden = true
-                  click.any.actions = [{ type = "open", menu = "$main" }]
-                }
-                """.trimIndent(),
-                2,
-            )
-        )
+        appendLine(indent("""
+            next_page {
+              material = "nexo:friend_arrow_right"
+              slot = 35
+              name = "&eMore Settings"
+              lore = ["&7Last seen, server visibility, jumping"]
+              click.any.actions = [{ type = "open", menu = "$SETTINGS_2" }]
+            }
+            back {
+              material = "nexo:friend_back"
+              slot = 48
+              name = "&eBack"
+              click.any.actions = [{ type = "open", menu = "$main" }]
+            }
+            back_hitbox {
+              material = "nexo:friend_empty"
+              slots = [49, 50]
+              name = "&eBack"
+              bedrock.hidden = true
+              click.any.actions = [{ type = "open", menu = "$main" }]
+            }
+        """.trimIndent(), 2))
         appendLine("}")
     }
 
@@ -491,36 +476,31 @@ internal object NexoMenus {
         append(header("Friend settings page 2 (Nexo pack): last seen, server visibility, jumping and status.", title(GLYPH_SETTINGS_2), 54, "&8Friend Settings (2/2)"))
         appendLine("items {")
         appendLine(statusButton(SETTINGS_2))
-        appendLine(booleanToggle(SettingKey.LAST_SEEN, 10, [11, 12, 13, 14, 15, 16], "Show Last Seen"))
-        appendLine(booleanToggle(SettingKey.SERVER, 19, [20, 21, 22, 23], "Show Current Server"))
-        appendLine(booleanToggle(SettingKey.JUMP, 28, [29, 30, 31], "Allow Jumping"))
-        appendLine(
-            indent(
-                """
-                prev_page {
-                  material = "nexo:friend_arrow_left"
-                  slot = 27
-                  name = "&ePrevious Settings"
-                  lore = ["&7Alerts, requests, notifications, messages"]
-                  click.any.actions = [{ type = "open", menu = "$SETTINGS_1" }]
-                }
-                back {
-                  material = "nexo:friend_back"
-                  slot = 48
-                  name = "&eBack"
-                  click.any.actions = [{ type = "open", menu = "$main" }]
-                }
-                back_hitbox {
-                  material = "nexo:friend_empty"
-                  slots = [49, 50]
-                  name = "&eBack"
-                  bedrock.hidden = true
-                  click.any.actions = [{ type = "open", menu = "$main" }]
-                }
-                """.trimIndent(),
-                2,
-            )
-        )
+        appendLine(booleanToggle(LAST_SEEN, 10, [11, 12, 13, 14, 15, 16], "Show Last Seen"))
+        appendLine(booleanToggle(SERVER, 19, [20, 21, 22, 23], "Show Current Server"))
+        appendLine(booleanToggle(JUMP, 28, [29, 30, 31], "Allow Jumping"))
+        appendLine(indent("""
+            prev_page {
+              material = "nexo:friend_arrow_left"
+              slot = 27
+              name = "&ePrevious Settings"
+              lore = ["&7Alerts, requests, notifications, messages"]
+              click.any.actions = [{ type = "open", menu = "$SETTINGS_1" }]
+            }
+            back {
+              material = "nexo:friend_back"
+              slot = 48
+              name = "&eBack"
+              click.any.actions = [{ type = "open", menu = "$main" }]
+            }
+            back_hitbox {
+              material = "nexo:friend_empty"
+              slots = [49, 50]
+              name = "&eBack"
+              bedrock.hidden = true
+              click.any.actions = [{ type = "open", menu = "$main" }]
+            }
+        """.trimIndent(), 2))
         appendLine("}")
     }
 

@@ -27,14 +27,16 @@ class ProxySyncTest {
         val initial = ProxyConfig.load(file)
         assertTrue(initial.syncMessages)
         assertEquals("en-us", initial.language)
+        assertTrue(initial.blockedServers.isEmpty())
         assertTrue(file.exists())
         assertFalse("\\\n" in file.readText(), "velocity config.yml must not backslash-wrap scalars")
 
-        val custom = "# custom admin header\nsync-messages: false\nlanguage: de-de\n"
+        val custom = "# custom admin header\nsync-messages: false\nlanguage: de-de\nblocked-servers:\n  - staff\n  - limbo\n"
         file.writeText(custom)
         val reloaded = ProxyConfig.load(file)
         assertFalse(reloaded.syncMessages)
         assertEquals("de-de", reloaded.language)
+        assertEquals(listOf("staff", "limbo"), reloaded.blockedServers)
         assertEquals(custom, file.readText(), "existing config.yml must never be overwritten")
     }
 

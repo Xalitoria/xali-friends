@@ -26,7 +26,7 @@ object DefaultMenus {
 
     /** The menus of [style] by name (the file in the plugin's folder, and the menu `xalifriends:<name>`). */
     fun all(style: Style = Style.VANILLA): Map<String, String> = when (style) {
-        Style.NEXO -> NexoMenus.all()
+        NEXO -> NexoMenus.all()
         else -> VanillaMenus.all()
     }
 
@@ -42,9 +42,7 @@ object DefaultMenus {
         appendLine("size = $size")
         appendLine("register = false")
         appendLine("refresh = 5s")
-        if (bedrockTitle != null) {
-            appendLine("""bedrock { title = "$bedrockTitle" }""")
-        }
+        if (bedrockTitle != null) appendLine("""bedrock { title = "$bedrockTitle" }""")
     }
 
     internal fun addFriendInput(returnMenu: String, spaces: Int): String = indent(

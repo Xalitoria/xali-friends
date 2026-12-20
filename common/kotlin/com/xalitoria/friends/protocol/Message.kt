@@ -86,7 +86,7 @@ sealed interface Message {
         override fun encode(): ByteArray {
             val raw = yaml.toByteArray(Charsets.UTF_8)
             require(raw.size <= MAX_YAML_BYTES) { "Locale YAML exceeds ${MAX_YAML_BYTES / 1024} KiB (${raw.size} bytes)" }
-            val compressed = gzip(raw)
+            val compressed = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(raw) } }.toByteArray()
             return write("MESSAGES") {
                 writeUTF(language)
                 writeInt(compressed.size)
@@ -145,12 +145,6 @@ sealed interface Message {
             List(readInt().also { require(it in 0..10_000) }) { readUuid() }.toSet(),
             readBoolean(),
         )
-
-        private fun gzip(bytes: ByteArray): ByteArray {
-            val out = ByteArrayOutputStream()
-            GZIPOutputStream(out).use { it.write(bytes) }
-            return out.toByteArray()
-        }
 
         private fun gunzip(bytes: ByteArray, maxBytes: Int): ByteArray {
             GZIPInputStream(ByteArrayInputStream(bytes)).use { input ->

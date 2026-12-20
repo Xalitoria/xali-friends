@@ -1,5 +1,4 @@
 import com.xalitoria.friends.model.MessagePrivacy
-import com.xalitoria.friends.model.SettingKey
 import com.xalitoria.friends.model.Settings
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
@@ -27,7 +26,7 @@ class FriendRepository {
     private val bob = UUID.randomUUID()
     private val carol = UUID.randomUUID()
 
-    private fun run(block: suspend () -> Unit) = runBlocking { block() }
+    private fun run(block: suspend () -> Unit) = runBlocking<Unit> { block() }
 
     private suspend fun players() {
         PlayerRepository.join(alice, "Alice${alice.toString().take(5)}", Settings())
@@ -91,9 +90,7 @@ class FriendRepository {
         FriendRepository.addRequest(alice, bob)
         FriendRepository.accept(bob, alice)
         // Which of them is the low side of the row is by UUID, so both are tried.
-        for (side in listOf(alice to bob, bob to alice)) {
-            val owner = side.first
-            val other = side.second
+        for ([owner, other] in listOf(alice to bob, bob to alice)) {
             assertEquals(true, FriendRepository.toggleFavorite(owner, other))
             assertTrue(FriendRepository.friends(owner).single().favorite)
             assertFalse(FriendRepository.friends(other).single().favorite)
@@ -118,8 +115,8 @@ class FriendRepository {
         val first = PlayerRepository.join(carol, "Carol", Settings(messages = MessagePrivacy.ENABLED, invites = false))
         assertEquals(MessagePrivacy.ENABLED, first.settings.messages)
         assertFalse(first.settings.invites)
-        PlayerRepository.setMessagePrivacy(carol, MessagePrivacy.DISABLED)
-        PlayerRepository.setBooleanSetting(carol, SettingKey.LAST_SEEN, enabled = false)
+        PlayerRepository.setMessagePrivacy(carol, DISABLED)
+        PlayerRepository.setBooleanSetting(carol, LAST_SEEN, enabled = false)
         PlayerRepository.setStatus(carol, "building")
         val again = PlayerRepository.join(carol, "CarolNew", Settings())
         assertEquals("CarolNew", again.name)
@@ -134,8 +131,8 @@ class FriendRepository {
         val first = PlayerRepository.join(UUID.randomUUID(), "Jumper${alice.toString().take(4)}", Settings(jump = false))
         assertFalse(first.settings.jump)
         assertTrue(first.settings.showServer)
-        PlayerRepository.setBooleanSetting(first.uuid, SettingKey.JUMP, enabled = true)
-        PlayerRepository.setBooleanSetting(first.uuid, SettingKey.SERVER, enabled = false)
+        PlayerRepository.setBooleanSetting(first.uuid, JUMP, enabled = true)
+        PlayerRepository.setBooleanSetting(first.uuid, SERVER, enabled = false)
         val read = PlayerRepository.get(first.uuid)!!
         assertTrue(read.settings.jump)
         assertFalse(read.settings.showServer)
@@ -147,6 +144,36 @@ class FriendRepository {
         assertEquals(bob, PlayerRepository.find("bobthebuilder")?.uuid)
         assertEquals(bob, PlayerRepository.find(bob.toString())?.uuid)
         assertNull(PlayerRepository.find("nobody-by-this-name"))
+    }
+
+    @Test
+    fun `acceptChecked enforces friend limit atomically and preserves request on limit`() = run {
+        players()
+        val extra = UUID.randomUUID()
+        PlayerRepository.join(extra, "Extra${extra.toString().take(5)}", Settings())
+        FriendRepository.addRequest(alice, bob)
+        FriendRepository.addRequest(carol, bob)
+        assertEquals(
+            FriendRepository.AcceptResult.ACCEPTED,
+            FriendRepository.acceptChecked(bob, alice, maxFriends = 1, expiredBefore = null),
+        )
+        assertEquals(
+            FriendRepository.AcceptResult.ALREADY_FRIENDS,
+            FriendRepository.acceptChecked(bob, alice, maxFriends = 1, expiredBefore = null),
+        )
+        assertEquals(
+            FriendRepository.AcceptResult.LIMIT_REACHED,
+            FriendRepository.acceptChecked(bob, carol, maxFriends = 1, expiredBefore = null),
+        )
+        assertEquals(listOf(carol), FriendRepository.requests(bob, null).map { it.profile.uuid })
+        assertEquals(
+            FriendRepository.AcceptResult.NO_REQUEST,
+            FriendRepository.acceptChecked(bob, carol, maxFriends = 5, expiredBefore = System.currentTimeMillis() + 60_000),
+        )
+        assertEquals(
+            FriendRepository.AcceptResult.NO_REQUEST,
+            FriendRepository.acceptChecked(bob, extra, maxFriends = 5, expiredBefore = null),
+        )
     }
 
     companion object {

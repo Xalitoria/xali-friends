@@ -13,13 +13,20 @@ object ShippedMenus {
     const val NAMESPACE = "xalifriends"
 
     /** The names of the menus, each `xalifriends:<name>`: the namespace says whose they are, so no name repeats it. */
-    val NAMES = listOf("friends", "requests", "profile", "remove", "settings-1", "settings-2")
+    val NAMES: List<String> = ["friends", "requests", "profile", "remove", "settings-1", "settings-2"]
 
     /** The id of the shipped menu [name]. */
     fun id(name: String): String = "$NAMESPACE:$name"
 
     /** What an earlier version called the files it wrote into XaliMenu's own folder, and the shipped menu each was. */
-    private val EARLIER = mapOf("friends" to "friends", "friends-requests" to "requests", "friend-profile" to "profile", "friends-remove" to "remove", "friends-settings-1" to "settings-1", "friends-settings-2" to "settings-2")
+    private val EARLIER = mapOf(
+        "friends"            to "friends",
+        "friends-requests"   to "requests",
+        "friend-profile"     to "profile",
+        "friends-remove"     to "remove",
+        "friends-settings-1" to "settings-1",
+        "friends-settings-2" to "settings-2",
+    )
 
     /**
      * The name of the shipped menu that [name] stands for in a config: `xalifriends:<name>` and `<name>` are that menu, and so is the name an
@@ -49,22 +56,17 @@ object ShippedMenus {
         for ([name, text] in menus) {
             val file = folder.resolve("$name.conf")
             if (file.exists() && (!replace || file.readText(Charsets.UTF_8) == text)) continue
-            put(folder, name, text)
+            val staged = folder.resolve("$name.conf.tmp")
+            try {
+                staged.writeText(text, Charsets.UTF_8)
+                backUp(folder, name)
+                staged.moveTo(file, overwrite = true)
+            } finally {
+                staged.deleteIfExists()
+            }
             written.add(name)
         }
         return written
-    }
-
-    /** Writes [text] as `<name>.conf`, setting aside a file that is there. It is written in full first, so that a write that fails leaves the old file where it was. */
-    private fun put(folder: Path, name: String, text: String) {
-        val staged = folder.resolve("$name.conf.tmp")
-        try {
-            staged.writeText(text, Charsets.UTF_8)
-            backUp(folder, name)
-            staged.moveTo(folder.resolve("$name.conf"), overwrite = true)
-        } finally {
-            staged.deleteIfExists()
-        }
     }
 
     /** A file in XaliMenu's own folder that an earlier version wrote: its [file] name, the menu it was ([menu]), and whether it is an [oldDefault] XaliMenu cannot draw. */

@@ -3,6 +3,7 @@ package mc.xalitoria.friends.paper.data.db.legacy
 import org.jetbrains.exposed.v1.core.Column
 import org.jetbrains.exposed.v1.core.ColumnType
 import org.jetbrains.exposed.v1.core.Table
+import java.sql.Timestamp
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -19,7 +20,7 @@ class PlainDateTimeColumnType : ColumnType<LocalDateTime>() {
 
     override fun valueFromDB(value: Any): LocalDateTime = when (value) {
         is LocalDateTime -> value
-        is java.sql.Timestamp -> value.toLocalDateTime()
+        is Timestamp -> value.toLocalDateTime()
         is String -> LocalDateTime.parse(value.trim().replace('T', ' '), READ)
         // SQLite hands back the number when something stored one.
         is Number -> LocalDateTime.ofInstant(Instant.ofEpochMilli(value.toLong()), ZoneOffset.UTC)

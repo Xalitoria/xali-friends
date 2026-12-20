@@ -1,8 +1,11 @@
 package mc.xalitoria.friends.paper.external
 
-import com.xalitoria.util.bukkit.isVanished
-import com.xalitoria.util.bukkit.isVisibleTo
-import com.xalitoria.util.bukkit.seesVanished
+import com.xalitoria.util.paper.isVanished
+import com.xalitoria.util.paper.isVisibleTo
+import com.xalitoria.util.paper.seesVanished
+import de.myzelyam.api.vanish.PlayerHideEvent
+import de.myzelyam.api.vanish.PlayerShowEvent
+import de.myzelyam.api.vanish.VanishAPI
 import mc.xalitoria.friends.paper.data.constants.Permissions
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
@@ -58,19 +61,15 @@ private object SuperVanishHook : VanishHook {
     override val isEventDriven: Boolean = true
 
     override fun isVanished(player: Player): Boolean =
-        runCatching { de.myzelyam.api.vanish.VanishAPI.isInvisible(player) }.getOrDefault(false) || player.isVanished()
+        runCatching { VanishAPI.isInvisible(player) }.getOrDefault(false) || player.isVanished()
 
     override fun canSee(viewer: CommandSender?, target: Player): Boolean {
-        val pvVanished = runCatching { de.myzelyam.api.vanish.VanishAPI.isInvisible(target) }.getOrDefault(false)
+        val pvVanished = runCatching { VanishAPI.isInvisible(target) }.getOrDefault(false)
         if (viewer == null) return !pvVanished && !target.isVanished()
         if (viewer !is Player || viewer.uniqueId == target.uniqueId) return true
-        if (pvVanished) {
-            return runCatching { de.myzelyam.api.vanish.VanishAPI.canSee(viewer, target) }
-                .getOrElse { viewer.hasPermission(Permissions.VANISH_BYPASS) || viewer.seesVanished() }
-        }
-        if (target.isVanished()) {
-            return viewer.hasPermission(Permissions.VANISH_BYPASS) || target.isVisibleTo(viewer)
-        }
+        if (pvVanished) return runCatching { VanishAPI.canSee(viewer, target) }
+            .getOrElse { viewer.hasPermission(Permissions.VANISH_BYPASS) || viewer.seesVanished() }
+        if (target.isVanished()) return viewer.hasPermission(Permissions.VANISH_BYPASS) || target.isVisibleTo(viewer)
         return viewer.canSee(target)
     }
 
@@ -78,12 +77,12 @@ private object SuperVanishHook : VanishHook {
         plugin.server.pluginManager.registerEvents(
             object : Listener {
                 @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-                fun onHide(event: de.myzelyam.api.vanish.PlayerHideEvent) {
+                fun onHide(event: PlayerHideEvent) {
                     onChange(event.player, true)
                 }
 
                 @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-                fun onShow(event: de.myzelyam.api.vanish.PlayerShowEvent) {
+                fun onShow(event: PlayerShowEvent) {
                     onChange(event.player, false)
                 }
             },

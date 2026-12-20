@@ -3,7 +3,7 @@ package mc.xalitoria.friends.paper.proxy
 import com.xalitoria.friends.protocol.Located
 import com.xalitoria.friends.protocol.Message
 import com.xalitoria.friends.protocol.Protocol
-import com.xalitoria.util.bukkit.seesVanished
+import com.xalitoria.util.paper.seesVanished
 import com.xalitoria.util.message.fail
 import com.xalitoria.util.message.info
 import kotlinx.coroutines.Dispatchers
@@ -94,10 +94,7 @@ class ProxyLink(private val plugin: XaliFriends, val secret: String) : PluginMes
         if (channel != Protocol.CHANNEL) return
         // Anything a client can send to a plugin channel reaches here too, so only a signed message is acted on.
         val opened = runCatching { Protocol.open(secret, message) }.getOrNull()
-        if (opened == null) {
-            debug("Ignored a proxy message with a missing or wrong signature")
-            return
-        }
+            ?: return debug("Ignored a proxy message with a missing or wrong signature")
         try {
             handle(opened)
         } catch (e: Exception) {
@@ -147,20 +144,16 @@ class ProxyLink(private val plugin: XaliFriends, val secret: String) : PluginMes
 
     private fun jumped(result: Message.JumpResult) {
         val player = plugin.server.getPlayer(result.player) ?: return
-        val friend = if (result.status == Message.JumpResult.Status.SENT) {
-            jumping[result.player]
-        } else {
-            jumping.remove(result.player)
-        } ?: return
+        val friend = (if (result.status == SENT) jumping[result.player] else jumping.remove(result.player)) ?: return
         val msg = plugin.messages.friend
         when (result.status) {
-            Message.JumpResult.Status.SENT -> {
+            SENT -> {
                 player info msg.jumping(plugin.filler, friend.name, displayName(result.server))
                 plugin.webhooks?.emit("friend_jumped", player.uniqueId.toString(), player.name, friend.uuid.toString(), friend.name, result.server)
             }
-            Message.JumpResult.Status.OFFLINE -> player fail msg.jumpOffline(plugin.filler, friend.name)
-            Message.JumpResult.Status.SAME_SERVER -> player info msg.jumpSame(plugin.filler, friend.name)
-            Message.JumpResult.Status.UNAVAILABLE -> player fail msg.jumpFailed(plugin.filler, friend.name)
+            OFFLINE     -> player fail msg.jumpOffline(plugin.filler, friend.name)
+            SAME_SERVER -> player info msg.jumpSame(plugin.filler, friend.name)
+            UNAVAILABLE -> player fail msg.jumpFailed(plugin.filler, friend.name)
         }
     }
 

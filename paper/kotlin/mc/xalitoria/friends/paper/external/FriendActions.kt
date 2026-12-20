@@ -76,16 +76,16 @@ class FriendActions(private val plugin: XaliFriends, private val api: XaliMenuAp
         for (action in TargetedAction.entries) {
             api.registerAction(plugin, FriendActionKinds.PREFIX + action.key, ActionType { settings ->
                 val playerExpr = settings.requireString("player")
-                val stateExpr = if (action == TargetedAction.FAVORITE) settings.string("state") else null
+                val stateExpr = if (action == FAVORITE) settings.string("state") else null
                 val after = after(settings, action.defaultAfter)
                 background(after, resolve = { ctx -> ctx.parse(playerExpr) to stateExpr?.let(ctx::parse) }) { actor, [target, rawState] ->
                     when (action) {
-                        TargetedAction.ADD -> plugin.service.add(actor, target)
-                        TargetedAction.ACCEPT -> answer(actor, target, accept = true)
-                        TargetedAction.DENY -> answer(actor, target, accept = false)
-                        TargetedAction.REMOVE -> plugin.service.remove(actor, target)
-                        TargetedAction.FAVORITE -> plugin.service.favorite(actor, target, rawState?.let(SettingKey::parseBoolean))
-                        TargetedAction.JUMP -> plugin.service.jump(actor, target)
+                        ADD      -> plugin.service.add(actor, target)
+                        ACCEPT   -> answer(actor, target, accept = true)
+                        DENY     -> answer(actor, target, accept = false)
+                        REMOVE   -> plugin.service.remove(actor, target)
+                        FAVORITE -> plugin.service.favorite(actor, target, rawState?.let(SettingKey::parseBoolean))
+                        JUMP     -> plugin.service.jump(actor, target)
                     }
                 }
             })
@@ -140,17 +140,11 @@ class FriendActions(private val plugin: XaliFriends, private val api: XaliMenuAp
 
     private fun after(settings: Settings, default: After): After = settings.string("after")?.let(After::parse) ?: default
 
-    /** Whether the viewer may use the friend commands; they are told when not. */
-    private fun allowed(ctx: MenuContext): Boolean {
-        if (ctx.player.hasPermission(Permissions.FRIEND)) return true
-        ctx.player fail plugin.messages.commands.noPermission
-        return false
-    }
-
-    /** An action that does [work] where the click is, once [allowed] says so. */
+    /** An action that does [work] where the click is, once the viewer has permission. */
     private fun immediate(work: (MenuContext) -> Unit): Action = object : Action {
         override fun run(ctx: MenuContext) {
-            if (allowed(ctx)) work(ctx)
+            if (!ctx.player.hasPermission(Permissions.FRIEND)) return ctx.player fail plugin.messages.commands.noPermission
+            work(ctx)
         }
     }
 
@@ -168,15 +162,15 @@ class FriendActions(private val plugin: XaliFriends, private val api: XaliMenuAp
                 plugin.logger.fail("Failed to run a friend menu action for ${player.name}", e)
                 player fail plugin.messages.commands.unexpectedError
             } finally {
-                ctx.runLater(1) { finish(ctx, after) }
+                ctx.runLater(1) {
+                    when (after) {
+                        After.Refresh -> ctx.refresh()
+                        After.Close   -> ctx.close()
+                        After.Leave   -> Unit
+                        is After.Open -> ctx.open(after.menu)
+                    }
+                }
             }
         }
-    }
-
-    private fun finish(ctx: MenuContext, after: After) = when (after) {
-        After.Refresh -> ctx.refresh()
-        After.Close -> ctx.close()
-        After.Leave -> Unit
-        is After.Open -> ctx.open(after.menu)
     }
 }

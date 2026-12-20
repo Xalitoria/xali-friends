@@ -1,7 +1,7 @@
 package com.xalitoria.friends.protocol
 
 import com.xalitoria.util.link.SignedFrames
-
+import java.io.IOException
 
 /**
  * Seals a [Message] for the plugin channel and opens one that arrived.
@@ -16,7 +16,7 @@ object Protocol {
     /** What a plugin message may carry before Bukkit refuses it. */
     const val MAX_BYTES = 32_000
 
-    private val frames = SignedFrames(MAX_BYTES)
+    private val frames = SignedFrames(MAX_BYTES, domain = CHANNEL, replayProtection = true)
 
     /** [message] signed with [secret], made at [now] (milliseconds since the epoch). */
     fun seal(secret: String, message: Message, now: Long = System.currentTimeMillis()): ByteArray = frames.seal(secret, message.encode(), now)
@@ -29,9 +29,9 @@ object Protocol {
         val body = frames.open(secret, frame, now) ?: return null
         return try {
             Message.decode(body)
-        } catch (e: java.io.IOException) {
+        } catch (_: IOException) {
             null
-        } catch (e: RuntimeException) {
+        } catch (_: RuntimeException) {
             null
         }
     }

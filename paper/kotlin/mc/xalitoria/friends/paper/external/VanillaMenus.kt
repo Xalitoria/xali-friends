@@ -18,10 +18,10 @@ internal object VanillaMenus {
     private class Toggle(val setting: SettingKey, val material: String, val slot: Int, val label: String)
 
     fun all(): Map<String, String> = linkedMapOf(
-        name(MAIN) to friends(MAIN),
-        name(REQUESTS) to requests(MAIN),
-        name(PROFILE) to profile(MAIN),
-        name(REMOVE) to remove(MAIN),
+        name(MAIN)       to friends(MAIN),
+        name(REQUESTS)   to requests(MAIN),
+        name(PROFILE)    to profile(MAIN),
+        name(REMOVE)     to remove(MAIN),
         name(SETTINGS_1) to settings1(MAIN),
     )
 
@@ -79,37 +79,32 @@ internal object VanillaMenus {
         appendLine("  }")
         appendLine("}")
         appendLine("items {")
-        appendLine(
-            indent(
-                """
-                border { material = "gray_stained_glass_pane", priority = 100, name = " " }
-                prev {
-                  material = "arrow"
-                  slot = 45
-                  name = "&ePrevious Page"
-                  lore = ["&7Page {page_prev} of {pages}"]
-                  bedrock.hidden = true
-                  view.require = [{ condition { type = "compare", left = "{page}", op = "GT", right = "1" } }]
-                  click.any.actions = [{ type = "page", by = -1 }]
-                }
-                page {
-                  material = "book"
-                  slot = 46
-                  name = "&7Page &f{page}&7/&f{pages}"
-                  bedrock.hidden = true
-                }
-                requests {
-                  material = "paper"
-                  slot = 47
-                  name = "&eRequests &7(%xfriends_requests%)"
-                  lore = ["&7Players who asked to be your friend"]
-                  update = true
-                  click.any.actions = [{ type = "open", menu = "$REQUESTS" }]
-                }
-                """.trimIndent(),
-                2,
-            )
-        )
+        appendLine(indent("""
+            border { material = "gray_stained_glass_pane", priority = 100, name = " " }
+            prev {
+              material = "arrow"
+              slot = 45
+              name = "&ePrevious Page"
+              lore = ["&7Page {page_prev} of {pages}"]
+              bedrock.hidden = true
+              view.require = [{ condition { type = "compare", left = "{page}", op = "GT", right = "1" } }]
+              click.any.actions = [{ type = "page", by = -1 }]
+            }
+            page {
+              material = "book"
+              slot = 46
+              name = "&7Page &f{page}&7/&f{pages}"
+              bedrock.hidden = true
+            }
+            requests {
+              material = "paper"
+              slot = 47
+              name = "&eRequests &7(%xfriends_requests%)"
+              lore = ["&7Players who asked to be your friend"]
+              update = true
+              click.any.actions = [{ type = "open", menu = "$REQUESTS" }]
+            }
+        """.trimIndent(), 2))
         appendLine("  add {")
         appendLine("""    material = "emerald"""")
         appendLine("    slot = 48")
@@ -131,29 +126,24 @@ internal object VanillaMenus {
         appendLine("    ]")
         appendLine("""    click.right.actions = [{ type = "xalifriends:clear-status" }]""")
         appendLine("  }")
-        appendLine(
-            indent(
-                """
-                settings {
-                  material = "comparator"
-                  slot = 51
-                  name = "&eSettings"
-                  lore = ["&7Requests, notifications, messages, privacy"]
-                  click.any.actions = [{ type = "open", menu = "$SETTINGS_1" }]
-                }
-                next {
-                  material = "arrow"
-                  slot = 53
-                  name = "&eNext Page"
-                  lore = ["&7Page {page_next} of {pages}"]
-                  bedrock.hidden = true
-                  view.require = [{ condition { type = "compare", left = "{page}", op = "LT", right = "{pages}" } }]
-                  click.any.actions = [{ type = "page", by = 1 }]
-                }
-                """.trimIndent(),
-                2,
-            )
-        )
+        appendLine(indent("""
+            settings {
+              material = "comparator"
+              slot = 51
+              name = "&eSettings"
+              lore = ["&7Requests, notifications, messages, privacy"]
+              click.any.actions = [{ type = "open", menu = "$SETTINGS_1" }]
+            }
+            next {
+              material = "arrow"
+              slot = 53
+              name = "&eNext Page"
+              lore = ["&7Page {page_next} of {pages}"]
+              bedrock.hidden = true
+              view.require = [{ condition { type = "compare", left = "{page}", op = "LT", right = "{pages}" } }]
+              click.any.actions = [{ type = "page", by = 1 }]
+            }
+        """.trimIndent(), 2))
         appendLine("}")
     }
 
@@ -347,43 +337,38 @@ internal object VanillaMenus {
         append(header("Settings: each item flips one.", "&8Friend Settings", 36))
         appendLine("items {")
         appendLine("  filler { material = \"gray_stained_glass_pane\", slots = [${(0 until 36).joinToString()}], priority = 100, name = \" \" }")
-        val toggles = listOf(
-            Toggle(SettingKey.ALERT, "note_block", 10, "Alerts"),
-            Toggle(SettingKey.INVITES, "paper", 12, "Friend Requests"),
-            Toggle(SettingKey.NOTIFICATIONS, "bell", 14, "Notifications"),
-            Toggle(SettingKey.MESSAGES, "writable_book", 16, "Private Messages"),
-            Toggle(SettingKey.LAST_SEEN, "clock", 19, "Show Last Seen"),
-            Toggle(SettingKey.SERVER, "compass", 21, "Show Current Server"),
-            Toggle(SettingKey.JUMP, "ender_pearl", 23, "Allow Jumping"),
-        )
+        val toggles: List<Toggle> = [
+            Toggle(ALERT, "note_block", 10, "Alerts"),
+            Toggle(INVITES, "paper", 12, "Friend Requests"),
+            Toggle(NOTIFICATIONS, "bell", 14, "Notifications"),
+            Toggle(MESSAGES, "writable_book", 16, "Private Messages"),
+            Toggle(LAST_SEEN, "clock", 19, "Show Last Seen"),
+            Toggle(SERVER, "compass", 21, "Show Current Server"),
+            Toggle(JUMP, "ender_pearl", 23, "Allow Jumping"),
+        ]
         for (toggle in toggles) {
             val key = toggle.setting.key
             val permission = Permissions.toggle(toggle.setting)
-            appendLine(
-                indent(
-                    """
-                    ${key}_locked {
-                      material = "gray_dye"
-                      slot = ${toggle.slot}
-                      priority = 0
-                      name = "&7${toggle.label}"
-                      lore = ["&7Current: &f%xfriends_setting_$key%", "", "&7Locked to default"]
-                      update = true
-                      view.require = [{ condition { type = "not", condition { type = "permission", node = "$permission" } } }]
-                    }
-                    $key {
-                      material = "${toggle.material}"
-                      slot = ${toggle.slot}
-                      priority = 10
-                      name = "&e${toggle.label}"
-                      lore = ["&7Current: &f%xfriends_setting_$key%", "", "&eClick to change"]
-                      update = true
-                      click.any.actions = [{ type = "xalifriends:toggle", setting = "$key" }]
-                    }
-                    """.trimIndent(),
-                    2,
-                )
-            )
+            appendLine(indent("""
+                ${key}_locked {
+                  material = "gray_dye"
+                  slot = ${toggle.slot}
+                  priority = 0
+                  name = "&7${toggle.label}"
+                  lore = ["&7Current: &f%xfriends_setting_$key%", "", "&7Locked to default"]
+                  update = true
+                  view.require = [{ condition { type = "not", condition { type = "permission", node = "$permission" } } }]
+                }
+                $key {
+                  material = "${toggle.material}"
+                  slot = ${toggle.slot}
+                  priority = 10
+                  name = "&e${toggle.label}"
+                  lore = ["&7Current: &f%xfriends_setting_$key%", "", "&eClick to change"]
+                  update = true
+                  click.any.actions = [{ type = "xalifriends:toggle", setting = "$key" }]
+                }
+            """.trimIndent(), 2))
         }
         appendLine("  status {")
         appendLine("""    material = "name_tag"""")
@@ -397,19 +382,14 @@ internal object VanillaMenus {
         appendLine("    ]")
         appendLine("""    click.right.actions = [{ type = "xalifriends:clear-status" }]""")
         appendLine("  }")
-        appendLine(
-            indent(
-                """
-                back {
-                  material = "arrow"
-                  slot = 31
-                  name = "&eBack"
-                  click.any.actions = [{ type = "open", menu = "$main" }]
-                }
-                """.trimIndent(),
-                2,
-            )
-        )
+        appendLine(indent("""
+            back {
+              material = "arrow"
+              slot = 31
+              name = "&eBack"
+              click.any.actions = [{ type = "open", menu = "$main" }]
+            }
+        """.trimIndent(), 2))
         appendLine("}")
     }
 }

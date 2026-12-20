@@ -57,7 +57,7 @@ data class MainConfig(
 ) {
     /** How the written menus look: [Gui.style], with `auto` settled by the pack installer's handler. */
     fun menuStyle(): Gui.Style = when (gui.style) {
-        Gui.Style.AUTO -> if (packs.handler == Packs.Handler.NEXO) Gui.Style.NEXO else Gui.Style.VANILLA
+        AUTO -> if (packs.handler == Packs.Handler.NEXO) NEXO else VANILLA
         else -> gui.style
     }
 
@@ -88,7 +88,13 @@ data class MainConfig(
             val enabled: Boolean = false,
             @SerialName("default-group")
             val defaultGroup: String = "default",
-            val groups: Map<String, Int> = mapOf("default" to 5, "premium" to 25, "premium-plus" to 50, "youtuber" to 100, "moderator" to 500),
+            val groups: Map<String, Int> = mapOf(
+                "default"      to 5,
+                "premium"      to 25,
+                "premium-plus" to 50,
+                "youtuber"     to 100,
+                "moderator"    to 500,
+            ),
         )
     }
 

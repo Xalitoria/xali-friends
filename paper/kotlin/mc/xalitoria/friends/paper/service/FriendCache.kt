@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import mc.xalitoria.friends.paper.FriendsRuntime
 import mc.xalitoria.friends.paper.XaliFriends.Companion.debug
 import mc.xalitoria.friends.paper.data.db.repository.FriendRepository
+import mc.xalitoria.friends.paper.data.model.FriendEntry
 import mc.xalitoria.friends.paper.data.model.Profile
 import mc.xalitoria.friends.paper.data.model.Snapshot
 import java.util.UUID
@@ -23,7 +24,7 @@ class UiState {
     @Volatile var selected: UUID? = null
     @Volatile internal var sortedSnapshot: Snapshot? = null
     @Volatile internal var sortedAt: Long = 0L
-    @Volatile internal var sortedFriends: List<mc.xalitoria.friends.paper.data.model.FriendEntry> = emptyList()
+    @Volatile internal var sortedFriends: List<FriendEntry> = []
 }
 
 /** Reactive cache notifications emitted on [FriendCache.events]. */
@@ -120,14 +121,6 @@ class FriendCache(private val plugin: FriendsRuntime) {
         _events.tryEmit(CacheEvent.Dropped(uuid))
     }
 
-    private fun dropIfSame(uuid: UUID, expected: Entry): Boolean {
-        if (!entries.remove(uuid, expected)) return false
-        states.computeIfPresent(uuid) { _, current -> if (entries.containsKey(uuid)) current else null }
-        offline.invalidate(uuid)
-        _events.tryEmit(CacheEvent.Dropped(uuid))
-        return true
-    }
-
     /** Batch-reloads everyone online on a [ticks] flow driven by `cache.refresh-seconds`, and forgets those who left. */
     fun startRefreshing() {
         plugin.scope.launch {
@@ -142,7 +135,11 @@ class FriendCache(private val plugin: FriendsRuntime) {
         for ([uuid, entry] in entries.entries.toList()) {
             // A player still logging in isn't online yet; give them a minute before they count as gone.
             if (plugin.bukkitServer.getPlayer(uuid) == null) {
-                if (now - entry.snapshot.loadedAt > 60_000) dropIfSame(uuid, entry)
+                if (now - entry.snapshot.loadedAt > 60_000 && entries.remove(uuid, entry)) {
+                    states.computeIfPresent(uuid) { _, current -> if (entries.containsKey(uuid)) current else null }
+                    offline.invalidate(uuid)
+                    _events.tryEmit(CacheEvent.Dropped(uuid))
+                }
             } else {
                 tokens[uuid] = entry.session to entry.revision
             }
@@ -153,10 +150,10 @@ class FriendCache(private val plugin: FriendsRuntime) {
                 val refreshed = FriendRepository.loadSnapshots(tokens.keys.toList(), plugin.requestCutoff())
                 for (snapshot in refreshed.values) {
                     val uuid = snapshot.profile.uuid
-                    val expected = tokens[uuid] ?: continue
+                    val [expectedSession, expectedRevision] = tokens[uuid] ?: continue
                     var installed = false
                     entries.computeIfPresent(uuid) { _, current ->
-                        if (current.session == expected.first && current.revision == expected.second) {
+                        if (current.session == expectedSession && current.revision == expectedRevision) {
                             installed = true
                             Entry(current.session, counter.getAndIncrement(), maxOf(current.order, batchOrder), snapshot)
                         } else {
@@ -168,18 +165,14 @@ class FriendCache(private val plugin: FriendsRuntime) {
                     plugin.runOwned(online) {
                         if (!online.isOnline) return@runOwned
                         val allowed = plugin.service.allowedToggles(online)
-                        if (plugin.service.effectiveSettings(snapshot.settings, allowed) != snapshot.settings) {
-                            plugin.service.scheduleLockedSync(online, allowed)
-                        }
+                        if (plugin.service.effectiveSettings(snapshot.settings, allowed) != snapshot.settings) plugin.service.scheduleLockedSync(online, allowed)
                     }
                 }
             } catch (e: Exception) {
                 plugin.log.fail("Failed to batch-refresh friends for ${tokens.size} online players", e)
             }
         }
-        plugin.requestCutoff()?.let { cutoff ->
-            runCatching { FriendRepository.purgeExpiredRequests(cutoff) }
-        }
+        plugin.requestCutoff()?.let { try { FriendRepository.purgeExpiredRequests(it) } catch (_: Exception) {} }
         offline.sweep()
         debug("Refreshed the friends of {0} players", tokens.size)
     }

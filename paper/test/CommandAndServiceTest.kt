@@ -37,7 +37,6 @@ import mc.xalitoria.friends.paper.service.Presentation
 import mc.xalitoria.friends.paper.webhook.WebhookDispatcher
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.event.ClickEvent
-import net.xalitoria.friends.event.CancellableFriendEvent
 import net.xalitoria.friends.event.FriendFavoriteToggleEvent
 import net.xalitoria.friends.event.FriendOnlineNotifyEvent
 import net.xalitoria.friends.event.FriendRemoveEvent
@@ -53,6 +52,7 @@ import org.bukkit.event.Event
 import org.bukkit.plugin.PluginManager
 import java.lang.reflect.Proxy
 import java.nio.file.Files
+import java.nio.file.Path
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
@@ -429,16 +429,14 @@ class CommandAndServiceTest {
         FriendRepository.addRequest(dave.uuid, alice.uuid)
         FriendRepository.accept(alice.uuid, dave.uuid)
         runtime.cache.load(alice.uuid)
-        runtime.messages = MessageConfig.decode(
-            """
+        runtime.messages = MessageConfig.decode("""
             friend:
               list:
                 header: "Friends {current_page}/{last_page} (total {elements}, per {per_page})"
                 element: "#{line} {marker} {name} - {detail}"
                 footer: "--- Page {current_page} of {last_page} ---"
               page-footer: "Next: /{command} {next_page} ({current_page}/{last_page})"
-            """.trimIndent(),
-        )
+        """.trimIndent())
         alice.clear()
         runCmd(alice.player, "xalifriends list 1")
         val listOut = alice.text().joinToString("\n")
@@ -597,12 +595,8 @@ class CommandAndServiceTest {
                 event.isCancelled = true
                 event.setCancelReason("Blocked by ConditionalEvents")
             }
-            if (event is FriendStatusChangeEvent) {
-                event.setNewStatus("ModifiedByListener")
-            }
-            if (event is FriendOnlineNotifyEvent) {
-                event.isCancelled = true
-            }
+            if (event is FriendStatusChangeEvent) event.setNewStatus("ModifiedByListener")
+            if (event is FriendOnlineNotifyEvent) event.isCancelled = true
         }
 
         runCmd(alice.player, "xalifriends add ${bob.name}")
@@ -717,8 +711,7 @@ class CommandAndServiceTest {
         val alice = joinPlayer("RelAlice")
         val bob = joinPlayer("RelBob")
 
-        runtime.messages = MessageConfig.decode(
-            """
+        runtime.messages = MessageConfig.decode("""
             friend:
               request:
                 to-sender: "Hi {sender_name}, you invited {target_name}."
@@ -733,8 +726,7 @@ class CommandAndServiceTest {
               presence:
                 true: "{player} arrived."
                 false: null
-            """.trimIndent(),
-        )
+        """.trimIndent())
 
         alice.clear(); bob.clear()
         runCmd(alice.player, "xalifriends add ${bob.name}")
@@ -848,7 +840,7 @@ class CommandAndServiceTest {
         override val sender: CommandSender get() = player
     }
 
-    private class TestRuntime(tempDir: java.nio.file.Path) : FriendsRuntime {
+    private class TestRuntime(tempDir: Path) : FriendsRuntime {
         val onlinePlayers = LinkedHashMap<UUID, FakePlayer>()
         val events = CopyOnWriteArrayList<Event>()
         var eventHook: ((Event) -> Unit)? = null

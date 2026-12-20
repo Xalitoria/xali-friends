@@ -13,9 +13,9 @@ object MessageRule {
     fun allows(receiver: Snapshot?, sender: UUID?, privacy: MessagePrivacy? = receiver?.settings?.messages): Boolean {
         if (sender == null || receiver == null) return true
         return when (privacy ?: receiver.settings.messages) {
-            MessagePrivacy.ENABLED -> true
-            MessagePrivacy.FRIENDS_ONLY -> sender in receiver.friendIds
-            MessagePrivacy.DISABLED -> false
+            ENABLED      -> true
+            FRIENDS_ONLY -> sender in receiver.friendIds
+            DISABLED     -> false
         }
     }
 }

@@ -23,19 +23,6 @@ class FriendProfile(
     val showServer: Boolean,
     val alertEnabled: Boolean,
 ) {
-    constructor(
-        uuid: UUID,
-        name: String,
-        status: String,
-        lastSeen: Instant?,
-        invitesEnabled: Boolean,
-        notificationsEnabled: Boolean,
-        messagePrivacy: String,
-        showLastSeen: Boolean,
-        jumpEnabled: Boolean,
-        showServer: Boolean,
-    ) : this(uuid, name, status, lastSeen, invitesEnabled, notificationsEnabled, messagePrivacy, showLastSeen, jumpEnabled, showServer, true)
-
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is FriendProfile) return false

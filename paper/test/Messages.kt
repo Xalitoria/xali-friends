@@ -1,7 +1,7 @@
 import com.xalitoria.friends.config.MessageConfig
-import com.xalitoria.util.message.PageMeta
-import com.xalitoria.util.message.SafeFiller
-import com.xalitoria.util.message.verbatim
+import com.xalitoria.util.strings.PageMeta
+import com.xalitoria.util.strings.SafeFiller
+import com.xalitoria.util.strings.verbatim
 import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals

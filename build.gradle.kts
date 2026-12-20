@@ -18,7 +18,7 @@ subprojects {
         "resourcepack" -> "com.xalitoria.friends"
         else -> error("No group for $path")
     }
-    version = "0.8.0"
+    version = "0.8.1"
 }
 
 tasks.named("build") {
@@ -29,7 +29,8 @@ paper {
     name = "XaliFriends"
     main = "mc.xalitoria.friends.paper.XaliFriends"
     prefix = "XaliFriends"
-    author = "audizian"
+    author = "Xalitoria"
+    authors += "audizian"
     website = "https://github.com/Xalitoria/xali-friends"
     apiVersion = "26.2"
     load = Load.POSTWORLD
@@ -54,7 +55,8 @@ velocity {
     name = "XaliFriends"
     id = "xalifriends"
     main = "mc.xalitoria.friends.velocity.XaliFriends"
-    author = "audizian"
+    author = "Xalitoria"
+    authors += "audizian"
     url = "https://github.com/Xalitoria/xali-friends"
     description = "Tells the servers when a friend joins, leaves or switches server."
     relocateSources = true

@@ -1,22 +1,24 @@
 package com.xalitoria.friends.config
 
-import com.xalitoria.util.message.SafeFiller
 import com.charleskorn.kaml.MultiLineStringStyle
 import com.charleskorn.kaml.Yaml
 import com.charleskorn.kaml.YamlComment
 import com.charleskorn.kaml.YamlConfiguration
 import com.charleskorn.kaml.YamlMultiLineStringStyle
 import com.xalitoria.friends.model.SettingKey
-import com.xalitoria.util.message.PageMeta
+import com.xalitoria.util.strings.PageMeta
+import com.xalitoria.util.strings.SafeFiller
 import com.xalitoria.util.serial.message.Recipient
 import com.xalitoria.util.serial.message.State
 import com.xalitoria.util.serial.message.StringList
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.nio.file.Path
+import com.xalitoria.util.strings.CommandMessages
+import com.xalitoria.util.strings.Heading
 
 /** What every heading starts with: the same colors in every Xali plugin. */
-private const val HEAD = "{#a0a>}&lXALI{#fff<}&f&lFRIENDS &7>"
+private const val HEAD = "${Heading.PREFIX}FRIENDS${Heading.SUFFIX}"
 
 /** Root language-file message model for XaliFriends (`language/<language>.yml`). */
 @Serializable
@@ -30,11 +32,11 @@ data class MessageConfig(
     @Serializable
     data class Commands(
         @SerialName("no-permission")
-        val noPermission: String = "You don't have permission to use this command.",
+        val noPermission: String = CommandMessages.NO_PERMISSION,
         @SerialName("player-only")
-        val playerCommandOnly: String = "You must be a player to use this command.",
+        val playerCommandOnly: String = CommandMessages.PLAYER_ONLY,
         @SerialName("unexpected-error")
-        val unexpectedError: String = "An unexpected error occurred. Please try again.",
+        val unexpectedError: String = CommandMessages.UNEXPECTED_ERROR,
         @YamlComment("Placeholders: {setting}")
         @SerialName("unknown-setting")
         private val unknownSetting: String = "Unknown setting '{setting}'. Available settings: invites, notifications, messages, lastseen, jump, server, alert.",
@@ -70,8 +72,12 @@ data class MessageConfig(
         val menus: Menus = Menus(),
     ) {
         fun unknownSetting(filler: SafeFiller, setting: String): String = filler.fill(unknownSetting, "setting" to setting)
-        fun invalidValue(filler: SafeFiller, value: String, target: String, expected: String): String =
-            filler.fill(invalidValue, "value" to value, "setting" to target, "valid" to expected)
+        fun invalidValue(filler: SafeFiller, value: String, target: String, expected: String): String = filler.fill(
+            invalidValue,
+            "value"   to value,
+            "setting" to target,
+            "valid"   to expected,
+        )
         fun toggleUsage(filler: SafeFiller, label: String): String = filler.fill(toggleUsage, "label" to label)
         fun help(filler: SafeFiller, label: String, admin: Boolean = false): String =
             filler.fill(help, "label" to label) + if (admin) "\n" + filler.fill(adminHelp, "label" to label) else ""
@@ -95,8 +101,12 @@ data class MessageConfig(
         ) {
             fun notInstalled(filler: SafeFiller, plugin: String): String = filler.fill(notInstalled, "plugin" to plugin)
             fun badUrl(filler: SafeFiller, url: String): String = filler.fill(badUrl, "url" to url)
-            fun installed(filler: SafeFiller, file: String, detail: String, reload: String): String =
-                filler.fill(installed, "file" to file, "detail" to detail, "reload" to reload)
+            fun installed(filler: SafeFiller, file: String, detail: String, reload: String): String = filler.fill(
+                installed,
+                "file"   to file,
+                "detail" to detail,
+                "reload" to reload,
+            )
             fun current(filler: SafeFiller, file: String): String = filler.fill(current, "file" to file)
             fun failed(filler: SafeFiller, file: String, reason: String): String = filler.fill(failed, "file" to file, "reason" to reason)
         }
@@ -104,7 +114,7 @@ data class MessageConfig(
         /** `/friend admin reload` feedback templates. */
         @Serializable
         data class Reload(
-            val pass: String = "Configuration reloaded.",
+            val pass: String = CommandMessages.RELOAD_PASS,
             @YamlComment("Placeholders: {reason}")
             private val fail: String = "Reload failed (previous configuration kept): {reason}",
         ) {
@@ -276,13 +286,13 @@ data class MessageConfig(
         fun favoriteNot(filler: SafeFiller, name: String): String = filler.fill(favoriteNot, "player" to name)
         fun toggleMessages(filler: SafeFiller, state: String): String = filler.fillExcept(toggleMessages, setOf("setting"), "setting" to state)
         fun toggle(key: SettingKey, enabled: Boolean): String? = when (key) {
-            SettingKey.INVITES -> toggleInvites.get(enabled)
-            SettingKey.NOTIFICATIONS -> toggleNotifications.get(enabled)
-            SettingKey.LAST_SEEN -> toggleLastSeen.get(enabled)
-            SettingKey.JUMP -> toggleJump.get(enabled)
-            SettingKey.SERVER -> toggleServer.get(enabled)
-            SettingKey.ALERT -> toggleAlert.get(enabled)
-            SettingKey.MESSAGES -> null
+            INVITES       -> toggleInvites.get(enabled)
+            NOTIFICATIONS -> toggleNotifications.get(enabled)
+            LAST_SEEN     -> toggleLastSeen.get(enabled)
+            JUMP          -> toggleJump.get(enabled)
+            SERVER        -> toggleServer.get(enabled)
+            ALERT         -> toggleAlert.get(enabled)
+            MESSAGES      -> null
         }
         fun jumpOffline(filler: SafeFiller, name: String): String = filler.fill(jumpOffline, "player" to name)
         fun jumpDenied(filler: SafeFiller, name: String): String = filler.fill(jumpDenied, "player" to name)
@@ -369,10 +379,9 @@ data class MessageConfig(
         fun resolveFile(directory: Path, language: String, onInvalid: (String) -> Unit = {}): Path {
             val root = directory.toAbsolutePath().normalize()
             val candidate = root.resolve("$language.yml").normalize()
-            return if (candidate.startsWith(root) && candidate.parent == root) candidate else {
-                onInvalid(language)
-                root.resolve("$DEFAULT_LANGUAGE.yml")
-            }
+            if (candidate.startsWith(root) && candidate.parent == root) return candidate
+            onInvalid(language)
+            return root.resolve("$DEFAULT_LANGUAGE.yml")
         }
     }
 }

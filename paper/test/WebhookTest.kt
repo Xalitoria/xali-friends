@@ -6,8 +6,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import mc.xalitoria.friends.paper.data.config.MainConfig.Webhooks
 import mc.xalitoria.friends.paper.data.config.MainConfig.Webhooks.Auth
-import mc.xalitoria.friends.paper.data.config.MainConfig.Webhooks.AuthType
-import mc.xalitoria.friends.paper.data.config.MainConfig.Webhooks.Format
 import mc.xalitoria.friends.paper.webhook.HttpWebhookTransport
 import mc.xalitoria.friends.paper.webhook.IncomingActionRequest
 import mc.xalitoria.friends.paper.webhook.IncomingActionResponse
@@ -22,6 +20,7 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.time.Instant
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -43,31 +42,31 @@ class WebhookTest {
         val body = """{"action":"reload"}"""
         val now = 1_700_000_000_000L
 
-        val bearer = Auth(type = AuthType.BEARER, token = "tok-123")
+        val bearer = Auth(type = BEARER, token = "tok-123")
         val bearerHeaders = WebhookAuth.headersFor(bearer, body, now)
         assertEquals("Bearer tok-123", bearerHeaders["Authorization"])
         assertTrue(WebhookAuth.verify(bearer, bearerHeaders::get, body, nowMillis = now))
         assertFalse(WebhookAuth.verify(bearer, { "Bearer wrong" }, body, nowMillis = now))
 
-        val header = Auth(type = AuthType.HEADER, headerName = "X-Custom-Key", token = "secret-key")
+        val header = Auth(type = HEADER, headerName = "X-Custom-Key", token = "secret-key")
         val customHeaders = WebhookAuth.headersFor(header, body, now)
         assertEquals("secret-key", customHeaders["X-Custom-Key"])
         assertTrue(WebhookAuth.verify(header, customHeaders::get, body, nowMillis = now))
         assertFalse(WebhookAuth.verify(header, { "other" }, body, nowMillis = now))
 
-        val basic = Auth(type = AuthType.BASIC, username = "bot", password = "pw")
+        val basic = Auth(type = BASIC, username = "bot", password = "pw")
         val basicHeaders = WebhookAuth.headersFor(basic, body, now)
         assertTrue(basicHeaders.getValue("Authorization").startsWith("Basic "))
         assertTrue(WebhookAuth.verify(basic, basicHeaders::get, body, nowMillis = now))
 
-        val hmac = Auth(type = AuthType.HMAC_SHA256, secret = "s3cr3t")
+        val hmac = Auth(type = HMAC_SHA256, secret = "s3cr3t")
         val hmacHeaders = WebhookAuth.headersFor(hmac, body, now)
         assertTrue(hmacHeaders.getValue(WebhookAuth.HEADER_SIGNATURE).startsWith("sha256="))
         assertTrue(WebhookAuth.verify(hmac, hmacHeaders::get, body, maxSkewSeconds = 60, nowMillis = now + 30_000))
         assertFalse(WebhookAuth.verify(hmac, hmacHeaders::get, body, maxSkewSeconds = 60, nowMillis = now + 90_000), "expired timestamp")
         assertFalse(WebhookAuth.verify(hmac, hmacHeaders::get, """{"action":"tampered"}""", maxSkewSeconds = 60, nowMillis = now), "tampered body")
 
-        assertFalse(WebhookAuth.verify(Auth(type = AuthType.NONE), { null }, body), "NONE is never accepted for incoming")
+        assertFalse(WebhookAuth.verify(Auth(type = NONE), { null }, body), "NONE is never accepted for incoming")
         assertFalse("s3cr3t" in hmac.toString(), "toString must never leak secrets")
     }
 
@@ -89,8 +88,8 @@ class WebhookTest {
             val cfg = Webhooks.Outgoing(
                 enabled = true,
                 url = "https://example.test/hook",
-                format = Format.DISCORD,
-                auth = Auth(type = AuthType.HMAC_SHA256, secret = "hook-secret"),
+                format = DISCORD,
+                auth = Auth(type = HMAC_SHA256, secret = "hook-secret"),
                 events = ["request_accepted"],
                 maxRetries = 3,
             )
@@ -115,7 +114,7 @@ class WebhookTest {
     @Test
     fun `incoming webhook server requires auth and serves profile and action endpoints`() {
         val noAuthServer = IncomingWebhookServer(
-            Webhooks.Incoming(enabled = true, host = "127.0.0.1", port = 0, auth = Auth(type = AuthType.NONE)),
+            Webhooks.Incoming(enabled = true, host = "127.0.0.1", port = 0, auth = Auth(type = NONE)),
             object : IncomingWebhookHandler {
                 override suspend fun profile(player: String) = null
                 override suspend fun action(request: IncomingActionRequest) = IncomingActionResponse(true, "ok")
@@ -125,7 +124,7 @@ class WebhookTest {
         assertFalse(noAuthServer.start(), "must refuse to start with AuthType.NONE")
 
         val actions = CopyOnWriteArrayList<IncomingActionRequest>()
-        val auth = Auth(type = AuthType.HMAC_SHA256, secret = "incoming-secret")
+        val auth = Auth(type = HMAC_SHA256, secret = "incoming-secret")
         val server = IncomingWebhookServer(
             Webhooks.Incoming(enabled = true, host = "127.0.0.1", port = 0, auth = auth),
             object : IncomingWebhookHandler {
@@ -211,7 +210,7 @@ class WebhookTest {
         // Retry-After supports both numeric seconds (without clamping 120s to 60s) and RFC 1123 HTTP-date.
         val now = 1_700_000_000_000L
         assertEquals(120_000L, HttpWebhookTransport.parseRetryAfterMillis("120", now))
-        val futureDate = DateTimeFormatter.RFC_1123_DATE_TIME.format(ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(now + 90_000L), ZoneOffset.UTC))
+        val futureDate = DateTimeFormatter.RFC_1123_DATE_TIME.format(ZonedDateTime.ofInstant(Instant.ofEpochMilli(now + 90_000L), ZoneOffset.UTC))
         assertEquals(90_000L, HttpWebhookTransport.parseRetryAfterMillis(futureDate, now))
 
         // 429 cooldown persists onto the next queued payload even when maxRetries == 0.
@@ -276,7 +275,7 @@ class WebhookTest {
 
     @Test
     fun `stalled incoming request body times out without blocking concurrent requests or draining`() {
-        val auth = Auth(type = AuthType.HMAC_SHA256, secret = "s3cr3t")
+        val auth = Auth(type = HMAC_SHA256, secret = "s3cr3t")
         val actions = CopyOnWriteArrayList<IncomingActionRequest>()
         val server = IncomingWebhookServer(
             Webhooks.Incoming(enabled = true, host = "127.0.0.1", port = 0, auth = auth),

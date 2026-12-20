@@ -34,13 +34,10 @@ class Presentation(private val plugin: FriendsRuntime) {
      * respecting staff vanish plugins (PremiumVanish, SuperVanish, Essentials, CMI, and metadata).
      */
     fun isOnline(viewer: Player?, friend: Profile): Boolean {
-        val local = plugin.bukkitServer.getPlayer(friend.uuid)
-        if (local != null) return plugin.vanish.canSee(viewer, local)
+        plugin.bukkitServer.getPlayer(friend.uuid)?.let { return plugin.vanish.canSee(viewer, it) }
         // Velocity's ProxyLink holds authoritative per-viewer vanish state (including layered PV levels and backend vanish).
-        val link = plugin.link
-        if (link != null) return link.isOnline(friend.uuid, viewer)
-        val chat = plugin.chat
-        if (chat != null) return chat.isOnline(friend.name, viewer)
+        plugin.link?.let { return it.isOnline(friend.uuid, viewer) }
+        plugin.chat?.let { return it.isOnline(friend.name, viewer) }
         return false
     }
 
@@ -72,19 +69,19 @@ class Presentation(private val plugin: FriendsRuntime) {
     fun toggle(on: Boolean): String = words.toggle.get(on).orEmpty()
 
     fun messages(privacy: MessagePrivacy): String = when (privacy) {
-        MessagePrivacy.ENABLED -> words.everyone
-        MessagePrivacy.FRIENDS_ONLY -> words.friendsOnly
-        MessagePrivacy.DISABLED -> words.nobody
+        ENABLED      -> words.everyone
+        FRIENDS_ONLY -> words.friendsOnly
+        DISABLED     -> words.nobody
     }
 
     /** Localized word for [key] from [settings], shared by `/friend toggle` feedback and placeholders. */
     fun setting(settings: Settings, key: SettingKey): String = when (key) {
-        SettingKey.INVITES -> toggle(settings.invites)
-        SettingKey.NOTIFICATIONS -> toggle(settings.notifications)
-        SettingKey.MESSAGES -> messages(settings.messages)
-        SettingKey.LAST_SEEN -> toggle(settings.showLastSeen)
-        SettingKey.JUMP -> toggle(settings.jump)
-        SettingKey.SERVER -> toggle(settings.showServer)
-        SettingKey.ALERT -> toggle(settings.alert)
+        INVITES       -> toggle(settings.invites)
+        NOTIFICATIONS -> toggle(settings.notifications)
+        MESSAGES      -> messages(settings.messages)
+        LAST_SEEN     -> toggle(settings.showLastSeen)
+        JUMP          -> toggle(settings.jump)
+        SERVER        -> toggle(settings.showServer)
+        ALERT         -> toggle(settings.alert)
     }
 }

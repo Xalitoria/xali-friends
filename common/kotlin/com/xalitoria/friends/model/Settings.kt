@@ -99,70 +99,68 @@ data class Settings(
 ) {
     /** Returns the boolean value for a boolean [SettingKey] (`false` for [SettingKey.MESSAGES]). */
     fun isEnabled(key: SettingKey): Boolean = when (key) {
-        SettingKey.INVITES -> invites
-        SettingKey.NOTIFICATIONS -> notifications
-        SettingKey.LAST_SEEN -> showLastSeen
-        SettingKey.JUMP -> jump
-        SettingKey.SERVER -> showServer
-        SettingKey.ALERT -> alert
-        SettingKey.MESSAGES -> messages != MessagePrivacy.DISABLED
+        INVITES       -> invites
+        NOTIFICATIONS -> notifications
+        LAST_SEEN     -> showLastSeen
+        JUMP          -> jump
+        SERVER        -> showServer
+        ALERT         -> alert
+        MESSAGES      -> messages != DISABLED
     }
 
     /** Fixed machine state for [key]: `on`/`off`, or `everyone`/`friends`/`nobody` for [SettingKey.MESSAGES]. */
     fun stateOf(key: SettingKey): String = when (key) {
-        SettingKey.INVITES -> booleanState(invites)
-        SettingKey.NOTIFICATIONS -> booleanState(notifications)
-        SettingKey.MESSAGES -> messages.stateName
-        SettingKey.LAST_SEEN -> booleanState(showLastSeen)
-        SettingKey.JUMP -> booleanState(jump)
-        SettingKey.SERVER -> booleanState(showServer)
-        SettingKey.ALERT -> booleanState(alert)
+        INVITES       -> booleanState(invites)
+        NOTIFICATIONS -> booleanState(notifications)
+        MESSAGES      -> messages.stateName
+        LAST_SEEN     -> booleanState(showLastSeen)
+        JUMP          -> booleanState(jump)
+        SERVER        -> booleanState(showServer)
+        ALERT         -> booleanState(alert)
     }
 
     /** Returns a copy of these settings with [key] flipped (or cycled for [SettingKey.MESSAGES]). */
     fun toggled(key: SettingKey): Settings = when (key) {
-        SettingKey.INVITES -> copy(invites = !invites)
-        SettingKey.NOTIFICATIONS -> copy(notifications = !notifications)
-        SettingKey.MESSAGES -> copy(messages = messages.toggled())
-        SettingKey.LAST_SEEN -> copy(showLastSeen = !showLastSeen)
-        SettingKey.JUMP -> copy(jump = !jump)
-        SettingKey.SERVER -> copy(showServer = !showServer)
-        SettingKey.ALERT -> copy(alert = !alert)
+        INVITES       -> copy(invites = !invites)
+        NOTIFICATIONS -> copy(notifications = !notifications)
+        MESSAGES      -> copy(messages = messages.toggled())
+        LAST_SEEN     -> copy(showLastSeen = !showLastSeen)
+        JUMP          -> copy(jump = !jump)
+        SERVER        -> copy(showServer = !showServer)
+        ALERT         -> copy(alert = !alert)
     }
 
     /** Returns a copy of these settings with [key] explicitly set from [raw], or null if [raw] is not valid for [key]. */
     fun withValue(key: SettingKey, raw: String): Settings? = when (key) {
-        SettingKey.MESSAGES -> MessagePrivacy.parse(raw)?.let { copy(messages = it) }
+        MESSAGES -> MessagePrivacy.parse(raw)?.let { copy(messages = it) }
         else -> SettingKey.parseBoolean(raw)?.let { enabled ->
             when (key) {
-                SettingKey.INVITES -> copy(invites = enabled)
-                SettingKey.NOTIFICATIONS -> copy(notifications = enabled)
-                SettingKey.LAST_SEEN -> copy(showLastSeen = enabled)
-                SettingKey.JUMP -> copy(jump = enabled)
-                SettingKey.SERVER -> copy(showServer = enabled)
-                SettingKey.ALERT -> copy(alert = enabled)
-                SettingKey.MESSAGES -> this
+                INVITES       -> copy(invites = enabled)
+                NOTIFICATIONS -> copy(notifications = enabled)
+                LAST_SEEN     -> copy(showLastSeen = enabled)
+                JUMP          -> copy(jump = enabled)
+                SERVER        -> copy(showServer = enabled)
+                ALERT         -> copy(alert = enabled)
+                MESSAGES      -> this
             }
         }
     }
 
     /** Returns a copy of these settings with [key] set to the value in [other]. */
     fun withSettingFrom(key: SettingKey, other: Settings): Settings = when (key) {
-        SettingKey.INVITES -> copy(invites = other.invites)
-        SettingKey.NOTIFICATIONS -> copy(notifications = other.notifications)
-        SettingKey.MESSAGES -> copy(messages = other.messages)
-        SettingKey.LAST_SEEN -> copy(showLastSeen = other.showLastSeen)
-        SettingKey.JUMP -> copy(jump = other.jump)
-        SettingKey.SERVER -> copy(showServer = other.showServer)
-        SettingKey.ALERT -> copy(alert = other.alert)
+        INVITES       -> copy(invites = other.invites)
+        NOTIFICATIONS -> copy(notifications = other.notifications)
+        MESSAGES      -> copy(messages = other.messages)
+        LAST_SEEN     -> copy(showLastSeen = other.showLastSeen)
+        JUMP          -> copy(jump = other.jump)
+        SERVER        -> copy(showServer = other.showServer)
+        ALERT         -> copy(alert = other.alert)
     }
 
     /** Resets every setting for which [allowed] returns false to its value in [defaults]. */
     fun enforceDefaults(defaults: Settings, allowed: (SettingKey) -> Boolean): Settings {
         var result = this
-        for (key in SettingKey.entries) {
-            if (!allowed(key)) result = result.withSettingFrom(key, defaults)
-        }
+        for (key in SettingKey.entries) if (!allowed(key)) result = result.withSettingFrom(key, defaults)
         return result
     }
 

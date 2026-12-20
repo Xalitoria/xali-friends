@@ -44,7 +44,7 @@ object TestDb {
      * and the oddities a real database has: a UUID that isn't one, a friend with no player row, someone their own friend,
      * a friendship with only one of its two rows.
      */
-    val LEGACY_SQLITE = listOf(
+    val LEGACY_SQLITE: List<String> = [
         "CREATE TABLE IF NOT EXISTS player(UUID TEXT PRIMARY KEY, name TEXT, invites BOOLEAN, notifies BOOLEAN, msgs BOOLEAN, jump BOOLEAN, showLastSeen BOOLEAN, showServer BOOLEAN, partyInvites BOOLEAN, lastSeen DATETIME, status TEXT);",
         "CREATE TABLE IF NOT EXISTS friend(UUID TEXT, friendUUID TEXT, isFavourite BOOLEAN DEFAULT 0, friendshipStart DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (UUID, friendUUID), FOREIGN KEY (friendUUID) REFERENCES player(UUID));",
         "CREATE TABLE IF NOT EXISTS request(UUID TEXT, requestUUID TEXT, requestDate DATETIME, PRIMARY KEY (UUID, requestUUID), FOREIGN KEY (requestUUID) REFERENCES player(UUID));",
@@ -66,7 +66,7 @@ object TestDb {
         "INSERT INTO friend VALUES ('not-a-uuid', '$OLD', 0, '2024-09-04 12:00:00')",
         "INSERT INTO request VALUES ('$OLD', '$ASKER', '2024-09-07 09:15:00')",
         "INSERT INTO request VALUES ('$FRIEND', '$STRANGER', '2024-09-07 09:15:00')",
-    )
+    ]
 
     /** Puts the original's tables and rows into the SQLite [file]. */
     fun fillLegacy(file: Path) {

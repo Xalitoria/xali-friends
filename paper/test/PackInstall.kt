@@ -34,9 +34,9 @@ class PackInstall {
     private fun zip(vararg files: Pair<String, String>): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
-            for (file in files) {
-                zip.putNextEntry(ZipEntry(file.first))
-                zip.write(file.second.toByteArray())
+            for ([name, content] in files) {
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(content.toByteArray())
                 zip.closeEntry()
             }
         }
@@ -55,11 +55,11 @@ class PackInstall {
         }
     }
 
-    private fun install(downloader: Downloader, handler: Handler = Handler.NEXO, packs: List<String> = listOf("friends-gui")) =
+    private fun install(downloader: Downloader, handler: Handler = Handler.NEXO, packs: List<String> = ["friends-gui"]) =
         runBlocking { PackInstaller(downloader, plugins, state).install(handler, "$base/", packs) }
 
     @Test
-    fun checksumsAreReadFromSha256sumLines() {
+    fun `checksums are read from sha256sum lines`() {
         val hash = "a".repeat(64)
         assertEquals(hash, PackInstaller.parseChecksum("$hash  friends-gui-nexo.zip\n"))
         assertEquals(hash, PackInstaller.parseChecksum(hash.uppercase()))
@@ -69,7 +69,7 @@ class PackInstall {
     }
 
     @Test
-    fun aPackIsUnpackedIntoTheHandlersFolderAndNotFetchedAgainUntilItChanges() {
+    fun `a pack is unpacked into the handlers folder and not fetched again until it changes`() {
         val requests = mutableListOf<String>()
         val first = zip("items/xalifriends.yml" to "a", "pack/external_packs/xalifriends/assets/xalifriends/textures/x.png" to "png")
         val result = install(release(first, requests = requests)).single()
@@ -88,20 +88,20 @@ class PackInstall {
     }
 
     @Test
-    fun itemsAdderGetsItsOwnFolderAndFile() {
+    fun `ItemsAdder gets its own folder and file`() {
         val requests = mutableListOf<String>()
         val bytes = zip("contents/xalifriends/configs/xalifriends.yml" to "x")
         val downloader = Downloader { url ->
             requests += url
             if (url.endsWith(".sha256")) "${PackInstaller.sha256(bytes)}  f\n".toByteArray() else bytes
         }
-        assertEquals(Status.INSTALLED, install(downloader, Handler.ITEMSADDER).single().status)
+        assertEquals(Status.INSTALLED, install(downloader, ITEMSADDER).single().status)
         assertTrue(plugins.resolve("ItemsAdder/contents/xalifriends/configs/xalifriends.yml").exists())
         assertEquals("$base/friends-gui-itemsadder.zip.sha256", requests.first())
     }
 
     @Test
-    fun aZipThatDoesNotMatchItsChecksumWritesNothing() {
+    fun `a zip that does not match its checksum writes nothing`() {
         val result = install(release(zip("items/a.yml" to "a"), checksum = "0".repeat(64))).single()
         assertEquals(Status.FAILED, result.status)
         assertTrue("checksum" in result.detail)
@@ -110,7 +110,7 @@ class PackInstall {
     }
 
     @Test
-    fun aNameThatLeavesTheFolderIsRefusedBeforeAnythingIsWritten() {
+    fun `a name that leaves the folder is refused before anything is written`() {
         val evil = zip("items/a.yml" to "a", "../../outside.txt" to "x")
         val result = install(release(evil)).single()
         assertEquals(Status.FAILED, result.status)
@@ -121,20 +121,20 @@ class PackInstall {
     }
 
     @Test
-    fun aMissingReleaseAndABadNameAreFailuresNotCrashes() {
+    fun `a missing release and a bad name are failures not crashes`() {
         val gone = Downloader { url -> error("HTTP 404 for $url") }
         assertEquals(Status.FAILED, install(gone).single().status)
-        val results = install(release(zip("a" to "a")), packs = listOf("../etc", "friends-gui"))
+        val results = install(release(zip("a" to "a")), packs = ["../etc", "friends-gui"])
         assertEquals(listOf(Status.FAILED, Status.INSTALLED), results.map { it.status }, "one failing doesn't stop the next")
     }
 
     @Test
-    fun noHandlerInstallsNothing() {
-        assertEquals(emptyList(), install(Downloader { error("must not be called") }, Handler.NONE))
+    fun `no handler installs nothing`() {
+        assertEquals(emptyList(), install(Downloader { error("must not be called") }, NONE))
     }
 
     @Test
-    fun httpDownloaderFollowsRedirectsAndRefusesErrorsAndBigFiles() {
+    fun `HTTP downloader follows redirects and refuses errors and big files`() {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         fun answer(path: String, code: Int, body: ByteArray = ByteArray(0), location: String? = null) = server.createContext(path) { exchange ->
             location?.let { exchange.responseHeaders.add("Location", it) }

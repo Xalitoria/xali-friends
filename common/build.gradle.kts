@@ -8,13 +8,13 @@ plugins {
 // protocol. It uses no platform API, so both jars bundle it, and it targets Java 17 because Velocity may run on an
 // older JVM than Paper. Libraries are compileOnly: each platform module declares them with api.
 dependencies {
-    compileOnly(libs.xalicraft.util.common)
-    compileOnly(libs.xalicraft.link)
+    compileOnly(libs.xali.util.common)
+    compileOnly(libs.xali.util.link)
     compileOnly(libs.kaml)
     compileOnly(libs.kotlinx.serialization)
 
-    testImplementation(libs.xalicraft.util.common)
-    testImplementation(libs.xalicraft.link)
+    testImplementation(libs.xali.util.common)
+    testImplementation(libs.xali.util.link)
     testImplementation(libs.kaml)
     testImplementation(libs.kotlinx.serialization)
 }

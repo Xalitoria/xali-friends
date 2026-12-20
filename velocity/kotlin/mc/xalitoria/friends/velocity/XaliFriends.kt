@@ -1,6 +1,8 @@
 package mc.xalitoria.friends.velocity
 
-import com.mojang.brigadier.builder.LiteralArgumentBuilder
+import com.mojang.brigadier.builder.ArgumentBuilder
+import com.mojang.brigadier.builder.LiteralArgumentBuilder.literal
+import com.mojang.brigadier.context.CommandContext
 import com.velocitypowered.api.command.CommandSource
 import com.velocitypowered.api.event.Subscribe
 import com.velocitypowered.api.event.connection.DisconnectEvent
@@ -14,14 +16,23 @@ import com.velocitypowered.api.proxy.server.RegisteredServer
 import com.velocitypowered.api.scheduler.ScheduledTask
 import com.xalitoria.friends.protocol.Located
 import com.xalitoria.friends.protocol.Message
-import com.xalitoria.friends.protocol.Message.*
+import com.xalitoria.friends.protocol.Message.Joined
+import com.xalitoria.friends.protocol.Message.Jump
+import com.xalitoria.friends.protocol.Message.JumpResult
+import com.xalitoria.friends.protocol.Message.Left
+import com.xalitoria.friends.protocol.Message.Locations
+import com.xalitoria.friends.protocol.Message.Messages
+import com.xalitoria.friends.protocol.Message.Moved
+import com.xalitoria.friends.protocol.Message.Notify
+import com.xalitoria.friends.protocol.Message.Vanished
 import com.xalitoria.friends.protocol.Protocol
 import com.xalitoria.util.message.fail
 import com.xalitoria.util.message.pass
 import com.xalitoria.util.message.send
-import com.xalitoria.util.message.verbatim
+import com.xalitoria.util.strings.verbatim
 import com.xalitoria.util.velocity.CommandResult
 import com.xalitoria.util.velocity.forwardingSecret
+import com.xalitoria.util.velocity.hasAnyPermission
 import com.xalitoria.util.velocity.registerBrigadier
 import org.slf4j.Logger
 import java.nio.file.Path
@@ -85,7 +96,12 @@ class XaliFriends(
         if (secret == null) logger.error("Could not read the forwarding secret, so no message will be relayed")
 
         try {
-            loadConfigAndMessages(backupBroken = true)
+            val [loadedConfig, loadedMessages] = readConfigAndMessages(backupBroken = true)
+            synchronized(messagesLock) {
+                config = loadedConfig
+                masterMessages = loadedMessages
+                lastMessagesSent.clear()
+            }
         } catch (e: Exception) {
             logger.error("Could not load proxy configuration or language file; using defaults until fixed", e)
         }
@@ -124,15 +140,6 @@ class XaliFriends(
             masterMessages = loadedMessages
             lastMessagesSent.clear()
             shareMessagesAllLocked()
-        }
-    }
-
-    private fun loadConfigAndMessages(backupBroken: Boolean) {
-        val [loadedConfig, loadedMessages] = readConfigAndMessages(backupBroken)
-        synchronized(messagesLock) {
-            config = loadedConfig
-            masterMessages = loadedMessages
-            lastMessagesSent.clear()
         }
     }
 
@@ -181,31 +188,32 @@ class XaliFriends(
         return loadedConfig to loadedMessages
     }
 
+    private fun <T : ArgumentBuilder<CommandSource, T>> T.executor(block: CommandContext<CommandSource>.(CommandSource) -> Unit): T =
+        executes { ctx ->
+            ctx.block(ctx.source)
+            CommandResult.PASS()
+        }
+
     private fun registerCommand() {
-        val node = LiteralArgumentBuilder.literal<CommandSource>(COMMAND)
+        val node = literal<CommandSource>(COMMAND)
             .requires { it.hasPermission(PERMISSION_RELOAD) }
-            .executes { ctx ->
+            .executor { source ->
                 val status = if (config.syncMessages) "sync-messages: on (${masterMessages?.language ?: config.language})" else "sync-messages: off"
-                ctx.source send "&7XaliFriends proxy relay ($status). Use /$COMMAND reload after editing language files."
-                CommandResult.PASS()
+                source send "&7XaliFriends proxy relay ($status). Use /$COMMAND reload after editing language files."
             }
-            .then(
-                LiteralArgumentBuilder.literal<CommandSource>("reload").executes { ctx ->
-                    try {
-                        val pushed = reload()
-                        val detail = if (config.syncMessages) {
-                            "Reloaded XaliFriends proxy config (${masterMessages?.language ?: config.language}) and pushed messages to $pushed online server(s)."
-                        } else {
-                            "Reloaded XaliFriends proxy config (sync-messages is off)."
-                        }
-                        ctx.source pass detail
-                    } catch (e: Exception) {
-                        logger.error("Failed to reload XaliFriends proxy config", e)
-                        ctx.source fail "Reload failed (nothing changed): ${e.message.orEmpty().verbatim()}"
+            .then(literal<CommandSource>("reload").executor { source ->
+                try {
+                    val pushed = reload()
+                    source pass if (config.syncMessages) {
+                        "Reloaded XaliFriends proxy config (${masterMessages?.language ?: config.language}) and pushed messages to $pushed online server(s)."
+                    } else {
+                        "Reloaded XaliFriends proxy config (sync-messages is off)."
                     }
-                    CommandResult.PASS()
-                },
-            )
+                } catch (e: Exception) {
+                    logger.error("Failed to reload XaliFriends proxy config", e)
+                    source fail "Reload failed (nothing changed): ${e.message.orEmpty().verbatim()}"
+                }
+            })
             .build()
         proxy.commandManager.registerBrigadier(plugin, node, *COMMAND_ALIASES)
     }
@@ -234,9 +242,7 @@ class XaliFriends(
             val now = System.currentTimeMillis()
             if (now - (lastMessagesSent[name] ?: 0L) < MESSAGES_DEBOUNCE_MILLIS) return
             val frame = sealMessages(loaded) ?: return
-            if (server.sendPluginMessage(channel, frame)) {
-                lastMessagesSent[name] = now
-            }
+            if (server.sendPluginMessage(channel, frame)) lastMessagesSent[name] = now
         }
     }
 
@@ -244,14 +250,12 @@ class XaliFriends(
     fun onServerPostConnect(event: ServerPostConnectEvent) {
         val player = event.player
         val server = player.currentServer.map { it.server }.orElse(null) ?: return
+        if (event.previousServer != null) serverVanished.remove(player.uniqueId)
         val who = locate(player) ?: return
         // Only send a full snapshot when a server transitions from empty to having a player; active servers track deltas via Joined/Moved/Left.
-        if (server.playersConnected.size <= 1) {
-            deliver(server, snapshot())
-        }
+        if (server.playersConnected.size <= 1) snapshot().forEach { deliver(server, it) }
         shareMessages(server)
-        val first = present.add(player.uniqueId)
-        broadcast(if (first) Joined(who, silent = player.hasPermission(PERMISSION_ALERT_SILENT)) else Moved(who))
+        broadcast(if (present.add(player.uniqueId)) Joined(who, silent = player.hasPermission(PERMISSION_ALERT_SILENT)) else Moved(who))
     }
 
     @Subscribe
@@ -272,20 +276,23 @@ class XaliFriends(
 
         when (val message = Protocol.open(secret, event.data)) {
             is Jump -> jump(origin, message)
-            is Notify -> notify(origin, message)
-            is Vanished -> vanished(origin, message)
+            is Notify -> {
+                val from = proxy.getPlayer(message.from).orElse(null)
+                if (from == null || !isOn(from, origin)) return
+                val server = proxy.getPlayer(message.target).orElse(null)?.currentServer?.map { it.server }?.orElse(null) ?: return
+                if (server != origin) deliver(server, message)
+            }
+            is Vanished -> {
+                val player = proxy.getPlayer(message.player).orElse(null)
+                if (player == null || !isOn(player, origin)) return
+                val changed = if (message.vanished) serverVanished.add(message.player) else serverVanished.remove(message.player)
+                if (changed) {
+                    val who = locate(player)
+                    if (who != null) broadcast(Moved(who)) else refreshLocations()
+                }
+            }
             null -> logger.warn("Dropped a message from {} with a missing or wrong signature", origin.serverInfo.name)
             else -> logger.warn("Dropped a {} from {}: only the proxy sends those", message::class.simpleName, origin.serverInfo.name)
-        }
-    }
-
-    private fun vanished(origin: RegisteredServer, message: Vanished) {
-        val player = proxy.getPlayer(message.player).orElse(null)
-        if (player == null || !isOn(player, origin)) return
-        val changed = if (message.vanished) serverVanished.add(message.player) else serverVanished.remove(message.player)
-        if (changed) {
-            val who = locate(player)
-            if (who != null) broadcast(Moved(who)) else refreshLocations()
         }
     }
 
@@ -297,27 +304,22 @@ class XaliFriends(
         val hidden = target != null && isHiddenFrom(player, target)
         val server = if (hidden) null else target?.currentServer?.map { it.server }?.orElse(null)
         when {
-            server == null -> deliver(origin, JumpResult(message.player, JumpResult.Status.OFFLINE, ""))
-            server == origin -> deliver(origin, JumpResult(message.player, JumpResult.Status.SAME_SERVER, server.serverInfo.name))
+            server == null -> deliver(origin, JumpResult(message.player, OFFLINE, ""))
+            server == origin -> deliver(origin, JumpResult(message.player, SAME_SERVER, server.serverInfo.name))
+            config.blockedServers.any { it.equals(server.serverInfo.name, ignoreCase = true) } &&
+                !player.hasPermission("xalifriends.jump.bypass") ->
+                deliver(origin, JumpResult(message.player, UNAVAILABLE, server.serverInfo.name))
             else -> {
-                deliver(origin, JumpResult(message.player, JumpResult.Status.SENT, server.serverInfo.name))
+                deliver(origin, JumpResult(message.player, SENT, server.serverInfo.name))
                 player.createConnectionRequest(server).connect().thenAccept { result ->
                     if (!result.isSuccessful) {
                         logger.info("{} could not be sent to {}: {}", player.username, server.serverInfo.name, result.status)
                         // They are still where they were, so that server can tell them.
-                        if (isOn(player, origin)) deliver(origin, JumpResult(message.player, JumpResult.Status.UNAVAILABLE, server.serverInfo.name))
+                        if (isOn(player, origin)) deliver(origin, JumpResult(message.player, UNAVAILABLE, server.serverInfo.name))
                     }
                 }
             }
         }
-    }
-
-    /** Passes what happened between two players to the server the target is on. */
-    private fun notify(origin: RegisteredServer, message: Notify) {
-        val from = proxy.getPlayer(message.from).orElse(null)
-        if (from == null || !isOn(from, origin)) return
-        val server = proxy.getPlayer(message.target).orElse(null)?.currentServer?.map { it.server }?.orElse(null) ?: return
-        if (server != origin) deliver(server, message)
     }
 
     private fun isOn(player: Player, server: RegisteredServer): Boolean =
@@ -342,12 +344,7 @@ class XaliFriends(
             }
             if (!canSee) return true
         }
-        if (targetId in serverVanished) {
-            if (!viewer.hasPermission("xalifriends.vanish.bypass") && !viewer.hasPermission("pv.see")) {
-                return true
-            }
-        }
-        return false
+        return targetId in serverVanished && !viewer.hasAnyPermission("xalifriends.vanish.bypass", "pv.see")
     }
 
     private fun locate(player: Player, invisible: Set<UUID> = invisibleIds()): Located? {
@@ -363,12 +360,12 @@ class XaliFriends(
     private fun snapshot(): List<Message> {
         val invisible = invisibleIds()
         val everyone = proxy.allPlayers.mapNotNull { locate(it, invisible) }
-        if (everyone.isEmpty()) return listOf(Locations(true, emptyList()))
+        if (everyone.isEmpty()) return [Locations(true, [])]
         val parts = ArrayList<List<Located>>()
         var current = ArrayList<Located>()
         var currentBytes = LOCATIONS_HEADER_BYTES
         for (who in everyone) {
-            val size = estimatedBytes(who)
+            val size = 16 + (2 + who.name.length * 3) + (2 + who.server.length * 3) + 4 + who.hiddenFrom.size * 16 + 1
             if (current.isNotEmpty() && (current.size >= Locations.PART || currentBytes + size > LOCATIONS_BUDGET_BYTES)) {
                 parts += current
                 current = ArrayList()
@@ -380,9 +377,6 @@ class XaliFriends(
         if (current.isNotEmpty()) parts += current
         return parts.mapIndexed { index, players -> Locations(index == 0, players) }
     }
-
-    private fun estimatedBytes(who: Located): Int =
-        16 + (2 + who.name.length * 3) + (2 + who.server.length * 3) + 4 + who.hiddenFrom.size * 16 + 1
 
     private fun refreshLocations() {
         val next = proxy.scheduler.buildTask(plugin, Runnable {
@@ -400,12 +394,8 @@ class XaliFriends(
     private fun broadcast(message: Message) {
         val s = secret ?: return
         val frame = Protocol.seal(s, message)
-        for (server in proxy.allServers) {
-            if (server.playersConnected.isNotEmpty()) server.sendPluginMessage(channel, frame)
-        }
+        for (server in proxy.allServers) if (server.playersConnected.isNotEmpty()) server.sendPluginMessage(channel, frame)
     }
-
-    private fun deliver(target: RegisteredServer, messages: List<Message>) = messages.forEach { deliver(target, it) }
 
     /** Sends [message] to [target]; false when it can't be signed or nobody is on [target] to carry it. */
     private fun deliver(target: RegisteredServer, message: Message): Boolean {

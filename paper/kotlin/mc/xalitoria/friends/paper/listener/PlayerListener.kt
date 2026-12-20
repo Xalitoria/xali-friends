@@ -1,7 +1,7 @@
 package mc.xalitoria.friends.paper.listener
 
-import com.xalitoria.util.bukkit.runTaskLater
-import com.xalitoria.util.bukkit.runTaskTimer
+import com.xalitoria.util.paper.runTaskLater
+import com.xalitoria.util.paper.runTaskTimer
 import com.xalitoria.util.message.fail
 import com.xalitoria.util.message.send
 import kotlinx.coroutines.launch
@@ -28,7 +28,7 @@ class PlayerListener(private val plugin: XaliFriends) : Listener {
     /** Reads the player's data before they are in, so it is there for the first message sent to them. This thread may block. */
     @EventHandler
     fun onPreLogin(event: AsyncPlayerPreLoginEvent) {
-        if (event.loginResult != AsyncPlayerPreLoginEvent.Result.ALLOWED) return
+        if (event.loginResult != ALLOWED) return
         try {
             runBlocking {
                 dbTransaction {
@@ -61,28 +61,28 @@ class PlayerListener(private val plugin: XaliFriends) : Listener {
                 silent = player.hasPermission(Permissions.ALERT_SILENT),
             )
             summary(player)
-        } else {
-            // Report initial vanish immediately on join so silent-vanish joins never leak.
-            var lastVanished = initialVanished
-            if (initialVanished) plugin.link?.reportVanish(player, true)
-            // Fallback poller only for metadata-only vanish plugins (Essentials, CMI); PV/SV fire hide/show events directly.
-            if (!plugin.vanish.isEventDriven) {
-                player.runTaskTimer(plugin, 40L, 40L) {
-                    if (!player.isOnline) {
-                        cancel()
-                        return@runTaskTimer
-                    }
-                    val now = plugin.vanish.isVanished(player)
-                    if (now != lastVanished) {
-                        lastVanished = now
-                        plugin.link?.reportVanish(player, now)
-                    }
+            return
+        }
+        // Report initial vanish immediately on join so silent-vanish joins never leak.
+        var lastVanished = initialVanished
+        if (initialVanished) plugin.link?.reportVanish(player, true)
+        // Fallback poller only for metadata-only vanish plugins (Essentials, CMI); PV/SV fire hide/show events directly.
+        if (!plugin.vanish.isEventDriven) {
+            player.runTaskTimer(plugin, 40L, 40L) {
+                if (!player.isOnline) {
+                    cancel()
+                    return@runTaskTimer
+                }
+                val now = plugin.vanish.isVanished(player)
+                if (now != lastVanished) {
+                    lastVanished = now
+                    plugin.link?.reportVanish(player, now)
                 }
             }
-            player.runTaskLater(plugin, SUMMARY_DELAY_TICKS) {
-                // Only for coming onto the network, not for each server a player passes through.
-                if (plugin.link?.consumeArrival(player.uniqueId) == true) summary(player)
-            }
+        }
+        player.runTaskLater(plugin, SUMMARY_DELAY_TICKS) {
+            // Only for coming onto the network, not for each server a player passes through.
+            if (plugin.link?.consumeArrival(player.uniqueId) == true) summary(player)
         }
     }
 
@@ -107,17 +107,9 @@ class PlayerListener(private val plugin: XaliFriends) : Listener {
                 silent = player.hasPermission(Permissions.ALERT_SILENT),
             )
         }
-        plugin.link?.forget(player.uniqueId)
-        plugin.cache.drop(player.uniqueId)
-        seen(player)
-    }
-
-    companion object {
-        private const val SUMMARY_DELAY_TICKS = 40L
-    }
-
-    private fun seen(player: Player) {
         val uuid = player.uniqueId
+        plugin.link?.forget(uuid)
+        plugin.cache.drop(uuid)
         plugin.scope.launch {
             try {
                 PlayerRepository.seen(uuid)
@@ -125,5 +117,9 @@ class PlayerListener(private val plugin: XaliFriends) : Listener {
                 plugin.logger.fail("Failed to record when ${player.name} left", e)
             }
         }
+    }
+
+    companion object {
+        private const val SUMMARY_DELAY_TICKS = 40L
     }
 }

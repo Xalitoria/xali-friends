@@ -1,3 +1,5 @@
+import mc.xalitoria.friends.paper.data.config.MainConfig.Gui.Style
+import mc.xalitoria.friends.paper.external.DefaultMenus
 import mc.xalitoria.friends.paper.external.ShippedMenus
 import java.nio.file.Files
 import java.nio.file.Path
@@ -21,7 +23,7 @@ class ShippedMenusTest {
     }
 
     @Test
-    fun aMissingMenuIsWrittenAndOneThatIsThereIsLeftAlone() {
+    fun `a missing menu is written and one that is there is left alone`() {
         val first = mapOf("a" to "title = \"A\"\n", "b" to "title = \"B\"\n")
         assertEquals(listOf("a", "b"), ShippedMenus.write(own, first))
         assertEquals(emptyList(), shared.toFile().list()!!.toList(), "nothing goes into the server's menus folder")
@@ -35,7 +37,7 @@ class ShippedMenusTest {
     }
 
     @Test
-    fun aResetWritesTheShippedMenuAndKeepsWhatWasThereAsABackup() {
+    fun `a reset writes the shipped menu and keeps what was there as a backup`() {
         val shipped = mapOf("a" to "title = \"A\"\n", "b" to "title = \"B\"\n")
         ShippedMenus.write(own, shipped)
         own.resolve("a.conf").writeText("title = \"mine\"\n")
@@ -51,7 +53,7 @@ class ShippedMenusTest {
     }
 
     @Test
-    fun aResetThatCannotWriteLeavesTheOldFileWhereItWas() {
+    fun `a reset that cannot write leaves the old file where it was`() {
         ShippedMenus.write(own, mapOf("a" to "title = \"A\"\n"))
         own.resolve("a.conf").writeText("title = \"mine\"\n")
         // Nothing can be written where a folder is.
@@ -62,13 +64,13 @@ class ShippedMenusTest {
     }
 
     @Test
-    fun theMenusHaveNoNameThatRepeatsTheNamespace() {
+    fun `the menus have no name that repeats the namespace`() {
         assertEquals(listOf("friends", "requests", "profile", "remove", "settings-1", "settings-2"), ShippedMenus.NAMES)
         assertEquals("xalifriends:friends", ShippedMenus.id("friends"))
     }
 
     @Test
-    fun aConfigThatNamesAMenuTheOldWayStillFindsIt() {
+    fun `a config that names a menu the old way still finds it`() {
         assertEquals("friends", ShippedMenus.current("friends"))
         assertEquals("requests", ShippedMenus.current("friends-requests"))
         assertEquals("profile", ShippedMenus.current("friend-profile"))
@@ -80,7 +82,7 @@ class ShippedMenusTest {
     }
 
     @Test
-    fun whatAnEarlierVersionWroteIntoTheServersFolderIsToldAndAnOldDefaultIsMarked() {
+    fun `what an earlier version wrote into the server's folder is told and an old default is marked`() {
         shared.resolve("friends-requests.conf").writeText("title = \"old\"\nlayout = [\"#########\"]\nlegend { \"#\" = border }\n")
         shared.resolve("unrelated.conf").writeText("title = \"x\"\n")
         assertEquals(listOf(ShippedMenus.Leftover("friends-requests", "requests", true)), ShippedMenus.leftovers(shared))
@@ -89,19 +91,17 @@ class ShippedMenusTest {
     }
 
     @Test
-    fun nothingIsToldWhenTheServersFolderHasNoSuchFile() {
+    fun `nothing is told when the server's folder has no such file`() {
         assertEquals(emptyList(), ShippedMenus.leftovers(shared))
     }
 
     @Test
-    fun theGeneratedMenusDrawTheirBorderWithAMatrixAndOpenOnlyEachOther() {
-        for (style in listOf(mc.xalitoria.friends.paper.data.config.MainConfig.Gui.Style.VANILLA, mc.xalitoria.friends.paper.data.config.MainConfig.Gui.Style.NEXO)) {
-            for ([name, text] in mc.xalitoria.friends.paper.external.DefaultMenus.all(style)) {
+    fun `the generated menus draw their border with a matrix and open only each other`() {
+        for (style in listOf(Style.VANILLA, Style.NEXO)) {
+            for ([name, text] in DefaultMenus.all(style)) {
                 assertFalse(Regex("(?m)^(layout|legend)\\b").containsMatchIn(text), "$style $name has a menu-level layout or legend: XaliMenu ignores them")
                 assertTrue(name in ShippedMenus.NAMES, "$style $name is not a name of ShippedMenus")
-                if (style == mc.xalitoria.friends.paper.data.config.MainConfig.Gui.Style.NEXO) {
-                    assertFalse(Regex("""(?m)^\s*model\s*=""").containsMatchIn(text), "Nexo $name should use item-model rather than legacy custom_model_data")
-                }
+                if (style == NEXO) assertFalse(Regex("""(?m)^\s*model\s*=""").containsMatchIn(text), "Nexo $name should use item-model rather than legacy custom_model_data")
             }
         }
     }

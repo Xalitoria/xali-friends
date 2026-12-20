@@ -3,14 +3,14 @@ package mc.xalitoria.friends.paper
 import com.xalitoria.friends.config.MessageConfig
 import com.xalitoria.friends.model.SettingKey
 import com.xalitoria.friends.protocol.Message.Notify
-import com.xalitoria.util.bukkit.coroutineScope
-import com.xalitoria.util.bukkit.forwardingSecret
-import com.xalitoria.util.bukkit.onGlobalThread
-import com.xalitoria.util.bukkit.runOwned as utilRunOwned
-import com.xalitoria.util.bukkit.runTask
+import com.xalitoria.util.paper.coroutineScope
+import com.xalitoria.util.paper.forwardingSecret
+import com.xalitoria.util.paper.onGlobalThread
+import com.xalitoria.util.paper.runOwned as utilRunOwned
+import com.xalitoria.util.paper.runTask
 import com.xalitoria.util.config.YamlFile
 import com.xalitoria.util.message.fail
-import com.xalitoria.util.message.formatArgs
+import com.xalitoria.util.strings.formatArgs
 import com.xalitoria.util.message.info
 import com.xalitoria.util.message.pass
 import com.xalitoria.util.message.warn
@@ -19,9 +19,12 @@ import com.xalitoria.util.serial.toUuidOrNull
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import mc.xalitoria.friends.paper.api.FriendsApiImpl
@@ -78,9 +81,11 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
     override val bukkitServer: Server get() = server
     override val log: Logger get() = logger
 
+    @Volatile
     override lateinit var config: YamlFile<MainConfig>
         private set
 
+    @Volatile
     lateinit var messageConfig: YamlFile<MessageConfig>
         private set
 
@@ -168,9 +173,7 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
         pm.addPermission(Permission(Permissions.JUMP, PermissionDefault.TRUE))
         pm.addPermission(Permission(Permissions.VANISH_BYPASS, PermissionDefault.OP))
         pm.addPermission(Permission(Permissions.ALERT_SILENT, PermissionDefault.FALSE))
-        for (setting in SettingKey.entries) {
-            pm.addPermission(Permission(Permissions.toggle(setting), PermissionDefault.TRUE))
-        }
+        for (setting in SettingKey.entries) pm.addPermission(Permission(Permissions.toggle(setting), PermissionDefault.TRUE))
 
         vanish = VanishHook.detect(this) { debug(it) }
         cache = FriendCache(this)
@@ -220,7 +223,7 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
         pm.registerEvents(PlayerListener(this), this)
         debug("Enabled: chat={0}, menus={1}, redis={2}, webhooks={3}", chat != null, menu != null, redis != null, webhooks != null)
         // The handler plugin has enabled by now (build.gradle.kts loads this after it); the download is off the main thread.
-        if (config.data.packs.handler != MainConfig.Packs.Handler.NONE) scope.launch { installPacks() }
+        if (config.data.packs.handler != NONE) scope.launch { installPacks() }
     }
 
     /**
@@ -244,12 +247,12 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
         if (server.pluginManager.getPlugin(handler.folder) == null) return warn(msg.notInstalled(filler, handler.folder))
 
         val installer = PackInstaller(HttpDownloader(), server.pluginsFolder.toPath(), dataPath.resolve("packs"))
-        val reload = if (handler == MainConfig.Packs.Handler.NEXO) "Nexo (/nexo reload)" else "ItemsAdder (/iazip)"
+        val reload = if (handler == NEXO) "Nexo (/nexo reload)" else "ItemsAdder (/iazip)"
         for (result in installer.install(handler, packs.url, packs.install)) {
             when (result.status) {
-                PackInstaller.Status.INSTALLED -> pass(msg.installed(filler, result.pack, result.detail, reload))
-                PackInstaller.Status.CURRENT -> sender?.info(msg.current(filler, result.pack))
-                PackInstaller.Status.FAILED -> fail(msg.failed(filler, result.pack, result.detail))
+                INSTALLED -> pass(msg.installed(filler, result.pack, result.detail, reload))
+                CURRENT   -> sender?.info(msg.current(filler, result.pack))
+                FAILED    -> fail(msg.failed(filler, result.pack, result.detail))
             }
             debug("Pack {0}: {1} ({2})", result.pack, result.status, result.detail)
         }
@@ -260,9 +263,9 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
         menu = hook
         if (config.data.gui.writeMenus) {
             val written = hook.writeMenus()
-            if (written.isNotEmpty()) {
-                logger.info("Wrote ${written.size} missing friend menu(s) (${config.data.menuStyle().name.lowercase()} style) into plugins/XaliFriends/menus; /xmenu reload reads them if XaliMenu has already started")
-            }
+            if (written.isNotEmpty()) logger.info(
+                "Wrote ${written.size} missing friend menu(s) (${config.data.menuStyle().name.lowercase()} style) into plugins/XaliFriends/menus; /xmenu reload reads them if XaliMenu has already started"
+            )
         }
         val namespace = hook.registerMenus()
         for (left in hook.leftovers()) {
@@ -275,7 +278,7 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
                 } else {
                     "$file was written by an earlier XaliFriends and is not used any more: the menu opened is $shipped. " +
                         if (left.oldDefault) "It is an old default that XaliMenu cannot draw (layout and legend became matrix): delete it." else "Delete it" + (if (left.menu == "friends") ", or keep it as your own menu and set gui.menu to \"${left.file}\"." else ".")
-                },
+                }
             )
         }
     }
@@ -293,9 +296,9 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
         server.servicesManager.unregisterAll(this)
         if (::scope.isInitialized) {
             scope.cancel("XaliFriends is disabling")
-            kotlinx.coroutines.runBlocking {
-                kotlinx.coroutines.withTimeoutOrNull(3_000L) {
-                    scope.coroutineContext[kotlinx.coroutines.Job]?.cancelAndJoin()
+            runBlocking {
+                withTimeoutOrNull(3_000L) {
+                    scope.coroutineContext[Job]?.cancelAndJoin()
                 }
             }
         }
@@ -308,9 +311,7 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
         val loadedConfig = YamlFile(dataPath.resolve("config.yml"), MainConfig.serializer(), ::MainConfig, MainConfig.YAML)
         if (backupBroken) {
             loadedConfig.loadOrBackup { backup, err ->
-                logger.warning(
-                    "config.yml could not be loaded (${err.message}); backed it up to ${backup.fileName} and wrote the default configuration.",
-                )
+                logger.warning("config.yml could not be loaded (${err.message}); backed it up to ${backup.fileName} and wrote the default configuration.")
             }
         } else {
             loadedConfig.load()
@@ -395,9 +396,7 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
                 if (!online.isOnline) return@runOwned
                 val stored = cache.get(online.uniqueId)?.settings ?: return@runOwned
                 val allowed = service.allowedToggles(online)
-                if (service.effectiveSettings(stored, allowed) != stored) {
-                    service.scheduleLockedSync(online, allowed)
-                }
+                if (service.effectiveSettings(stored, allowed) != stored) service.scheduleLockedSync(online, allowed)
             }
         }
     }
@@ -436,8 +435,10 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
             if (targetUuid != null) {
                 val notifyKind = RedisFriendEvent.notifyKind(event.kind)
                 if (notifyKind != null) {
-                    // When Velocity ProxyLink is active, ProxyLink.Notify already reloads the target's cache and delivers the notification.
+                    // When Velocity ProxyLink is active, ProxyLink.Notify normally reloads the target's cache and notifies them,
+                    // but offline-actor webhooks/edits or dropped carrier frames bypass ProxyLink, so still reload cached targets.
                     if (link == null) service.receive(notifyKind, targetUuid, event.actorName, actorUuid)
+                    else if (cache.get(targetUuid) != null) cache.load(targetUuid)
                 } else if (cache.get(targetUuid) != null) {
                     cache.load(targetUuid)
                 }
@@ -473,13 +474,16 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
         override suspend fun action(request: IncomingActionRequest): IncomingActionResponse =
             when (request.action.lowercase()) {
                 "reload" -> {
-                    try {
-                        onGlobalThread { reload() }
-                        IncomingActionResponse(true, "Reloaded")
-                    } catch (e: Exception) {
-                        logger.fail("Incoming webhook reload failed", e)
-                        IncomingActionResponse(false, "Reload failed: ${e.message ?: e::class.simpleName}")
+                    // Schedule on the global thread after returning so reload() does not stop the incoming webhook
+                    // HTTP server before this response is flushed to the caller.
+                    runGlobal {
+                        try {
+                            reload()
+                        } catch (e: Exception) {
+                            logger.fail("Incoming webhook reload failed", e)
+                        }
                     }
+                    IncomingActionResponse(true, "Reload scheduled")
                 }
                 "add" -> {
                     val actor = PlayerRepository.find(request.actor) ?: return IncomingActionResponse(false, "Unknown actor")
@@ -494,14 +498,12 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
                     if (limitCfg.enabled) {
                         val onlineActor = server.getPlayer(actor.uuid)
                         val limit = if (onlineActor != null) service.limitOf(onlineActor) else limitCfg.groups[limitCfg.defaultGroup]
-                        if (limit != null && FriendRepository.friendCount(actor.uuid) >= limit) {
-                            return IncomingActionResponse(false, "Actor at friend limit ($limit)")
-                        }
+                        if (limit != null && FriendRepository.friendCount(actor.uuid) >= limit) return IncomingActionResponse(false, "Actor at friend limit ($limit)")
                     }
                     FriendRepository.addRequest(actor.uuid, target.uuid)
                     if (cache.get(actor.uuid) != null) cache.load(actor.uuid)
                     if (cache.get(target.uuid) != null) cache.load(target.uuid)
-                    notifyTarget(Notify.Kind.REQUESTED, target.uuid, actor.uuid, actor.name)
+                    notifyTarget(REQUESTED, target.uuid, actor.uuid, actor.name)
                     redis?.publish(RedisFriendEvent.REQUESTED, actor.uuid, actor.name, target.uuid)
                     webhooks?.emit("request_sent", actor.uuid.toString(), actor.name, target.uuid.toString(), target.name)
                     IncomingActionResponse(true, "Request added")
@@ -509,22 +511,18 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
                 "accept" -> {
                     val actor = PlayerRepository.find(request.actor) ?: return IncomingActionResponse(false, "Unknown actor")
                     val target = PlayerRepository.find(request.target) ?: return IncomingActionResponse(false, "Unknown target")
-                    if (!FriendRepository.hasRequest(actor.uuid, target.uuid, requestCutoff())) {
-                        return IncomingActionResponse(false, "No pending request")
-                    }
+                    if (!FriendRepository.hasRequest(actor.uuid, target.uuid, requestCutoff())) return IncomingActionResponse(false, "No pending request")
                     val limitCfg = config.data.friends.limit
                     if (limitCfg.enabled) {
                         val onlineActor = server.getPlayer(actor.uuid)
                         val limit = if (onlineActor != null) service.limitOf(onlineActor) else limitCfg.groups[limitCfg.defaultGroup]
-                        if (limit != null && FriendRepository.friendCount(actor.uuid) >= limit) {
-                            return IncomingActionResponse(false, "Actor at friend limit ($limit)")
-                        }
+                        if (limit != null && FriendRepository.friendCount(actor.uuid) >= limit) return IncomingActionResponse(false, "Actor at friend limit ($limit)")
                     }
                     val ok = FriendRepository.accept(actor.uuid, target.uuid)
                     if (ok) {
                         if (cache.get(actor.uuid) != null) cache.load(actor.uuid)
                         if (cache.get(target.uuid) != null) cache.load(target.uuid)
-                        notifyTarget(Notify.Kind.ACCEPTED, target.uuid, actor.uuid, actor.name)
+                        notifyTarget(ACCEPTED, target.uuid, actor.uuid, actor.name)
                         redis?.publish(RedisFriendEvent.ACCEPTED, actor.uuid, actor.name, target.uuid)
                         webhooks?.emit("request_accepted", actor.uuid.toString(), actor.name, target.uuid.toString(), target.name)
                     }
@@ -536,7 +534,7 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
                     val ok = FriendRepository.deny(actor.uuid, target.uuid)
                     if (ok) {
                         if (cache.get(actor.uuid) != null) cache.load(actor.uuid)
-                        notifyTarget(Notify.Kind.DENIED, target.uuid, actor.uuid, actor.name)
+                        notifyTarget(DENIED, target.uuid, actor.uuid, actor.name)
                         redis?.publish(RedisFriendEvent.DENIED, actor.uuid, actor.name, target.uuid)
                         webhooks?.emit("request_denied", actor.uuid.toString(), actor.name, target.uuid.toString(), target.name)
                     }
@@ -549,7 +547,7 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
                     if (ok) {
                         if (cache.get(actor.uuid) != null) cache.load(actor.uuid)
                         if (cache.get(target.uuid) != null) cache.load(target.uuid)
-                        notifyTarget(Notify.Kind.REMOVED, target.uuid, actor.uuid, actor.name)
+                        notifyTarget(REMOVED, target.uuid, actor.uuid, actor.name)
                         redis?.publish(RedisFriendEvent.REMOVED, actor.uuid, actor.name, target.uuid)
                         webhooks?.emit("friend_removed", actor.uuid.toString(), actor.name, target.uuid.toString(), target.name)
                     }
@@ -586,11 +584,8 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
     }
 
     private suspend fun notifyTarget(kind: Notify.Kind, target: UUID, from: UUID, fromName: String) {
-        if (server.getPlayer(target) != null) {
-            service.receive(kind, target, fromName, from)
-        } else {
-            link?.takeIf { it.isOnline(target) }?.notify(kind, target, from, fromName)
-        }
+        if (server.getPlayer(target) != null) service.receive(kind, target, fromName, from)
+        else link?.takeIf { it.isOnline(target) }?.notify(kind, target, from, fromName)
     }
 
     /**
@@ -611,13 +606,9 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
         }
         val previous = syncedMessages
         syncedMessages = parsed
-        val tagged = "# xalifriends-sync: source=$source language=${language.trim()}\n$yaml"
-        val changed = writeProxyMessagesCache(tagged)
-        if (changed || previous == null) {
-            logger.info("Synced language messages from $sourceLabel ($language)")
-        } else {
-            debug("Synced language messages from $sourceLabel ($language) are already up to date")
-        }
+        val changed = writeProxyMessagesCache("# xalifriends-sync: source=$source language=${language.trim()}\n$yaml")
+        if (changed || previous == null) logger.info("Synced language messages from $sourceLabel ($language)")
+        else debug("Synced language messages from $sourceLabel ($language) are already up to date")
     }
 
     private fun loadLanguageFile(language: String, backupBroken: Boolean): YamlFile<MessageConfig> {
@@ -627,9 +618,7 @@ class XaliFriends : JavaPlugin(), FriendsRuntime {
         val yamlFile = YamlFile(file, MessageConfig.serializer(), ::MessageConfig, MessageConfig.YAML)
         if (backupBroken) {
             yamlFile.loadOrBackup { backup, err ->
-                logger.warning(
-                    "Language file ${file.fileName} could not be loaded (${err.message}); backed it up to ${backup.fileName} and wrote the default language file.",
-                )
+                logger.warning("Language file ${file.fileName} could not be loaded (${err.message}); backed it up to ${backup.fileName} and wrote the default language file.")
             }
         } else {
             yamlFile.load()

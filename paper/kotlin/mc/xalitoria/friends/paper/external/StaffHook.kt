@@ -5,7 +5,6 @@ import com.xalitoria.util.message.PASS_COLOR
 import com.xalitoria.util.message.send
 import com.xalitoria.util.message.toComponent
 import mc.xalitoria.friends.paper.FriendsRuntime
-import net.kyori.adventure.text.Component
 import net.xalitoria.staff.StaffChannels
 import net.xalitoria.staff.channel.StaffChannelInfo
 import org.bukkit.entity.Player
@@ -34,10 +33,7 @@ object StaffHook {
 
     fun send(plugin: FriendsRuntime, target: Player, message: String) {
         val channels = channels(plugin)
-        if (channels == null || !channels.hasMod(target)) {
-            target send message
-            return
-        }
+        if (channels == null || !channels.hasMod(target)) return target send message
         channels.post(target.uniqueId, CHANNEL, message.toComponent())
     }
 
@@ -47,11 +43,8 @@ object StaffHook {
         val component = message.toComponent()
         val channels = channels(plugin)
         for (target in targets) {
-            if (channels != null && channels.hasMod(target)) {
-                channels.post(target.uniqueId, CHANNEL, component)
-            } else {
-                target.sendMessage(component)
-            }
+            if (channels != null && channels.hasMod(target)) channels.post(target.uniqueId, CHANNEL, component)
+            else target.sendMessage(component)
         }
     }
 

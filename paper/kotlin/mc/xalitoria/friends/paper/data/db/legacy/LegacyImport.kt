@@ -44,7 +44,7 @@ object LegacyImport {
                     migration.batchSize.coerceAtLeast(1), log,
                 ).run()
             } finally {
-                if (separate != null) runCatching { TransactionManager.closeAndUnregister(source) }
+                if (separate != null) try { TransactionManager.closeAndUnregister(source) } catch (_: Exception) {}
             }
         } finally {
             separate?.close()

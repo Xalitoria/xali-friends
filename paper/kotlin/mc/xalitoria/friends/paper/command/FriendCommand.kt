@@ -2,28 +2,32 @@ package mc.xalitoria.friends.paper.command
 
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
+import com.mojang.brigadier.builder.ArgumentBuilder
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import com.mojang.brigadier.builder.RequiredArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import com.xalitoria.friends.model.SettingKey
-import com.xalitoria.util.bukkit.CommandResult
-import com.xalitoria.util.bukkit.hasAnyPermission
-import com.xalitoria.util.bukkit.suggestMatching
-import com.xalitoria.util.message.PageMeta
-import com.xalitoria.util.message.LocalizedPlaceholders
-import com.xalitoria.util.message.Placeholderable
+import com.xalitoria.util.paper.CommandResult
+import com.xalitoria.util.paper.hasAnyPermission
+import com.xalitoria.util.paper.suggestMatching
+import com.xalitoria.util.strings.LocalizedPlaceholders
+import com.xalitoria.util.strings.PageMeta
+import com.xalitoria.util.strings.Placeholderable
 import com.xalitoria.util.message.fail
 import com.xalitoria.util.message.info
 import com.xalitoria.util.message.pass
 import com.xalitoria.util.message.send
-import com.xalitoria.util.message.verbatim
+import com.xalitoria.util.strings.verbatim
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import io.papermc.paper.command.brigadier.Commands
+import io.papermc.paper.command.brigadier.Commands.argument
+import io.papermc.paper.command.brigadier.Commands.literal
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import mc.xalitoria.friends.paper.FriendsRuntime
 import mc.xalitoria.friends.paper.XaliFriends.Companion.debug
-import mc.xalitoria.friends.paper.data.config.MainConfig
+import mc.xalitoria.friends.paper.data.config.MainConfig.Gui.Style
 import mc.xalitoria.friends.paper.data.constants.Permissions
 import mc.xalitoria.friends.paper.data.model.FriendEntry
 import mc.xalitoria.friends.paper.data.model.RequestEntry
@@ -42,24 +46,33 @@ class FriendCommand(private val plugin: FriendsRuntime) {
     private val cmdMsg get() = plugin.messages.commands
     private val msg get() = plugin.messages.friend
 
-    fun register(registrar: Commands) {
-        claim(listOf(LABEL) + ALIASES)
-        val registered = registrar.register(builder().build(), DESCRIPTION, ALIASES)
-        val lost = (listOf(LABEL) + ALIASES).filter { it !in registered }
-        if (lost.isNotEmpty()) plugin.log.warning(
-            "/${lost.joinToString(", /")} could not be registered for /$LABEL: another command already uses ${if (lost.size == 1) "it" else "them"}. " +
-                "It is still reachable as /xalifriends:$LABEL."
-        )
-    }
+    private fun <T : ArgumentBuilder<CommandSourceStack, T>> T.executor(block: CommandContext<CommandSourceStack>.(CommandSender) -> Unit): T =
+        executes { ctx ->
+            ctx.block(ctx.source.sender)
+            CommandResult.PASS()
+        }
 
-    /** Frees [labels] held by another plugin so XaliFriends owns `/friend`, `/friends`, and `/f`. */
-    private fun claim(labels: List<String>) {
+    private fun <T : ArgumentBuilder<CommandSourceStack, T>> T.playerExecutor(block: suspend CommandContext<CommandSourceStack>.(Player) -> Unit): T =
+        executes { ctx ->
+            val player = guard(ctx) ?: return@executes CommandResult.PASS()
+            launchFor(player) { ctx.block(player) }
+            CommandResult.PASS()
+        }
+
+    fun register(registrar: Commands) {
+        val labels = listOf(LABEL) + ALIASES
         val known = plugin.bukkitServer.commandMap.knownCommands
         val taken = labels.mapNotNull { label ->
             val holder = known.remove(label) ?: return@mapNotNull null
             label.takeIf { (holder as? PluginIdentifiableCommand)?.plugin.let { it != null && it != plugin } }
         }
         if (taken.isNotEmpty()) plugin.log.info("/${taken.joinToString(", /")} now run XaliFriends' /$LABEL instead of another plugin's command.")
+        val registered = registrar.register(builder().build(), DESCRIPTION, ALIASES)
+        val lost = labels.filter { it !in registered }
+        if (lost.isNotEmpty()) plugin.log.warning(
+            "/${lost.joinToString(", /")} could not be registered for /$LABEL: another command already uses ${if (lost.size == 1) "it" else "them"}. " +
+                "It is still reachable as /xalifriends:$LABEL."
+        )
     }
 
     private fun invokedLabel(ctx: CommandContext<CommandSourceStack>): String {
@@ -67,32 +80,29 @@ class FriendCommand(private val plugin: FriendsRuntime) {
         return if (raw.isBlank() || raw.equals(LABEL, ignoreCase = true)) "friend" else raw
     }
 
-    fun builder(): LiteralArgumentBuilder<CommandSourceStack> = Commands
-        .literal(LABEL)
+    fun builder(): LiteralArgumentBuilder<CommandSourceStack> = literal(LABEL)
         .requires { it.sender.hasAnyPermission(Permissions.FRIEND, Permissions.RELOAD, Permissions.PACK) }
-        .executes { ctx ->
-            val sender = ctx.source.sender
-            val label = invokedLabel(ctx)
+        .executor { sender ->
+            val label = invokedLabel(this)
             if (sender !is Player) {
                 cmdMsg.help(plugin.filler, label, admin = hasAdmin(sender)).takeIf { it.isNotBlank() }?.let { sender send it }
-                CommandResult.PASS()
-            } else run(ctx) { player -> openMenu(player, label) }
+                return@executor
+            }
+            val player = guard(this) ?: return@executor
+            launchFor(player) { openMenu(player, label) }
         }
-        .then(Commands.literal("help").executes { ctx ->
-            val sender = ctx.source.sender
-            cmdMsg.help(plugin.filler, invokedLabel(ctx), admin = hasAdmin(sender)).takeIf { it.isNotBlank() }?.let { sender send it }
-            CommandResult.PASS()
+        .then(literal("help").executor { sender ->
+            cmdMsg.help(plugin.filler, invokedLabel(this), admin = hasAdmin(sender)).takeIf { it.isNotBlank() }?.let { sender send it }
         })
-        .then(Commands.literal("menu")
+        .then(literal("menu")
             .requires { it.sender.hasPermission(Permissions.FRIEND) }
-            .executes { ctx -> val label = invokedLabel(ctx); run(ctx) { player -> openMenu(player, label) } }
+            .playerExecutor { openMenu(it, invokedLabel(this)) }
         )
         .then(withPlayer("add", online = true) { player, name -> plugin.service.add(player, name) })
         .then(withPlayer("remove", friends = true) { player, name -> plugin.service.remove(player, name) })
         .then(favoriteCommand())
-        .then(
-            withPlayer("jump", friends = true) { player, name -> plugin.service.jump(player, name) }
-                .requires { it.sender.hasPermission(Permissions.FRIEND) && it.sender.hasPermission(Permissions.JUMP) },
+        .then(withPlayer("jump", friends = true) { player, name -> plugin.service.jump(player, name) }
+            .requires { it.sender.hasPermission(Permissions.FRIEND) && it.sender.hasPermission(Permissions.JUMP) }
         )
         .then(withPlayer("accept", requests = true) { player, name ->
             if (name.equals("all", ignoreCase = true)) plugin.service.answerAll(player, accept = true) else plugin.service.accept(player, name)
@@ -102,105 +112,85 @@ class FriendCommand(private val plugin: FriendsRuntime) {
         })
         .then(paged("list") { player, page, label -> list(player, page, label) })
         .then(paged("requests") { player, page, label -> requests(player, page, label) })
-        .then(Commands.literal("status")
+        .then(literal("status")
             .requires { it.sender.hasPermission(Permissions.FRIEND) }
-            .executes { ctx -> run(ctx) { player -> statusHint(player) } }
-            .then(Commands.argument("text", StringArgumentType.greedyString()).executes { ctx ->
-                val text = StringArgumentType.getString(ctx, "text")
-                run(ctx) { player -> plugin.service.status(player, text) }
-            })
+            .playerExecutor { statusHint(it) }
+            .then(argument("text", StringArgumentType.greedyString())
+                .playerExecutor { plugin.service.status(it, StringArgumentType.getString(this, "text")) }
+            )
         )
-        .then(Commands.literal("removestatus")
+        .then(literal("removestatus")
             .requires { it.sender.hasPermission(Permissions.FRIEND) }
-            .executes { ctx -> run(ctx) { player -> plugin.service.status(player, "") } }
+            .playerExecutor { plugin.service.status(it, "") }
         )
         .then(toggleCommand())
         .then(admin())
 
     /** `/friend favorite <friend> [true|false]`: toggles favorite when omitted, or sets it explicitly. */
-    private fun favoriteCommand(): LiteralArgumentBuilder<CommandSourceStack> = Commands.literal("favorite")
+    private fun favoriteCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal("favorite")
         .requires { it.sender.hasPermission(Permissions.FRIEND) }
-        .then(
-            playerArgument(friends = true)
-                .executes { ctx ->
-                    val name = StringArgumentType.getString(ctx, "player")
-                    run(ctx) { player -> plugin.service.favorite(player, name) }
+        .then(playerArgument(friends = true)
+            .playerExecutor { plugin.service.favorite(it, StringArgumentType.getString(this, "player")) }
+            .then(argument("state", StringArgumentType.word())
+                .suggests { _, builder -> builder.suggestMatching(SettingKey.BOOLEAN_SUGGESTIONS) }
+                .executor {
+                    val player = guard(this) ?: return@executor
+                    val name = StringArgumentType.getString(this, "player")
+                    val raw = StringArgumentType.getString(this, "state")
+                    val parsed = SettingKey.parseBoolean(raw)
+                        ?: return@executor player fail cmdMsg.invalidValue(plugin.filler, raw, "favorite", SettingKey.BOOLEAN_SUGGESTIONS.joinToString("|"))
+                    launchFor(player) { plugin.service.favorite(player, name, parsed) }
                 }
-                .then(
-                    Commands.argument("state", StringArgumentType.word())
-                        .suggests { _, builder -> builder.suggestMatching(SettingKey.BOOLEAN_SUGGESTIONS) }
-                        .executes { ctx ->
-                            val player = guard(ctx) ?: return@executes CommandResult.PASS()
-                            val name = StringArgumentType.getString(ctx, "player")
-                            val raw = StringArgumentType.getString(ctx, "state")
-                            val parsed = SettingKey.parseBoolean(raw)
-                            if (parsed == null) {
-                                player fail cmdMsg.invalidValue(plugin.filler, raw, "favorite", SettingKey.BOOLEAN_SUGGESTIONS.joinToString("|"))
-                                CommandResult.PASS()
-                            } else run(ctx) { actor -> plugin.service.favorite(actor, name, parsed) }
-                        },
-                ),
+            )
         )
 
     /** `/friend toggle [setting] [value]`: shows usage with no args, flips/cycles with a setting, or sets an explicit value. */
-    private fun toggleCommand(): LiteralArgumentBuilder<CommandSourceStack> = Commands.literal("toggle")
+    private fun toggleCommand(): LiteralArgumentBuilder<CommandSourceStack> = literal("toggle")
         .requires { it.sender.hasPermission(Permissions.FRIEND) }
-        .executes { ctx ->
-            val sender = guard(ctx) ?: return@executes CommandResult.PASS()
-            cmdMsg.toggleUsage(plugin.filler, invokedLabel(ctx)).takeIf { it.isNotBlank() }?.let { sender info it }
-            CommandResult.PASS()
+        .executor {
+            val sender = guard(this) ?: return@executor
+            cmdMsg.toggleUsage(plugin.filler, invokedLabel(this)).takeIf { it.isNotBlank() }?.let { sender info it }
         }
-        .then(
-            Commands.argument("setting", StringArgumentType.word())
+        .then(argument("setting", StringArgumentType.word())
+            .suggests { ctx, builder ->
+                val player = ctx.source.sender as? Player
+                val allowed = if (player != null) {
+                    SettingKey.entries.filter { plugin.service.canToggle(player, it) }.map { it.key }
+                } else SettingKey.canonicalNames()
+                builder.suggestMatching(allowed)
+            }
+            .executor {
+                val player = guard(this) ?: return@executor
+                val name = StringArgumentType.getString(this, "setting")
+                val key = SettingKey.of(name) ?: return@executor player fail cmdMsg.unknownSetting(plugin.filler, name)
+                launchFor(player) { plugin.service.toggle(player, key) }
+            }
+            .then(argument("value", StringArgumentType.word())
                 .suggests { ctx, builder ->
                     val player = ctx.source.sender as? Player
-                    val allowed = if (player != null) {
-                        SettingKey.entries.filter { plugin.service.canToggle(player, it) }.map { it.key }
-                    } else SettingKey.canonicalNames()
-                    builder.suggestMatching(allowed)
+                    val setting = runCatching { StringArgumentType.getString(ctx, "setting") }.getOrNull()?.let(SettingKey::of)
+                    val suggestions = if (setting != null && (player == null || plugin.service.canToggle(player, setting))) {
+                        setting.suggestedValues()
+                    } else emptyList()
+                    builder.suggestMatching(suggestions)
                 }
-                .executes { ctx ->
-                    val player = guard(ctx) ?: return@executes CommandResult.PASS()
-                    val name = StringArgumentType.getString(ctx, "setting")
-                    val key = SettingKey.of(name)
-                    if (key == null) {
-                        player fail cmdMsg.unknownSetting(plugin.filler, name)
-                        CommandResult.PASS()
-                    } else run(ctx) { actor -> plugin.service.toggle(actor, key) }
+                .executor {
+                    val player = guard(this) ?: return@executor
+                    val name = StringArgumentType.getString(this, "setting")
+                    val rawValue = StringArgumentType.getString(this, "value")
+                    val key = SettingKey.of(name) ?: return@executor player fail cmdMsg.unknownSetting(plugin.filler, name)
+                    launchFor(player) { plugin.service.toggle(player, key, rawValue) }
                 }
-                .then(
-                    Commands.argument("value", StringArgumentType.word())
-                        .suggests { ctx, builder ->
-                            val player = ctx.source.sender as? Player
-                            val setting = runCatching { StringArgumentType.getString(ctx, "setting") }.getOrNull()?.let(SettingKey::of)
-                            val suggestions = if (setting != null && (player == null || plugin.service.canToggle(player, setting))) {
-                                setting.suggestedValues()
-                            } else emptyList()
-                            builder.suggestMatching(suggestions)
-                        }
-                        .executes { ctx ->
-                            val player = guard(ctx) ?: return@executes CommandResult.PASS()
-                            val name = StringArgumentType.getString(ctx, "setting")
-                            val rawValue = StringArgumentType.getString(ctx, "value")
-                            val key = SettingKey.of(name)
-                            if (key == null) {
-                                player fail cmdMsg.unknownSetting(plugin.filler, name)
-                                CommandResult.PASS()
-                            } else run(ctx) { actor -> plugin.service.toggle(actor, key, rawValue) }
-                        },
-                ),
+            )
         )
 
-    private fun admin(): LiteralArgumentBuilder<CommandSourceStack> = Commands.literal("admin")
+    private fun admin(): LiteralArgumentBuilder<CommandSourceStack> = literal("admin")
         .requires { hasAdmin(it.sender) }
-        .executes { ctx ->
-            ctx.source.sender send cmdMsg.help(plugin.filler, "friend", admin = true)
-            CommandResult.PASS()
-        }
-        .then(Commands.literal("reload")
+        .executor { it send cmdMsg.help(plugin.filler, "friend", admin = true) }
+        .then(literal("reload")
             .requires { it.sender.hasPermission(Permissions.RELOAD) }
-            .executes { ctx ->
-                runAdmin(ctx.source.sender, Permissions.RELOAD, "reload") { sender ->
+            .executor {
+                runAdmin(it, Permissions.RELOAD, "reload") { sender ->
                     debug("{0} reloaded the configuration", sender.name)
                     try {
                         plugin.reload()
@@ -212,26 +202,26 @@ class FriendCommand(private val plugin: FriendsRuntime) {
                 }
             }
         )
-        .then(Commands.literal("pack")
+        .then(literal("pack")
             .requires { it.sender.hasPermission(Permissions.PACK) }
-            .then(Commands.literal("update").executes { ctx ->
-                runAdmin(ctx.source.sender, Permissions.PACK, "pack update") { sender ->
+            .then(literal("update").executor {
+                runAdmin(it, Permissions.PACK, "pack update") { sender ->
                     debug("{0} updates the packs", sender.name)
                     // Downloads and unpacks, so not on a region thread.
                     plugin.scope.launch { plugin.installPacks(sender) }
                 }
             })
         )
-        .then(Commands.literal("menus")
+        .then(literal("menus")
             .requires { it.sender.hasPermission(Permissions.RELOAD) }
-            .then(Commands.literal("reset")
-                .executes { ctx -> resetMenus(ctx.source.sender, null, null) }
-                .then(Commands.argument("style", StringArgumentType.word())
+            .then(literal("reset")
+                .executor { resetMenus(it, null, null) }
+                .then(argument("style", StringArgumentType.word())
                     .suggests { _, builder -> builder.suggestMatching(STYLES + ShippedMenus.NAMES) }
-                    .executes { ctx -> resetMenus(ctx.source.sender, StringArgumentType.getString(ctx, "style"), null) }
-                    .then(Commands.argument("menu", StringArgumentType.word())
+                    .executor { resetMenus(it, StringArgumentType.getString(this, "style"), null) }
+                    .then(argument("menu", StringArgumentType.word())
                         .suggests { _, builder -> builder.suggestMatching(ShippedMenus.NAMES) }
-                        .executes { ctx -> resetMenus(ctx.source.sender, StringArgumentType.getString(ctx, "style"), StringArgumentType.getString(ctx, "menu")) }
+                        .executor { resetMenus(it, StringArgumentType.getString(this, "style"), StringArgumentType.getString(this, "menu")) }
                     )
                 )
             )
@@ -256,26 +246,18 @@ class FriendCommand(private val plugin: FriendsRuntime) {
      */
     internal fun resetMenus(sender: CommandSender, first: String?, menu: String?): Int =
         runAdmin(sender, Permissions.RELOAD, "menus reset") {
-            val hook = plugin.menu
-            if (hook == null) {
-                sender fail cmdMsg.menus.unavailable
-                return@runAdmin
-            }
+            val hook = plugin.menu ?: return@runAdmin sender fail cmdMsg.menus.unavailable
             val onlyMenu = menu == null && first != null && first.lowercase() !in STYLES
             val styleName = if (onlyMenu) null else first?.lowercase()
             val name = (if (onlyMenu) first else menu)?.let { ShippedMenus.current(it.lowercase()) }
-            val style = when (styleName) {
+            val style: Style = when (styleName) {
                 null, "auto" -> plugin.config.data.menuStyle()
-                "vanilla" -> MainConfig.Gui.Style.VANILLA
-                "nexo" -> MainConfig.Gui.Style.NEXO
-                else -> {
-                    sender fail cmdMsg.menus.badStyle(plugin.filler, styleName)
-                    return@runAdmin
-                }
+                "vanilla" -> Style.VANILLA
+                "nexo" -> Style.NEXO
+                else -> return@runAdmin sender fail cmdMsg.menus.badStyle(plugin.filler, styleName)
             }
             if (name != null && name !in DefaultMenus.all(style)) {
-                sender fail cmdMsg.menus.unknown(plugin.filler, name, DefaultMenus.all(style).keys.joinToString())
-                return@runAdmin
+                return@runAdmin sender fail cmdMsg.menus.unknown(plugin.filler, name, DefaultMenus.all(style).keys.joinToString())
             }
             val written = hook.resetMenus(style, name)
             // Registering the folder again is what has XaliMenu read it, which it does on the global thread. With nothing written
@@ -292,10 +274,12 @@ class FriendCommand(private val plugin: FriendsRuntime) {
     /** Opens the menu when there is one, and prints the help otherwise. */
     internal suspend fun openMenu(player: Player, label: String = "friend") {
         plugin.cache.load(player.uniqueId)
-        val menu = plugin.menu
-        if (plugin.config.data.gui.enabled && menu != null && menu.hasMenu()) menu.open(player)
-        else if (plugin.config.data.gui.enabled) player fail msg.noMenu
-        else cmdMsg.help(plugin.filler, label, admin = hasAdmin(player)).takeIf { it.isNotBlank() }?.let { player send it }
+        plugin.runOwned(player) {
+            val menu = plugin.menu
+            if (plugin.config.data.gui.enabled && menu != null && menu.hasMenu()) menu.open(player)
+            else if (plugin.config.data.gui.enabled) player fail msg.noMenu
+            else cmdMsg.help(plugin.filler, label, admin = hasAdmin(player)).takeIf { it.isNotBlank() }?.let { player send it }
+        }
     }
 
     internal fun statusHint(player: Player) {
@@ -312,9 +296,7 @@ class FriendCommand(private val plugin: FriendsRuntime) {
             val rows = plugin.listings.friends(player, snapshot).map { FriendRow(it, player, plugin) }
             val pager = plugin.listings.pagerOf(rows, page, plugin.config.data.friends.perPage)
             msg.list.setPlaceholders(pager).trimEnd('\n', '\r').takeIf { it.isNotBlank() }?.let { player send it }
-            if (pager.totalPages > 1) {
-                msg.pageFooter(plugin.filler, PageMeta.of(pager), "$label list").takeIf { it.isNotBlank() }?.let { player send it }
-            }
+            if (pager.totalPages > 1) msg.pageFooter(plugin.filler, PageMeta.of(pager), "$label list").takeIf { it.isNotBlank() }?.let { player send it }
         }
     }
 
@@ -327,12 +309,10 @@ class FriendCommand(private val plugin: FriendsRuntime) {
         val rows = plugin.listings.requests(snapshot).map { RequestRow(it, plugin) }
         val pager = plugin.listings.pagerOf(rows, page, plugin.config.data.friends.perPage)
         msg.requests.setPlaceholders(pager).trimEnd('\n', '\r').takeIf { it.isNotBlank() }?.let { player send it }
-        if (pager.totalPages > 1) {
-            msg.pageFooter(plugin.filler, PageMeta.of(pager), "$label requests").takeIf { it.isNotBlank() }?.let { player send it }
-        }
+        if (pager.totalPages > 1) msg.pageFooter(plugin.filler, PageMeta.of(pager), "$label requests").takeIf { it.isNotBlank() }?.let { player send it }
     }
 
-    /** Lazy [Placeholderable] row evaluated only for entries on the active [com.xalitoria.util.message.Pager] page. */
+    /** Lazy [Placeholderable] row evaluated only for entries on the active [com.xalitoria.util.strings.Pager] page. */
     private class FriendRow(
         private val entry: FriendEntry,
         private val viewer: Player,
@@ -340,12 +320,14 @@ class FriendCommand(private val plugin: FriendsRuntime) {
     ) : Placeholderable {
         override fun setPlaceholders(message: String, prefix: String): String {
             val words = plugin.messages.words
-            val marker = if (entry.favorite) words.favoriteMarker else words.plainMarker
-            val name = entry.profile.name.verbatim()
-            val online = plugin.presentation.isOnline(viewer, entry.profile)
-            val detail = if (online) plugin.presentation.online(entry.profile, viewer) else plugin.presentation.lastSeen(entry.profile)
             return LocalizedPlaceholders()
-                .with("marker" to marker, "name" to name, "detail" to detail)
+                .with(
+                    "marker" to if (entry.favorite) words.favoriteMarker else words.plainMarker,
+                    "name"   to entry.profile.name.verbatim(),
+                    "detail" to if (plugin.presentation.isOnline(viewer, entry.profile)) {
+                        plugin.presentation.online(entry.profile, viewer)
+                    } else plugin.presentation.lastSeen(entry.profile),
+                )
                 .fill(message, prefix)
         }
     }
@@ -354,24 +336,18 @@ class FriendCommand(private val plugin: FriendsRuntime) {
         private val request: RequestEntry,
         private val plugin: FriendsRuntime,
     ) : Placeholderable {
-        override fun setPlaceholders(message: String, prefix: String): String {
-            val name = request.profile.name.verbatim()
-            val date = plugin.presentation.date(request.date)
-            return LocalizedPlaceholders()
-                .with("name" to name, "date" to date)
-                .fill(message, prefix)
-        }
+        override fun setPlaceholders(message: String, prefix: String): String = LocalizedPlaceholders()
+            .with("name" to request.profile.name.verbatim(), "date" to plugin.presentation.date(request.date))
+            .fill(message, prefix)
     }
 
     private fun paged(label: String, action: suspend (Player, Int, String) -> Unit): LiteralArgumentBuilder<CommandSourceStack> =
-        Commands.literal(label)
+        literal(label)
             .requires { it.sender.hasPermission(Permissions.FRIEND) }
-            .executes { ctx -> val root = invokedLabel(ctx); run(ctx) { player -> action(player, 1, root) } }
-            .then(Commands.argument("page", IntegerArgumentType.integer(1)).executes { ctx ->
-                val page = IntegerArgumentType.getInteger(ctx, "page")
-                val root = invokedLabel(ctx)
-                run(ctx) { player -> action(player, page, root) }
-            })
+            .playerExecutor { action(it, 1, invokedLabel(this)) }
+            .then(argument("page", IntegerArgumentType.integer(1))
+                .playerExecutor { action(it, IntegerArgumentType.getInteger(this, "page"), invokedLabel(this)) }
+            )
 
     /** `/friend <label> <player>`; the suggestions are the online players (vanish-filtered), the player's friends, or those who asked them. */
     private fun withPlayer(
@@ -380,14 +356,10 @@ class FriendCommand(private val plugin: FriendsRuntime) {
         friends: Boolean = false,
         requests: Boolean = false,
         action: suspend (Player, String) -> Unit,
-    ): LiteralArgumentBuilder<CommandSourceStack> = Commands.literal(label)
+    ): LiteralArgumentBuilder<CommandSourceStack> = literal(label)
         .requires { it.sender.hasPermission(Permissions.FRIEND) }
-        .then(
-            playerArgument(online = online, friends = friends, requests = requests)
-                .executes { ctx ->
-                    val name = StringArgumentType.getString(ctx, "player")
-                    run(ctx) { player -> action(player, name) }
-                },
+        .then(playerArgument(online = online, friends = friends, requests = requests)
+            .playerExecutor { action(it, StringArgumentType.getString(this, "player")) }
         )
 
     private fun playerArgument(
@@ -395,7 +367,7 @@ class FriendCommand(private val plugin: FriendsRuntime) {
         friends: Boolean = false,
         requests: Boolean = false,
     ): RequiredArgumentBuilder<CommandSourceStack, String> =
-        RequiredArgumentBuilder.argument<CommandSourceStack, String>("player", StringArgumentType.word())
+        argument("player", StringArgumentType.word())
             .suggests { ctx, builder ->
                 val sender = ctx.source.sender
                 val player = sender as? Player
@@ -426,18 +398,18 @@ class FriendCommand(private val plugin: FriendsRuntime) {
         return sender
     }
 
-    /** Runs [block] for the sender in the plugin's scope, once [guard] lets them. */
-    private fun run(ctx: CommandContext<CommandSourceStack>, block: suspend (Player) -> Unit): Int {
-        val sender = guard(ctx) ?: return CommandResult.PASS()
+    /** Runs [block] for [player] on the IO dispatcher. */
+    private fun launchFor(player: Player, block: suspend () -> Unit) {
         plugin.scope.launch(Dispatchers.IO) {
             try {
-                block(sender)
+                block()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                plugin.log.fail("Failed to run /friend for ${sender.name}", e)
-                sender fail cmdMsg.unexpectedError
+                plugin.log.fail("Failed to run /friend for ${player.name}", e)
+                player fail cmdMsg.unexpectedError
             }
         }
-        return CommandResult.PASS()
     }
 
     companion object {

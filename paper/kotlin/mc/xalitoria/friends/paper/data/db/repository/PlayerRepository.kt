@@ -43,8 +43,8 @@ object PlayerRepository {
 
     /** A player by UUID or by name in any case. */
     suspend fun find(uuidOrName: String): Profile? {
-        val uuid = uuidOrName.toUuidOrNull()
-        return if (uuid != null) get(uuid) else dbTransaction {
+        uuidOrName.toUuidOrNull()?.let { return get(it) }
+        return dbTransaction {
             PlayerTable.selectAll().where { PlayerTable.nameLower eq uuidOrName.lowercase() }.firstOrNull()?.toProfile()
         }
     }
@@ -123,13 +123,13 @@ object PlayerRepository {
         dbTransaction {
             PlayerTable.update({ PlayerTable.uuid eq uuid.toKotlinUuid() }) {
                 when (key) {
-                    SettingKey.INVITES -> it[invites] = settings.invites
-                    SettingKey.NOTIFICATIONS -> it[notifications] = settings.notifications
-                    SettingKey.MESSAGES -> it[messages] = settings.messages.id.toByte()
-                    SettingKey.LAST_SEEN -> it[showLastSeen] = settings.showLastSeen
-                    SettingKey.JUMP -> it[jump] = settings.jump
-                    SettingKey.SERVER -> it[showServer] = settings.showServer
-                    SettingKey.ALERT -> it[alert] = settings.alert
+                    INVITES       -> it[invites] = settings.invites
+                    NOTIFICATIONS -> it[notifications] = settings.notifications
+                    MESSAGES      -> it[messages] = settings.messages.id.toByte()
+                    LAST_SEEN     -> it[showLastSeen] = settings.showLastSeen
+                    JUMP          -> it[jump] = settings.jump
+                    SERVER        -> it[showServer] = settings.showServer
+                    ALERT         -> it[alert] = settings.alert
                 }
             }
         }
@@ -137,17 +137,17 @@ object PlayerRepository {
 
     /** Stores a boolean toggle setting ([key] must not be [SettingKey.MESSAGES]). */
     suspend fun setBooleanSetting(uuid: UUID, key: SettingKey, enabled: Boolean) {
-        require(key != SettingKey.MESSAGES) { "Use setMessagePrivacy for SettingKey.MESSAGES" }
+        require(key != MESSAGES) { "Use setMessagePrivacy for SettingKey.MESSAGES" }
         dbTransaction {
             PlayerTable.update({ PlayerTable.uuid eq uuid.toKotlinUuid() }) {
                 when (key) {
-                    SettingKey.INVITES -> it[invites] = enabled
-                    SettingKey.NOTIFICATIONS -> it[notifications] = enabled
-                    SettingKey.LAST_SEEN -> it[showLastSeen] = enabled
-                    SettingKey.JUMP -> it[jump] = enabled
-                    SettingKey.SERVER -> it[showServer] = enabled
-                    SettingKey.ALERT -> it[alert] = enabled
-                    SettingKey.MESSAGES -> error("Unreachable")
+                    INVITES       -> it[invites] = enabled
+                    NOTIFICATIONS -> it[notifications] = enabled
+                    LAST_SEEN     -> it[showLastSeen] = enabled
+                    JUMP          -> it[jump] = enabled
+                    SERVER        -> it[showServer] = enabled
+                    ALERT         -> it[alert] = enabled
+                    MESSAGES      -> error("Unreachable")
                 }
             }
         }

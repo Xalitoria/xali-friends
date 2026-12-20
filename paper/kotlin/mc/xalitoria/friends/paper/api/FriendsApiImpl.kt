@@ -1,6 +1,5 @@
 package mc.xalitoria.friends.paper.api
 
-import com.xalitoria.friends.model.SettingKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
@@ -32,10 +31,7 @@ class FriendsApiImpl(private val plugin: FriendsRuntime) : XaliFriendsApi {
         plugin.cache.get(player)?.friendIds?.let { Collections.unmodifiableSet(HashSet(it)) } ?: emptySet()
 
     override fun getFriends(player: UUID): CompletableFuture<Set<UUID>> =
-        async {
-            val entries = FriendRepository.friends(player)
-            Collections.unmodifiableSet(entries.mapTo(HashSet()) { it.profile.uuid })
-        }
+        async { Collections.unmodifiableSet(FriendRepository.friends(player).mapTo(HashSet()) { it.profile.uuid }) }
 
     override fun getRequestsCached(player: UUID): Set<UUID> =
         plugin.cache.get(player)?.requests?.mapTo(HashSet()) { it.profile.uuid }?.let(Collections::unmodifiableSet) ?: emptySet()
@@ -49,7 +45,7 @@ class FriendsApiImpl(private val plugin: FriendsRuntime) : XaliFriendsApi {
     override fun canMessage(sender: UUID?, receiver: UUID): Boolean {
         val snapshot = plugin.cache.get(receiver)
         val online = plugin.bukkitServer.getPlayer(receiver)
-        val privacy = if (snapshot != null && online != null && !plugin.service.canToggle(online, SettingKey.MESSAGES)) {
+        val privacy = if (snapshot != null && online != null && !plugin.service.canToggle(online, MESSAGES)) {
             plugin.config.data.defaults.privateMessages
         } else {
             snapshot?.settings?.messages
@@ -58,10 +54,8 @@ class FriendsApiImpl(private val plugin: FriendsRuntime) : XaliFriendsApi {
     }
 
     override fun isVisibleOnline(viewer: Player?, target: UUID): Boolean {
-        val local = plugin.bukkitServer.getPlayer(target)
-        if (local != null) return plugin.vanish.canSee(viewer, local)
-        val link = plugin.link
-        if (link != null) return link.isOnline(target, viewer)
+        plugin.bukkitServer.getPlayer(target)?.let { return plugin.vanish.canSee(viewer, it) }
+        plugin.link?.let { return it.isOnline(target, viewer) }
         val profile = plugin.cache.peek(target)?.profile ?: return false
         return plugin.presentation.isOnline(viewer, profile)
     }
@@ -72,14 +66,13 @@ class FriendsApiImpl(private val plugin: FriendsRuntime) : XaliFriendsApi {
             future.completeExceptionally(CancellationException("XaliFriends is disabled"))
             return future
         }
-        val job = plugin.scope.launch(Dispatchers.IO) {
+        plugin.scope.launch(Dispatchers.IO) {
             try {
                 future.complete(block())
             } catch (t: Throwable) {
                 future.completeExceptionally(t)
             }
-        }
-        job.invokeOnCompletion { cause -> if (cause != null) future.completeExceptionally(cause) }
+        }.invokeOnCompletion { cause -> if (cause != null) future.completeExceptionally(cause) }
         return future
     }
 

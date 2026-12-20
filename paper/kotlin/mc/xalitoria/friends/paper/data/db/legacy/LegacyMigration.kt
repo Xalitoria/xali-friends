@@ -64,7 +64,8 @@ class LegacyMigration(
         if (!acquire()) return null
         return try {
             copy().also { report ->
-                dropOriginal()
+                // Drop tables that point at `player` first, one at a time, since foreign keys aren't declared on these classes.
+                for (table in listOf(legacy.friend, legacy.request, legacy.player)) transaction(source) { SchemaUtils.drop(table) }
                 transaction(target) {
                     MetaTable.update({ MetaTable.key eq KEY }) { it[value] = "done:${System.currentTimeMillis()}" }
                     MetaTable.insertIgnore { it[key] = "migration_report"; it[value] = report.toString() }
@@ -73,7 +74,7 @@ class LegacyMigration(
             }
         } catch (e: Throwable) {
             // So that the next start tries again, rather than waiting out a lock nobody holds.
-            runCatching { transaction(target) { MetaTable.deleteWhere { (MetaTable.key eq KEY) and (MetaTable.value like "running:%") } } }
+            try { transaction(target) { MetaTable.deleteWhere { (MetaTable.key eq KEY) and (MetaTable.value like "running:%") } } } catch (_: Throwable) {}
             throw e
         }
     }
@@ -156,8 +157,7 @@ class LegacyMigration(
             val fav = row[legacy.friend.favorite] ?: false
             val since = row[legacy.friend.since]?.let(::millis) ?: fallback
             val pair = Pairing.order(owner, friend)
-            val key = pair.low to pair.high
-            val entry = merged.getOrPut(key) { MergedFriend(pair.low, pair.high, since = since) }
+            val entry = merged.getOrPut(pair.low to pair.high) { MergedFriend(pair.low, pair.high, since = since) }
             if (pair.firstIsLow) entry.favoriteLow = entry.favoriteLow || fav
             else entry.favoriteHigh = entry.favoriteHigh || fav
             if (since < entry.since) entry.since = since
@@ -194,12 +194,6 @@ class LegacyMigration(
             }
         }
         return Report(rows.size, friendships, carried.size, skipped)
-    }
-
-    /** Removes the original's tables, the ones that point at `player` first. */
-    private fun dropOriginal() {
-        // One at a time, because SchemaUtils.drop picks its own order and the original's foreign keys aren't declared on these classes.
-        for (table in listOf(legacy.friend, legacy.request, legacy.player)) transaction(source) { SchemaUtils.drop(table) }
     }
 
     private fun millis(date: LocalDateTime): Long = date.atZone(zone).toInstant().toEpochMilli()

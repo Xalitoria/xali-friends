@@ -1,6 +1,5 @@
 package mc.xalitoria.friends.paper.external
 
-import com.xalitoria.friends.model.SettingKey
 import mc.xalitoria.friends.paper.XaliFriends
 import mc.xalitoria.friends.paper.service.MessageRule
 import net.xalitoria.chat.NetworkPlayers
@@ -16,7 +15,7 @@ class ChatHook(private val plugin: XaliFriends) {
     private val gate = PrivateMessageGate { sender, receiver ->
         val snapshot = plugin.cache.get(receiver.uniqueId)
         val privacy = snapshot?.let { snap ->
-            if (plugin.service.canToggle(receiver, SettingKey.MESSAGES)) snap.settings.messages
+            if (plugin.service.canToggle(receiver, MESSAGES)) snap.settings.messages
             else plugin.config.data.defaults.privateMessages
         }
         MessageRule.allows(snapshot, sender, privacy)

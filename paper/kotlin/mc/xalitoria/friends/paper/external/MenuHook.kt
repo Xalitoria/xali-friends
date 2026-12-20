@@ -2,7 +2,7 @@ package mc.xalitoria.friends.paper.external
 
 import com.xalitoria.friends.model.SettingKey
 import mc.xalitoria.friends.paper.XaliFriends
-import mc.xalitoria.friends.paper.data.config.MainConfig
+import mc.xalitoria.friends.paper.data.config.MainConfig.Gui.Style
 import net.xalitoria.menu.ActivatorFilter
 import net.xalitoria.menu.ActivatorSource
 import net.xalitoria.menu.ActivatorType
@@ -27,28 +27,26 @@ class MenuHook(private val plugin: XaliFriends) {
 
         // Tab-completion providers usable in custom XaliMenu menu commands via `@xalifriends:*`.
         api.registerCompleter(plugin, "xalifriends:friends", Completer { sender ->
-            val player = sender as? Player ?: return@Completer emptyList()
+            val player = sender as? Player ?: return@Completer []
             plugin.cache.get(player.uniqueId)?.friends?.map { it.profile.name }.orEmpty()
         })
         api.registerCompleter(plugin, "xalifriends:requests", Completer { sender ->
-            val player = sender as? Player ?: return@Completer emptyList()
+            val player = sender as? Player ?: return@Completer []
             val names = plugin.cache.get(player.uniqueId)?.requests?.map { it.profile.name }.orEmpty()
-            if (names.isEmpty()) emptyList() else listOf("all") + names
+            if (names.isEmpty()) [] else listOf("all") + names
         })
         api.registerCompleter(plugin, "xalifriends:settings", Completer { SettingKey.canonicalNames() })
 
         // Activator allowing custom menus to auto-open on incoming friend requests (`open-with = [{ type = "xalifriends:request" }]`).
         requestActivator = api.registerActivator(plugin, "xalifriends:request", ActivatorType { settings ->
             val fromFilter = settings.string("from")?.trim()?.takeIf { it.isNotEmpty() }
-            ActivatorFilter { values ->
-                fromFilter == null || values["from"].equals(fromFilter, ignoreCase = true)
-            }
+            ActivatorFilter { values -> fromFilter == null || values["from"].equals(fromFilter, ignoreCase = true) }
         })
     }
 
     /** Fires the `xalifriends:request` menu activator for [recipient] when they receive a request from [fromName]. */
     fun fireRequestActivator(recipient: Player, fromName: String, fromUuid: UUID? = null) {
-        val values = buildMap {
+        requestActivator.fire(recipient, buildMap {
             put("from", fromName)
             put("sender", fromName)
             if (fromUuid != null) {
@@ -56,8 +54,7 @@ class MenuHook(private val plugin: XaliFriends) {
                 put("from_uuid", id)
                 put("sender_uuid", id)
             }
-        }
-        requestActivator.fire(recipient, values)
+        })
     }
 
     /** The folder this plugin keeps its menus in, which XaliMenu reads as the namespace `xalifriends`. */
@@ -88,7 +85,7 @@ class MenuHook(private val plugin: XaliFriends) {
      * Puts the shipped menu [name] of [style], or every one, back into [menuFolder]; a file it replaces is kept as `<name>.conf.bak`. A reset of
      * every menu also sets aside, the same way, the one the style has no use for. Returns the names that differed and were written or set aside.
      */
-    fun resetMenus(style: MainConfig.Gui.Style = plugin.config.data.menuStyle(), name: String? = null): List<String> {
+    fun resetMenus(style: Style = plugin.config.data.menuStyle(), name: String? = null): List<String> {
         val menus = DefaultMenus.all(style)
         val written = ShippedMenus.write(menuFolder, menus.filterKeys { name == null || it == name }, replace = true)
         if (name != null) return written

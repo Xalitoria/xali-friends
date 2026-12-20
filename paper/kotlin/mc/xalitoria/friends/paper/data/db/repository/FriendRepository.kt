@@ -6,6 +6,7 @@ import mc.xalitoria.friends.paper.data.db.tables.FriendTable
 import mc.xalitoria.friends.paper.data.db.tables.PlayerTable
 import mc.xalitoria.friends.paper.data.db.tables.RequestTable
 import mc.xalitoria.friends.paper.data.model.FriendEntry
+import mc.xalitoria.friends.paper.data.model.Profile
 import mc.xalitoria.friends.paper.data.model.RequestEntry
 import mc.xalitoria.friends.paper.data.model.Snapshot
 import org.jetbrains.exposed.v1.core.JoinType
@@ -16,6 +17,8 @@ import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.or
+import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption
+import org.jetbrains.exposed.v1.core.vendors.SQLiteDialect
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insertIgnore
@@ -55,9 +58,7 @@ object FriendRepository {
 
     /** Deletes expired requests across all targets in one periodic cleanup query. */
     suspend fun purgeExpiredRequests(expiredBefore: Long): Int =
-        dbTransaction {
-            RequestTable.deleteWhere { RequestTable.sentAt less expiredBefore }
-        }
+        dbTransaction { RequestTable.deleteWhere { RequestTable.sentAt less expiredBefore } }
 
     /**
      * Batch-loads snapshots for all [owners] inside one database transaction for periodic cache refresh.
@@ -67,7 +68,7 @@ object FriendRepository {
         if (owners.isEmpty()) return emptyMap()
         return dbTransaction {
             val allIds = owners.map { it.toKotlinUuid() }
-            val profiles = HashMap<UUID, mc.xalitoria.friends.paper.data.model.Profile>(allIds.size * 2)
+            val profiles = HashMap<UUID, Profile>(allIds.size * 2)
             for (chunk in allIds.chunked(IN_CHUNK_SIZE)) {
                 PlayerTable.selectAll()
                     .where { PlayerTable.uuid inList chunk }
@@ -86,16 +87,14 @@ object FriendRepository {
                     .selectAll()
                     .where { FriendTable.low inList chunk }
                     .forEach { row ->
-                        val ownerUuid = row[FriendTable.low].toJavaUuid()
-                        friendsByOwner.getOrPut(ownerUuid) { ArrayList() }
+                        friendsByOwner.getOrPut(row[FriendTable.low].toJavaUuid()) { ArrayList() }
                             .add(FriendEntry(row.toProfile(), row[FriendTable.favoriteLow], Instant.ofEpochMilli(row[FriendTable.since])))
                     }
                 FriendTable.join(PlayerTable, JoinType.INNER, FriendTable.low, PlayerTable.uuid)
                     .selectAll()
                     .where { FriendTable.high inList chunk }
                     .forEach { row ->
-                        val ownerUuid = row[FriendTable.high].toJavaUuid()
-                        friendsByOwner.getOrPut(ownerUuid) { ArrayList() }
+                        friendsByOwner.getOrPut(row[FriendTable.high].toJavaUuid()) { ArrayList() }
                             .add(FriendEntry(row.toProfile(), row[FriendTable.favoriteHigh], Instant.ofEpochMilli(row[FriendTable.since])))
                     }
                 RequestTable.join(PlayerTable, JoinType.INNER, RequestTable.requester, PlayerTable.uuid)
@@ -106,8 +105,7 @@ object FriendRepository {
                     }
                     .orderBy(RequestTable.sentAt, SortOrder.ASC)
                     .forEach { row ->
-                        val targetUuid = row[RequestTable.target].toJavaUuid()
-                        requestsByTarget.getOrPut(targetUuid) { ArrayList() }
+                        requestsByTarget.getOrPut(row[RequestTable.target].toJavaUuid()) { ArrayList() }
                             .add(RequestEntry(row.toProfile(), Instant.ofEpochMilli(row[RequestTable.sentAt])))
                     }
             }
@@ -153,8 +151,7 @@ object FriendRepository {
                 }
                 .limit(1)
                 .any()
-            if (requested) return@dbTransaction AddPrecheck.ALREADY_REQUESTED
-            AddPrecheck.OK
+            if (requested) AddPrecheck.ALREADY_REQUESTED else AddPrecheck.OK
         }
 
     /** O(1) primary-key check for whether [a] and [b] are friends. */
@@ -210,6 +207,59 @@ object FriendRepository {
             }
         }
     }
+
+    /** Outcome of the atomic transactional check in [acceptChecked]. */
+    enum class AcceptResult { ACCEPTED, ALREADY_FRIENDS, NO_REQUEST, LIMIT_REACHED }
+
+    /**
+     * Atomically verifies friendship status, unexpired request existence, and optional [maxFriends] cap for [target]
+     * before accepting [requester]'s request inside one transaction. On [LIMIT_REACHED], the pending request is kept.
+     */
+    suspend fun acceptChecked(
+        target: UUID,
+        requester: UUID,
+        maxFriends: Int?,
+        expiredBefore: Long?,
+    ): AcceptResult =
+        dbTransaction {
+            val targetId = target.toKotlinUuid()
+            val requesterId = requester.toKotlinUuid()
+            if (db.dialect !is SQLiteDialect) {
+                PlayerTable.select(PlayerTable.uuid)
+                    .where { PlayerTable.uuid eq targetId }
+                    .forUpdate(ForUpdateOption.ForUpdate)
+                    .forEach {}
+            }
+            val pair = Pairing.order(target, requester)
+            val lowId = pair.low.toKotlinUuid()
+            val highId = pair.high.toKotlinUuid()
+            val alreadyFriends = FriendTable.select(FriendTable.low)
+                .where { (FriendTable.low eq lowId) and (FriendTable.high eq highId) }
+                .limit(1)
+                .any()
+            if (alreadyFriends) return@dbTransaction AcceptResult.ALREADY_FRIENDS
+            val sentAt = RequestTable.select(RequestTable.sentAt)
+                .where { (RequestTable.target eq targetId) and (RequestTable.requester eq requesterId) }
+                .singleOrNull()
+                ?.get(RequestTable.sentAt)
+                ?: return@dbTransaction AcceptResult.NO_REQUEST
+            if (expiredBefore != null && sentAt < expiredBefore) {
+                deleteRequest(target, requester)
+                return@dbTransaction AcceptResult.NO_REQUEST
+            }
+            if (maxFriends != null) {
+                val asLow = FriendTable.select(FriendTable.low).where { FriendTable.low eq targetId }.count()
+                val asHigh = FriendTable.select(FriendTable.low).where { FriendTable.high eq targetId }.count()
+                if (asLow + asHigh >= maxFriends) return@dbTransaction AcceptResult.LIMIT_REACHED
+            }
+            if (deleteRequest(target, requester) == 0) return@dbTransaction AcceptResult.NO_REQUEST
+            FriendTable.insertIgnore {
+                it[low] = lowId
+                it[high] = highId
+                it[since] = System.currentTimeMillis()
+            }
+            AcceptResult.ACCEPTED
+        }
 
     /** Whether [target] held a request from [requester] to answer, and makes them friends if so. */
     suspend fun accept(target: UUID, requester: UUID): Boolean =
@@ -301,9 +351,7 @@ object FriendRepository {
 
     private fun JdbcTransaction.readRequests(target: UUID, expiredBefore: Long?, prune: Boolean = true): List<RequestEntry> {
         val id = target.toKotlinUuid()
-        if (prune && expiredBefore != null) {
-            RequestTable.deleteWhere { (RequestTable.target eq id) and (RequestTable.sentAt less expiredBefore) }
-        }
+        if (prune && expiredBefore != null) RequestTable.deleteWhere { (RequestTable.target eq id) and (RequestTable.sentAt less expiredBefore) }
         return RequestTable.join(PlayerTable, JoinType.INNER, RequestTable.requester, PlayerTable.uuid)
             .selectAll()
             .where {

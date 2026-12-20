@@ -21,7 +21,7 @@ import kotlin.test.assertTrue
 /**
  * What can be checked about the packs without a game client: that every file reads, that every model, texture, glyph and
  * item they name is there, and that the three packs agree on the glyphs. The pack formats (26.1 is 84.0, 26.2 is 88.0,
- * 26.3 is 97.1) and the vanilla files the packs lean on were compared in the client jars of those versions.
+ * 26.3 is 97.1, 26.4 is 104.0) and the vanilla files the packs lean on were compared in the client jars of those versions.
  */
 private class Source(val prefix: String, val dir: String)
 
@@ -35,7 +35,7 @@ class Packs {
 
     /** Models and textures of the game itself that the packs build on. */
     private val vanillaModels = setOf("item/generated", "item/paper", "item/template_skull", "builtin/entity")
-    private val vanillaTexturePrefixes = listOf("block/", "item/", "entity/")
+    private val vanillaTexturePrefixes: List<String> = ["block/", "item/", "entity/"]
 
     private fun json(file: File): JsonElement = Json.parseToJsonElement(file.readText())
 
@@ -52,25 +52,25 @@ class Packs {
     private fun YamlMap.list(key: String): List<String> = (get<YamlNode>(key) as? YamlList)?.items?.map { (it as YamlScalar).content }.orEmpty()
 
     @Test
-    fun everyJsonFileReads() {
+    fun `every JSON file reads`() {
         val files = jsonFiles(vanilla) + jsonFiles(nexo) + jsonFiles(itemsAdder)
         assertTrue(files.size > 100)
         files.forEach { json(it) }
     }
 
     @Test
-    fun theFormatRangeCoversEveryPack26Version() {
+    fun `the format range covers every pack 26 version`() {
         val pack = json(File(vanilla, "pack.mcmeta")).jsonObject.getValue("pack").jsonObject
-        // 26.1 and its patches are 84.0, 26.2 is 88.0 and 26.3 is 97.1. A bare number as max_format stands for all its minors.
+        // 26.1 and its patches are 84.0, 26.2 is 88.0, 26.3 is 97.1, and 26.4/26.4.1 are 104.0. A bare number as max_format stands for all its minors.
         assertEquals(84, pack.getValue("min_format").jsonPrimitive.int)
-        assertEquals(97, pack.getValue("max_format").jsonPrimitive.int)
+        assertEquals(104, pack.getValue("max_format").jsonPrimitive.int)
         // Both are deprecated from format 65 on and refused beside min_format and max_format.
         assertTrue("pack_format" !in pack && "supported_formats" !in pack)
         assertTrue(pack.getValue("description").jsonPrimitive.content.isNotBlank())
     }
 
     @Test
-    fun nothingLegacyIsLeft() {
+    fun `nothing legacy is left`() {
         // Item models lost their `overrides` in 1.21.4; the items/ definitions are what picks a model now.
         jsonFiles(File(vanilla, "assets")).forEach { assertTrue("overrides" !in it.readText(), "${it.relativeTo(root)} has overrides") }
         assertTrue(!File(vanilla, "assets/minecraft/models").exists(), "vanilla custom models live under assets/xalifriends/models")
@@ -80,9 +80,7 @@ class Packs {
             File(vanilla, "assets/xalifriends/textures/required"),
             File(nexo, "pack/external_packs/xalifriends/assets/xalifriends/textures/required"),
             File(itemsAdder, "contents/xalifriends/textures/required"),
-        )) {
-            assertTrue(!dir.exists(), "legacy required/ texture folder should not exist: ${dir.relativeTo(root)}")
-        }
+        )) assertTrue(!dir.exists(), "legacy required/ texture folder should not exist: ${dir.relativeTo(root)}")
     }
 
     // ---- vanilla
@@ -100,11 +98,11 @@ class Packs {
             if ((key == "model" || key == "base") && value is JsonPrimitive) listOf(value.content) else modelsOf(value)
         }
         is JsonArray -> element.flatMap(::modelsOf)
-        else -> emptyList()
+        else -> []
     }
 
     @Test
-    fun itemDefinitionsPickModelsThatExist() {
+    fun `item definitions pick models that exist`() {
         val minecraftDefs = File(vanilla, "assets/minecraft/items").listFiles { f -> f.extension == "json" }.orEmpty()
         assertEquals(setOf("paper.json", "player_head.json"), minecraftDefs.map { it.name }.toSet())
         for (file in minecraftDefs) {
@@ -130,9 +128,7 @@ class Packs {
         )
         for (file in xaliDefs) {
             val root = json(file).jsonObject
-            if (file.name in oversizedNames) {
-                assertTrue(root["oversized_in_gui"]?.jsonPrimitive?.boolean == true, "${file.name} should set oversized_in_gui: true")
-            }
+            if (file.name in oversizedNames) assertTrue(root["oversized_in_gui"]?.jsonPrimitive?.boolean == true, "${file.name} should set oversized_in_gui: true")
             val model = root.getValue("model").jsonObject
             for (id in modelsOf(model).filter { it != "minecraft:player_head" }) {
                 assertEquals("xalifriends", id.substringBefore(':'), "${file.name}: model $id should use xalifriends namespace")
@@ -142,7 +138,7 @@ class Packs {
     }
 
     @Test
-    fun modelsHaveTheirTexturesInAnAtlas() {
+    fun `models have their textures in an atlas`() {
         val atlas = json(File(vanilla, "assets/minecraft/atlases/items.json")).jsonObject.getValue("sources").jsonArray.map { it.jsonObject }
         val directories = atlas.filter { it.getValue("type").jsonPrimitive.content == "minecraft:directory" }
             .map { Source(it.getValue("prefix").jsonPrimitive.content, it.getValue("source").jsonPrimitive.content) }
@@ -187,7 +183,7 @@ class Packs {
         }
 
     @Test
-    fun glyphsPointAtTextures() {
+    fun `glyphs point at textures`() {
         val glyphs = uiGlyphs()
         assertEquals(7, glyphs.size)
         val space = json(File(vanilla, "assets/minecraft/font/default.json")).jsonObject.getValue("providers").jsonArray
@@ -205,10 +201,8 @@ class Packs {
     }
 
     @Test
-    fun languageFilesAreFlat() {
-        for (file in File(vanilla, "assets/minecraft/lang").listFiles().orEmpty()) {
-            assertTrue(json(file).jsonObject.values.all { it is JsonPrimitive }, file.name)
-        }
+    fun `language files are flat`() {
+        for (file in File(vanilla, "assets/minecraft/lang").listFiles().orEmpty()) assertTrue(json(file).jsonObject.values.all { it is JsonPrimitive }, file.name)
     }
 
     // ---- nexo
@@ -222,16 +216,14 @@ class Packs {
     }
 
     @Test
-    fun nexoItemsHaveTheirFiles() {
+    fun `Nexo items have their files`() {
         assertTrue(!File(nexo, "pack/assets").exists(), "Nexo pack assets live under pack/external_packs/xalifriends, not pack/assets")
         assertTrue(!File(nexo, "pack/external_packs/friends").exists(), "Nexo external pack should be named xalifriends, not friends")
         assertTrue(!File(nexoPack, "assets/minecraft").exists(), "Nexo pack uses item_model definitions under assets/xalifriends, with no assets/minecraft overrides")
         val items = yaml(File(nexo, "items/xalifriends.yml"))
         assertEquals(23, items.entries.size)
         val itemKeys = items.entries.keys.map { it.content }.toSet()
-        for (required in listOf("friend_toggle_gray", "friend_add", "friend_back", "friend_change_status")) {
-            assertTrue(required in itemKeys, "Nexo pack should define $required")
-        }
+        for (required in listOf("friend_toggle_gray", "friend_add", "friend_back", "friend_change_status")) assertTrue(required in itemKeys, "Nexo pack should define $required")
         val wideButtons = setOf(
             "friend_accept",
             "friend_add",
@@ -256,9 +248,7 @@ class Packs {
             assertTrue(pack.text("texture") != null || pack.text("model") != null, "${key.content} names a texture or a model")
             val components = value.map("Components") ?: error("${key.content} has no Components")
             assertEquals("nexo:${key.content}", components.text("item_model"), "${key.content} should set Components.item_model")
-            if (key.content in wideButtons) {
-                assertEquals("true", pack.text("oversized_in_gui"), "${key.content} should set Pack.oversized_in_gui: true")
-            }
+            if (key.content in wideButtons) assertEquals("true", pack.text("oversized_in_gui"), "${key.content} should set Pack.oversized_in_gui: true")
         }
         val headItems = File(nexoPack, "assets/xalifriends/items").listFiles { f -> f.extension == "json" }.orEmpty()
         assertEquals(setOf("little_head.json", "big_head.json"), headItems.map { it.name }.toSet())
@@ -272,7 +262,7 @@ class Packs {
     }
 
     @Test
-    fun nexoModelsHaveTheirTextures() {
+    fun `Nexo models have their textures`() {
         val models = jsonFiles(File(nexoPack, "assets/xalifriends/models"))
         assertTrue(models.isNotEmpty())
         for (file in models) {
@@ -287,7 +277,7 @@ class Packs {
     }
 
     @Test
-    fun nexoGlyphsAreTheVanillaOnes() {
+    fun `Nexo glyphs are the vanilla ones`() {
         val ours = yaml(File(nexo, "glyphs/xalifriends.yml")).entries.values.map {
             val glyph = it as YamlMap
             Glyph(glyph.text("char")!!, glyph.text("texture")!!, glyph.text("ascent")!!.toInt(), glyph.text("height")!!.toInt())
@@ -305,7 +295,7 @@ class Packs {
     }
 
     @Test
-    fun nexoHeadsHaveAnOverlayForTheClientsThatCallThemHead() {
+    fun `Nexo heads have an overlay for the clients that call them head`() {
         // Nexo's pack covers clients down to 1.21.4 (format 46) when ViaBackwards is installed. Those up to format 62 (1.21.5)
         // know the player head as `head` with kind `player`; `player_head` is from format 63 (1.21.6).
         val entry = json(File(nexoPack, "pack.mcmeta")).jsonObject.getValue("overlays").jsonObject.getValue("entries").jsonArray.single().jsonObject
@@ -331,7 +321,7 @@ class Packs {
     // ---- itemsadder
 
     @Test
-    fun itemsAdderItemsAndGlyphsHaveTheirFiles() {
+    fun `ItemsAdder items and glyphs have their files`() {
         val config = yaml(File(itemsAdder, "contents/xalifriends/configs/xalifriends.yml"))
         assertEquals("xalifriends", config.map("info")?.text("namespace"), "ItemsAdder namespace should be xalifriends")
         val textures = File(itemsAdder, "contents/xalifriends/textures")
@@ -350,7 +340,7 @@ class Packs {
     }
 
     @Test
-    fun itemsAdderModelsHaveTheirTextures() {
+    fun `ItemsAdder models have their textures`() {
         for (file in jsonFiles(File(itemsAdder, "contents/xalifriends/models"))) {
             for (texture in json(file).jsonObject["textures"]?.jsonObject.orEmpty().values) {
                 val value = texture.jsonPrimitive.content
@@ -362,7 +352,7 @@ class Packs {
     }
 
     @Test
-    fun allThreePacksShareTheExactSameTextures() {
+    fun `all three packs share the exact same textures`() {
         fun pngs(dir: File) = dir.walkTopDown().filter { it.isFile && it.extension == "png" }
             .associate { it.relativeTo(dir).path.replace('\\', '/') to it.readBytes().contentHashCode() }
 

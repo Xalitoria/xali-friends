@@ -1,7 +1,8 @@
 package mc.xalitoria.friends.paper.external
 
-import com.xalitoria.util.message.verbatim
 import com.xalitoria.friends.model.SettingKey
+import com.xalitoria.friends.model.Settings
+import com.xalitoria.util.strings.verbatim
 import mc.xalitoria.friends.paper.XaliFriends
 import mc.xalitoria.friends.paper.data.model.FriendEntry
 import mc.xalitoria.friends.paper.data.model.Profile
@@ -38,7 +39,7 @@ import org.bukkit.entity.Player
  */
 class FriendsExpansion(private val plugin: XaliFriends) : PlaceholderExpansion() {
     override fun getIdentifier() = "xfriends"
-    override fun getAuthor() = "audizian"
+    override fun getAuthor() = "Xalitoria"
     override fun getVersion() = plugin.pluginMeta.version
     override fun persist() = true
 
@@ -66,7 +67,7 @@ class FriendsExpansion(private val plugin: XaliFriends) : PlaceholderExpansion()
                     view.setting(effectiveSettings(viewer, snapshot.settings, settingKey), settingKey)
                 }
             // The rest is about the menu a player has open, and a player who is not online here has none.
-            isMenu(key) -> if (viewer == null) "" else menu(viewer, snapshot, key)
+            MENU_KEYS.any { key.startsWith(it) } -> if (viewer == null) "" else menu(viewer, snapshot, key)
             else -> null
         }
     }
@@ -75,11 +76,7 @@ class FriendsExpansion(private val plugin: XaliFriends) : PlaceholderExpansion()
      * Effective settings for [key]: if [viewer] is online and lacks permission to change [key], returns `config.yml`'s
      * default immediately and schedules a background DB reset when the stored value differs.
      */
-    private fun effectiveSettings(
-        viewer: Player?,
-        stored: com.xalitoria.friends.model.Settings,
-        key: SettingKey,
-    ): com.xalitoria.friends.model.Settings {
+    private fun effectiveSettings(viewer: Player?, stored: Settings, key: SettingKey): Settings {
         if (viewer == null || plugin.service.canToggle(viewer, key)) return stored
         val defaults = plugin.config.data.defaults.settings()
         if (stored.stateOf(key) != defaults.stateOf(key)) plugin.service.scheduleLockedSync(viewer)
@@ -92,16 +89,14 @@ class FriendsExpansion(private val plugin: XaliFriends) : PlaceholderExpansion()
      */
     private fun status(profile: Profile): String = profile.status?.verbatim() ?: plugin.messages.words.noStatus
 
-    private fun isMenu(key: String): Boolean = MENU_KEYS.any { key.startsWith(it) }
-
     private fun menu(viewer: Player, snapshot: Snapshot, key: String): String? {
         val listings = plugin.listings
         val state = plugin.cache.state(viewer.uniqueId)
         return when {
-            key == "page_friends" -> listings.pageBounds(snapshot, Listings.Kind.FRIENDS, state.friendsPage + 1).first.toString()
-            key == "pages_friends" -> listings.pageBounds(snapshot, Listings.Kind.FRIENDS, state.friendsPage + 1).second.toString()
-            key == "page_requests" -> listings.pageBounds(snapshot, Listings.Kind.REQUESTS, state.requestsPage + 1).first.toString()
-            key == "pages_requests" -> listings.pageBounds(snapshot, Listings.Kind.REQUESTS, state.requestsPage + 1).second.toString()
+            key == "page_friends" -> listings.pageBounds(snapshot, FRIENDS, state.friendsPage + 1).first.toString()
+            key == "pages_friends" -> listings.pageBounds(snapshot, FRIENDS, state.friendsPage + 1).second.toString()
+            key == "page_requests" -> listings.pageBounds(snapshot, REQUESTS, state.requestsPage + 1).first.toString()
+            key == "pages_requests" -> listings.pageBounds(snapshot, REQUESTS, state.requestsPage + 1).second.toString()
             key.startsWith("has_") -> hasPage(key.removePrefix("has_"), viewer, snapshot)
             key.startsWith("friend_") -> place(key.removePrefix("friend_"))?.let {
                 friendField(viewer, listings.friendAt(viewer, it.index), it.field)
@@ -120,17 +115,13 @@ class FriendsExpansion(private val plugin: XaliFriends) : PlaceholderExpansion()
         val state = plugin.cache.state(viewer.uniqueId)
         val move = rest.substringBefore('_')
         val kind = Listings.Kind.of(rest.substringAfter('_', "")) ?: return null
-        val page = (if (kind == Listings.Kind.FRIENDS) state.friendsPage else state.requestsPage) + 1
+        val page = (if (kind == FRIENDS) state.friendsPage else state.requestsPage) + 1
         val [currentPage, totalPages] = listings.pageBounds(snapshot, kind, page)
         return when (move) {
             "next" -> (currentPage < totalPages).toString()
             "previous" -> (currentPage > 1).toString()
             else -> null
         }
-    }
-
-    private companion object {
-        val MENU_KEYS: List<String> = ["page_", "pages_", "has_", "friend_", "request_", "selected_"]
     }
 
     private class Place(val index: Int, val field: String)
@@ -146,7 +137,7 @@ class FriendsExpansion(private val plugin: XaliFriends) : PlaceholderExpansion()
         val words = plugin.messages.words
         if (field == "present") return (entry != null).toString()
         if (entry == null) return ""
-        val friend: Profile = entry.profile
+        val friend = entry.profile
         return when (field) {
             "name" -> friend.name
             "uuid" -> friend.uuid.toString()
@@ -174,5 +165,9 @@ class FriendsExpansion(private val plugin: XaliFriends) : PlaceholderExpansion()
             "date" -> plugin.presentation.date(entry.date)
             else -> null
         }
+    }
+
+    private companion object {
+        val MENU_KEYS: List<String> = ["page_", "pages_", "has_", "friend_", "request_", "selected_"]
     }
 }

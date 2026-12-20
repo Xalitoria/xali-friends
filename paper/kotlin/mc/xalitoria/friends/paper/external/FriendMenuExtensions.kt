@@ -1,16 +1,19 @@
 package mc.xalitoria.friends.paper.external
 
 import com.xalitoria.friends.model.SettingKey
-import com.xalitoria.util.bukkit.seesVanished
+import com.xalitoria.util.paper.seesVanished
 import com.xalitoria.util.message.PLAIN
 import com.xalitoria.util.message.toComponent
 import mc.xalitoria.friends.paper.XaliFriends
+import mc.xalitoria.friends.paper.data.constants.Permissions
+import mc.xalitoria.friends.paper.data.model.FriendEntry
 import net.xalitoria.menu.Catalog
 import net.xalitoria.menu.CatalogType
 import net.xalitoria.menu.Condition
 import net.xalitoria.menu.ConditionType
 import net.xalitoria.menu.MenuContext
 import net.xalitoria.menu.XaliMenuApi
+import java.util.UUID
 
 /** Filter options for the `xalifriends:friends` catalog. */
 enum class FriendFilter(val key: String) {
@@ -106,11 +109,11 @@ class FriendMenuExtensions(private val plugin: XaliFriends, private val api: Xal
             val snapshot = plugin.cache.get(viewer.uniqueId) ?: return []
             val view = plugin.presentation
             val link = plugin.link
-            val canJumpGlobally = link != null && plugin.config.data.proxy.jump && viewer.hasPermission(mc.xalitoria.friends.paper.data.constants.Permissions.JUMP)
+            val canJumpGlobally = link != null && plugin.config.data.proxy.jump && viewer.hasPermission(Permissions.JUMP)
             val viewerId = viewer.uniqueId
-            val canBypassVanish = viewer.hasPermission(mc.xalitoria.friends.paper.data.constants.Permissions.VANISH_BYPASS)
+            val canBypassVanish = viewer.hasPermission(Permissions.VANISH_BYPASS)
             val viewerSeesVanished = viewer.seesVanished()
-            val viewerServer = if (canJumpGlobally) link?.serverOf(viewerId, viewerId, canBypassVanish, viewerSeesVanished) else null
+            val viewerServer = if (canJumpGlobally) link.serverOf(viewerId, viewerId, canBypassVanish, viewerSeesVanished) else null
             val plainOnline = FriendMenuKinds.plain(view.onlineWord(true))
             val plainOffline = FriendMenuKinds.plain(view.onlineWord(false))
             val plainNoStatus = FriendMenuKinds.plain(plugin.messages.words.noStatus)
@@ -119,25 +122,24 @@ class FriendMenuExtensions(private val plugin: XaliFriends, private val api: Xal
 
             // Resolve online + server once per friend, then sort and build catalog entries.
             val friends = snapshot.friends
-            val onlineByUuid = HashMap<java.util.UUID, Boolean>(friends.size * 2)
-            val rawServerByUuid = HashMap<java.util.UUID, String?>(friends.size * 2)
+            val onlineByUuid = HashMap<UUID, Boolean>(friends.size * 2)
+            val rawServerByUuid = HashMap<UUID, String?>(friends.size * 2)
             val chat = plugin.chat
             for (entry in friends) {
                 val friend = entry.profile
                 val local = plugin.bukkitServer.getPlayer(friend.uuid)
                 val rawServer = if (link != null) link.serverOf(friend.uuid, viewerId, canBypassVanish, viewerSeesVanished) else null
-                val isOnline = when {
+                onlineByUuid[friend.uuid] = when {
                     local != null -> plugin.vanish.canSee(viewer, local)
                     link != null -> rawServer != null
                     chat != null -> chat.isOnline(friend.name, viewer)
                     else -> false
                 }
-                onlineByUuid[friend.uuid] = isOnline
                 rawServerByUuid[friend.uuid] = rawServer
             }
 
             val sorted = friends.sortedWith(
-                compareByDescending<mc.xalitoria.friends.paper.data.model.FriendEntry> { it.favorite }
+                compareByDescending<FriendEntry> { it.favorite }
                     .thenByDescending { onlineByUuid[it.profile.uuid] == true }
                     .thenBy(String.CASE_INSENSITIVE_ORDER) { it.profile.name },
             )
@@ -147,10 +149,10 @@ class FriendMenuExtensions(private val plugin: XaliFriends, private val api: Xal
                 val friend = entry.profile
                 val online = onlineByUuid[friend.uuid] == true
                 val matches = when (filter) {
-                    FriendFilter.ALL -> true
-                    FriendFilter.ONLINE -> online
-                    FriendFilter.OFFLINE -> !online
-                    FriendFilter.FAVORITES -> entry.favorite
+                    ALL       -> true
+                    ONLINE    -> online
+                    OFFLINE   -> !online
+                    FAVORITES -> entry.favorite
                 }
                 if (!matches) continue
                 val rawServer = rawServerByUuid[friend.uuid]
@@ -160,24 +162,20 @@ class FriendMenuExtensions(private val plugin: XaliFriends, private val api: Xal
                     !friend.settings.showLastSeen -> plainLastSeenHidden
                     else -> FriendMenuKinds.plain(view.lastSeen(friend))
                 }
-                val lastSeenDate = if (friend.settings.showLastSeen) FriendMenuKinds.plain(view.date(friend.lastSeen)) else plainHidden
-                val jumpable = canJumpGlobally && online && friend.settings.jump && rawServer != null && rawServer != viewerServer
-                out.add(
-                    mapOf(
-                        "name" to friend.name,
-                        "uuid" to friend.uuid.toString(),
-                        "status" to if (friend.status == null) plainNoStatus else FriendMenuKinds.plain(friend.status),
-                        "online" to online.toString(),
-                        "state" to if (online) plainOnline else plainOffline,
-                        "seen" to seen,
-                        "last_seen" to lastSeenDate,
-                        "server" to shownServer,
-                        "jumpable" to jumpable.toString(),
-                        "since" to view.date(entry.since),
-                        "favorite" to entry.favorite.toString(),
-                        "star" to if (entry.favorite) "★ " else "",
-                    ),
-                )
+                out.add(mapOf(
+                    "name"   to friend.name,
+                    "uuid"   to friend.uuid.toString(),
+                    "status" to if (friend.status == null) plainNoStatus else FriendMenuKinds.plain(friend.status),
+                    "online"    to online.toString(),
+                    "state"     to if (online) plainOnline else plainOffline,
+                    "seen"      to seen,
+                    "last_seen" to if (friend.settings.showLastSeen) FriendMenuKinds.plain(view.date(friend.lastSeen)) else plainHidden,
+                    "server"    to shownServer,
+                    "jumpable"  to (canJumpGlobally && online && friend.settings.jump && rawServer != null && rawServer != viewerServer).toString(),
+                    "since"    to view.date(entry.since),
+                    "favorite" to entry.favorite.toString(),
+                    "star"     to if (entry.favorite) "★ " else "",
+                ))
             }
             return out
         }
@@ -217,28 +215,28 @@ class FriendMenuExtensions(private val plugin: XaliFriends, private val api: Xal
             val viewer = ctx.player
             val entry = plugin.listings.selected(viewer) ?: return false
             return when (check) {
-                SelectedCheck.PRESENT -> true
-                SelectedCheck.FAVORITE -> entry.favorite
-                SelectedCheck.JUMPABLE -> plugin.service.canJump(viewer, entry.profile)
-                SelectedCheck.ONLINE -> plugin.presentation.isOnline(viewer, entry.profile)
+                PRESENT  -> true
+                FAVORITE -> entry.favorite
+                JUMPABLE -> plugin.service.canJump(viewer, entry.profile)
+                ONLINE   -> plugin.presentation.isOnline(viewer, entry.profile)
             }
         }
     }
 
     private companion object {
         val FRIENDS_VALUES = mapOf(
-            "name" to "Notch",
-            "uuid" to "069a79f4-44e9-4726-a5be-fca90e38aaf5",
+            "name"   to "Notch",
+            "uuid"   to "069a79f4-44e9-4726-a5be-fca90e38aaf5",
             "status" to "Mining",
-            "online" to "true",
-            "state" to "Online",
-            "seen" to "Online on Survival",
+            "online"    to "true",
+            "state"     to "Online",
+            "seen"      to "Online on Survival",
             "last_seen" to "2026-11-21 21:00:21",
-            "server" to "Survival",
-            "jumpable" to "true",
-            "since" to "2026-11-01 12:00:00",
+            "server"    to "Survival",
+            "jumpable"  to "true",
+            "since"    to "2026-11-01 12:00:00",
             "favorite" to "true",
-            "star" to "★ ",
+            "star"     to "★ ",
         )
         val REQUESTS_VALUES = mapOf(
             "name" to "Alex",

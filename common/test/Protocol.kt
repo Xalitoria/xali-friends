@@ -2,7 +2,11 @@ import com.xalitoria.friends.config.MessageConfig
 import com.xalitoria.friends.protocol.Located
 import com.xalitoria.friends.protocol.Message
 import com.xalitoria.friends.protocol.Protocol
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
 import java.util.UUID
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -21,7 +25,7 @@ class Protocol {
     @Test
     fun `locations survive the trip`() {
         val viewer = UUID.randomUUID()
-        val sent = Message.Locations(true, listOf(Located(a, "Alice", "lobby", setOf(viewer), vanished = true), Located(b, "Bob", "survival")))
+        val sent = Message.Locations(true, [Located(a, "Alice", "lobby", setOf(viewer), vanished = true), Located(b, "Bob", "survival")])
         val got = assertIs<Message.Locations>(roundTrip(sent))
         assertTrue(got.replace)
         assertEquals(listOf("Alice" to "lobby", "Bob" to "survival"), got.players.map { it.name to it.server })
@@ -42,14 +46,13 @@ class Protocol {
         val left = assertIs<Message.Left>(roundTrip(Message.Left(a, "Alice", silent = true)))
         assertEquals(a to "Alice", left.uuid to left.name)
         assertTrue(left.silent)
-        val loudLeft = assertIs<Message.Left>(roundTrip(Message.Left(a, "Alice")))
-        assertFalse(loudLeft.silent)
+        assertFalse(assertIs<Message.Left>(roundTrip(Message.Left(a, "Alice"))).silent)
         val vanished = assertIs<Message.Vanished>(roundTrip(Message.Vanished(a, true)))
         assertEquals(a to true, vanished.player to vanished.vanished)
 
         // Wire compatibility: older JOINED/LEFT frames without the trailing silent boolean default to false.
-        val legacyLeftBytes = java.io.ByteArrayOutputStream().also { out ->
-            java.io.DataOutputStream(out).apply {
+        val legacyLeftBytes = ByteArrayOutputStream().also { out ->
+            DataOutputStream(out).apply {
                 writeUTF("LEFT")
                 writeLong(a.mostSignificantBits)
                 writeLong(a.leastSignificantBits)
@@ -91,13 +94,13 @@ class Protocol {
     }
 
     /** [body] with a valid signature, as a peer of another version might send it. */
-    private fun signed(body: ByteArray): ByteArray = javax.crypto.Mac.getInstance("HmacSHA256")
-        .apply { init(javax.crypto.spec.SecretKeySpec(secret.trim().toByteArray(), "HmacSHA256")) }
+    private fun signed(body: ByteArray): ByteArray = Mac.getInstance("HmacSHA256")
+        .apply { init(SecretKeySpec(secret.trim().toByteArray(), "HmacSHA256")) }
         .doFinal(body) + body
 
     @Test
     fun `a signed message that is not one of ours is ignored`() {
-        val unknown = java.io.ByteArrayOutputStream().also { java.io.DataOutputStream(it).writeUTF("SOMETHING") }.toByteArray()
+        val unknown = ByteArrayOutputStream().also { DataOutputStream(it).writeUTF("SOMETHING") }.toByteArray()
         assertNull(Protocol.open(secret, signed(unknown)))
         assertNull(Protocol.open(secret, signed(Message.Jump(a, b).encode().copyOf(12))), "cut off")
     }
@@ -109,8 +112,15 @@ class Protocol {
     }
 
     @Test
+    fun `a valid frame cannot be replayed twice`() {
+        val frame = Protocol.seal(secret, Message.Jump(a, b), now = 1_000_000)
+        assertIs<Message.Jump>(Protocol.open(secret, frame, now = 1_000_000))
+        assertNull(Protocol.open(secret, frame, now = 1_000_005))
+    }
+
+    @Test
     fun `a copy that was kept is refused once its minute is over`() {
-        val frame = Protocol.seal(secret, Message.Locations(true, listOf(Located(a, "Alice", "lobby"))), now = 1_000_000)
+        val frame = Protocol.seal(secret, Message.Locations(true, [Located(a, "Alice", "lobby")]), now = 1_000_000)
         assertIs<Message.Locations>(Protocol.open(secret, frame, now = 1_000_000 + 60_000))
         assertNull(Protocol.open(secret, frame, now = 1_000_000 + 60_001))
         assertNull(Protocol.open(secret, frame, now = 1_000_000 - 60_001))
@@ -119,9 +129,8 @@ class Protocol {
     @Test
     fun `a message that was signed without the time is refused`() {
         // The envelope of an older version: the signature and the message, no version and time between them.
-        val inner = Message.Locations(true, listOf(Located(a, "Alice", "lobby"))).encode()
-        val mac = javax.crypto.Mac.getInstance("HmacSHA256").apply { init(javax.crypto.spec.SecretKeySpec(secret.trim().toByteArray(), "HmacSHA256")) }.doFinal(inner)
-        assertNull(Protocol.open(secret, mac + inner))
+        val inner = Message.Locations(true, [Located(a, "Alice", "lobby")]).encode()
+        assertNull(Protocol.open(secret, signed(inner)))
     }
 
     @Test
@@ -137,7 +146,6 @@ class Protocol {
 
     @Test
     fun `oversized locale yaml is refused before encoding`() {
-        val huge = "x".repeat(Message.Messages.MAX_YAML_BYTES + 1)
-        assertFailsWith<IllegalArgumentException> { Message.Messages("en-us", huge).encode() }
+        assertFailsWith<IllegalArgumentException> { Message.Messages("en-us", "x".repeat(Message.Messages.MAX_YAML_BYTES + 1)).encode() }
     }
 }

@@ -1,9 +1,9 @@
 package mc.xalitoria.friends.paper
 
-import com.xalitoria.util.message.SafeFiller
-import com.xalitoria.util.message.localeOf
 import com.xalitoria.friends.config.MessageConfig
 import com.xalitoria.util.config.YamlFile
+import com.xalitoria.util.strings.SafeFiller
+import com.xalitoria.util.strings.localeOf
 import kotlinx.coroutines.CoroutineScope
 import mc.xalitoria.friends.paper.data.config.MainConfig
 import mc.xalitoria.friends.paper.external.ChatHook
