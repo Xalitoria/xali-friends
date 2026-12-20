@@ -1,17 +1,24 @@
 # Friend GUI packs
 
-**The friend GUI packs** hold the GUI assets of the original FriendSystem (button icons, head models and the glyphs that
-draw the menu backgrounds), ported from `friends/ref/Resourcepack` to Minecraft 26.x. They are the resource packs behind
-the menus of [XaliFriends](../README.md). The packs are built as zips and are not bundled in any plugin jar.
+**The friend GUI packs** hold the custom textures, button icons, scaled head models, and menu background glyphs for [XaliFriends](../README.md). They are ported from `resources/friendsystem/Resourcepack` (at the workspace root) to Minecraft 26.x, built as zip files, and kept separate from the plugin jars.
+
+## Which zip do I use?
+
+- **Using Nexo?** Use `friends-gui-nexo.zip` — or let XaliFriends install it automatically by setting `packs.handler: nexo` in `config.yml`.
+- **Using ItemsAdder?** Use `friends-gui-itemsadder.zip` — or let XaliFriends install it automatically with `packs.handler: itemsadder`.
+- **No resource pack plugin?** Use `friends-gui-vanilla.zip`, host it on a web server, and set it in `server.properties`.
 
 ## Contents
 
 - [Installation](#installation): [Packs](#packs), [Building](#building), [Publishing](#publishing)
-- [Configuration](#configuration): [Glyphs](#glyphs), [Pack formats](#pack-formats), [Nexo and ViaVersion](#nexo-and-viaversion)
+- [Configuration](#configuration): [Glyphs](#glyphs)
+- [Technical details (pack formats)](#technical-details-pack-formats): [Pack formats](#pack-formats), [Nexo and ViaVersion](#nexo-and-viaversion)
 - [What changed from the original](#what-changed-from-the-original)
 - [Troubleshooting](#troubleshooting)
 - [Development](#development)
 - [See also](#see-also)
+- [External resources](#external-resources)
+- [License](#license)
 
 ## Installation
 
@@ -49,7 +56,11 @@ in its `config.yml` is `nexo` or `itemsadder` (the default is `none`, which down
 
 ### Glyphs
 
-The menu backgrounds use the `xfriends_` prefix in Nexo (`glyphs/xalifriends.yml`, used as `<glyph:xfriends_id>`, since Nexo glyph ids are not namespaced) and the `xalifriends` namespace in ItemsAdder (`font_images` in `contents/xalifriends/configs/xalifriends.yml`, used as `:xalifriends:id:` or `<glyph:xalifriends:id>`). The vanilla pack has no ids, only the characters. The textures live under `textures/ui/` in the `xalifriends` namespace across all three packs, named like the unprefixed id.
+All three packs store their background textures under `textures/ui/` in the `xalifriends` namespace. How you reference them depends on your pack plugin:
+
+- **Nexo:** Uses the `xfriends_` prefix in `glyphs/xalifriends.yml` (written as `<glyph:xfriends_id>`, since Nexo glyph IDs have no namespace).
+- **ItemsAdder:** Uses the `xalifriends` namespace (`font_images` in `contents/xalifriends/configs/xalifriends.yml`), written as `:xalifriends:id:` or `<glyph:xalifriends:id>`.
+- **Vanilla pack:** Has no named IDs, only the raw Unicode characters listed below.
 
 | Nexo glyph | ItemsAdder font image | Character | Background | Shipped Nexo menus that draw it |
 |---|---|---|---|---|
@@ -61,17 +72,21 @@ The menu backgrounds use the `xfriends_` prefix in Nexo (`glyphs/xalifriends.yml
 | `xfriends_settings_1_teleport` | `xalifriends:settings_1_teleport` | `ᛴ` | Settings, page 1 labeled "teleport requests" instead of jumping | none |
 | `xfriends_change_status` | `xalifriends:change_status` | `ᛨ` | Anvil screen for changing the status | none |
 
+## Technical details (pack formats)
+
+You only need this section if you support older Minecraft versions with ViaVersion/ViaBackwards or build custom pack overlays — standard 26.x servers work out of the box.
+
 ### Pack formats
 
-The resource pack format of 26.1 (and its patches) is 84.0, 26.2 is 88.0 and 26.3 is 97.1. The vanilla pack says
-`"min_format": 84, "max_format": 97` and nothing else (`pack_format` and `supported_formats` are refused beside them
-from format 65 on), which covers all three.
+The resource pack format of 26.1 (and its patches) is 84.0, 26.2 is 88.0, 26.3 is 97.1, and 26.4 (including 26.4.1) is
+104.0. The vanilla pack sets `"min_format": 84, "max_format": 104` and nothing else (`pack_format` and `supported_formats`
+are refused beside them from format 65 on), which covers all four.
 
-One pack is enough because what it depends on is the same in all of them. The client jars of 26.1, 26.2 and 26.3 were
-compared, and these are identical: `items/paper.json`, `items/player_head.json`, `models/item/generated.json`,
+One pack is enough because what it depends on is the same in all of them. The client jars of 26.1, 26.2, 26.3 and 26.4.1
+were compared, and these are identical: `items/paper.json`, `items/player_head.json`, `models/item/generated.json`,
 `models/item/template_skull.json`, the `range_dispatch` item model and its `custom_model_data` property, the font and
 atlas formats, and the pack metadata codec (only an error message in the codec differs). Models look their textures up
-in the `items` atlas first and then in `blocks`, in 26.1 and in 26.3 alike.
+in the `items` atlas first and then in `blocks`, from 26.1 through 26.4 alike.
 
 Nexo and ItemsAdder write their own `pack.mcmeta` with overlays per format when they build the pack (Nexo has
 `nexo_26_1`, `nexo_26_2` and `nexo_26_3`, ItemsAdder `ia_overlay_26_1_plus` and `ia_overlay_26_2_plus`), so the formats
@@ -85,7 +100,7 @@ listed above.
 This is read from Nexo 1.29.1 (decompiled) and checked by running it on a 26.2 Folia server, with and without
 ViaVersion and ViaBackwards 5.12.2.
 
-- **The format range.** Without Via, Nexo's `pack.mcmeta` covers the server's format upwards (88-199 on 26.2). With
+- **The format range.** Without Via, Nexo's `pack.mcmeta` covers the server's format upward (88-199 on 26.2). With
   ViaVersion installed, Nexo asks Via for the oldest and newest client it accepts and widens the range to match
   (`ClientPackFormats`), but never below format 46 (1.21.4), the first with `items/*.json`: on the test server the range
   came out as 46-199. Clients older than 1.21.4 are not covered by Nexo's pack, whatever Via lets in.
@@ -93,13 +108,7 @@ ViaVersion and ViaBackwards 5.12.2.
   version needs differently (the tripwire blockstate and the atlases, in 26.x). `Pack.generation.skip_unsupported_overlays`
   drops those outside the range. Everything else stays at the root, in the newest layout. A pack that gets merged in
   keeps its own overlays, and entries that are not Nexo's are kept in `pack.mcmeta`.
-- **Imports.** The pack is built from, in this order: Nexo's DefaultPack and RequiredPack (downloaded), every zip or
-  folder in `plugins/Nexo/pack/external_packs` (sorted by a leading number, then name), the ModelEngine pack,
-  `Pack.import.from_location`, `Pack.import.from_url`, then `plugins/Nexo/pack` (read as a pack of its own, `assets/` and
-  all), and Nexo's own items, glyphs and sounds on top. Item definitions that clash are merged by type. The
-  `pack.mcmeta` of an import is replaced by Nexo's range, but its overlays are kept. One in `plugins/Nexo/pack` itself
-  would be read after the range is set and win, which is why the overlay below is an import.
-  `Pack.generation.legacy_atlas`, textures merging and obfuscation run over the result.
+- **Imports (pack merge order):** Nexo builds its final pack in layers: DefaultPack/RequiredPack → `plugins/Nexo/pack/external_packs/` (sorted by leading number, then name) → ModelEngine → `from_location` / `from_url` → `plugins/Nexo/pack/` → Nexo's own items, glyphs, and sounds. Each import's `pack.mcmeta` range is replaced by Nexo's range while keeping its overlays. Keeping the friends pack inside `external_packs/` ensures Nexo's range stays in charge instead of being overwritten by a top-level `plugins/Nexo/pack/pack.mcmeta`.
 - **Per-player packs.** `multipack.yml` can send template packs (`plugins/Nexo/pack/template_packs/<id>`) next to the
   main one, optional per player with `/nexo multipack`, or `required: true` for all. The friend pack is not one: it is
   part of the main pack.
@@ -155,8 +164,11 @@ differs by format: `range_dispatch` on `custom_model_data` and the `items` atlas
 - **ItemsAdder**: moved from the original's `friendsystem` namespace to `xalifriends` (`contents/xalifriends/`, config in `configs/xalifriends.yml`), with matching `buttons/` and `ui/` paths so glyphs and items use `xalifriends:<id>` without needing a prefix.
 - **No party**: the original's party screens (the `party` and `member` glyphs) are gone, and so are the two backgrounds with a
   party button or a party setting. `xfriends_friends` (`xalifriends:friends`) and `xfriends_settings_2` (`xalifriends:settings_2`) are the original's `friends_no_party` and `settings2_no_party`.
-- **Glyphs**: renamed, see [Glyphs](#glyphs). The GUI backgrounds are cropped tight to the frame (`176x236` at `height: 236, ascent: 27` for the six-row chests and `176x182` at `height: 182, ascent: 30` for `change_status`, using a `-8` left shift), and their interactive buttons (`back`, `change_status`, page arrows) are rendered as real menu items instead of being baked into the background images. In the vanilla pack the glyphs are in `minecraft:default`. **Nexo puts them in its `nexo:default`
-  font**, so text that uses them needs `"font": "nexo:default"` there. ItemsAdder puts them in its own font as well.
+- **Glyphs:**
+  - Renamed across all packs, see [Glyphs](#glyphs).
+  - Backgrounds are cropped tightly to the menu frame (`176x236` at `height: 236, ascent: 27` for six-row chests, and `176x182` at `height: 182, ascent: 30` for `change_status`, shifted `-8` pixels left).
+  - Interactive buttons (`back`, `change_status`, page arrows) are now real menu items instead of being baked into the background images.
+  - Font names: vanilla puts glyphs in `minecraft:default`, **Nexo puts them in `nexo:default`** (so raw JSON text needs `"font": "nexo:default"`), and ItemsAdder uses its own font too.
 
 ## Troubleshooting
 
@@ -174,8 +186,7 @@ to the release.
 
 - No client was available, so what is checked is the structure, not how it looks. Nexo and ItemsAdder were run with the
   packs on a 26.2 server and generated their packs without complaints, and the vanilla pack is checked by the tests.
-- The `itemsadder` folder is the original's, which Nexo and ItemsAdder both handle for 26.x. Its `big_head` and
-  `little_head` models are leftovers that no item uses.
+- The `itemsadder` folder is ported from the original's (moved into the `xalifriends` namespace), which ItemsAdder handles for 26.x. Its `big_head` and `little_head` models are leftovers that no item uses.
 - Packs per client version, and detecting the client's version, are not supported.
 
 ## Development
@@ -207,3 +218,7 @@ The folders are the sources: edit them, rebuild the zips and attach the new zips
 
 - [Resource pack format](https://minecraft.wiki/w/Resource_pack#Contents) — the pack formats per Minecraft version
 - [Nexo](https://docs.nexomc.com/) and [ItemsAdder](https://itemsadder.devs.beer/) — the plugins that serve the packs
+
+## License
+
+Copyright (C) 2026 Xalitoria. Licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`), see [`../LICENSE`](../LICENSE).

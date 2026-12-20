@@ -1,13 +1,13 @@
 # XaliFriends
 
-**XaliFriends** is a friend system for Paper and Folia with an optional Velocity plugin. It replaces FriendSystem 4.9.8,
-moves that plugin's data into its own tables and drops the old ones. Parties are not part of it.
+**XaliFriends** is a friend system for Paper and Folia with an optional Velocity plugin. It replaces FriendSystem 4.9.8, moves that plugin's data into its own tables, and drops the old ones. Parties are not included.
 
-It provides friend requests, favorites, a status line, per-player settings, a friend menu (with
-[XaliMenu](../menu/README.md)) and private messages that can be limited to friends (with
-[XaliChat](../chat/README.md)). Behind Velocity, with the proxy plugin, it also tells friends on other servers that
-someone came or went, shows which server a friend is on, lets a player jump to a friend and passes requests and answers
-on to players on other servers (see [Behind Velocity](#behind-velocity)).
+Players get friend requests, favorites, a custom status line, personal privacy settings, and a friend menu (with [XaliMenu](../menu/README.md)). Paired with [XaliChat](../chat/README.md), players can also restrict private messages to friends only. Behind Velocity, the proxy plugin announces joins and leaves across servers, shows which server each friend is on, lets players jump to a friend, and delivers requests across servers (see [Behind Velocity](#behind-velocity)).
+
+**AI assistance:** We use AI to help write code, tests, and docs. A human carefully reviews and tests everything before release.
+
+> [!WARNING]
+> **0.x.x versions can break things:** This project is still on a `0.x.x` version and in active development. Configs, commands, APIs, and saved data can change or break between updates, so always back up your server and check the release notes or recent commits before updating.
 
 ## Contents
 
@@ -24,13 +24,17 @@ on to players on other servers (see [Behind Velocity](#behind-velocity)).
 - [Troubleshooting](#troubleshooting)
 - [Development](#development)
 - [See also](#see-also)
+- [External resources](#external-resources)
+- [License](#license)
 
 ## Installation
 
 ### Requirements
 
-| Plugin | Needed | Purpose |
+| Software | Needed | Purpose |
 |---|---|---|
+| Paper or Folia 26.2+ | Yes | The Minecraft server (requires Java 25). |
+| Velocity 4 | For a network | Cross-server online status, `/friend jump`, cross-server requests/answers, and synced language files. |
 | XaliMenu | No | The friend menus, catalogs, completers, and request activator. Without it, `/friend` prints its help. |
 | PlaceholderAPI | No | The `%xfriends_...%` placeholders the menus (and ConditionalEvents) read from. |
 | XaliChat | No | Friends-only private messages, see [Friends-only messages](#friends-only-messages). |
@@ -45,7 +49,7 @@ Without any of these the friend commands work.
 
 | Module | Description |
 |---|---|
-| `friends/api` | Public Java/Bukkit-only API (`net.xalitoria.friends.XaliFriendsApi`, `FriendProfile`, and the 9 cancellable Bukkit events in `net.xalitoria.friends.event.*`). Published separately and kept inside the Paper jar. |
+| `friends/api` | Public Java/Bukkit-only API (`net.xalitoria.friends.XaliFriendsApi`, `FriendProfile`, and the 9 cancelable Bukkit events in `net.xalitoria.friends.event.*`). Published separately and kept inside the Paper jar. |
 | `friends/paper` | The Paper plugin, `xali-friends-<version>-paper.jar`: commands, storage (Exposed over SQLite or MariaDB/MySQL), the cache, the placeholders, Redis sync, authenticated webhooks, the pack installer and hooks into XaliMenu, XaliChat, XaliStaff, vanish plugins and ConditionalEvents. |
 | `friends/velocity` | The Velocity plugin, `xali-friends-<version>-velocity.jar`. Tells every server who is where, moves a player to a friend's server, passes requests/answers/removals between servers, and optionally pushes a shared network language file to every server. |
 | `friends/common` | What both share: setting models, locale `MessageConfig`, the channel name, the message encodings and the signing. No platform API; targets Java 17. |
@@ -84,9 +88,10 @@ see [Moving the original's data in](#moving-the-originals-data-in).
 | `plugins/XaliFriends/config.yml` | Settings, see [below](#configyml). |
 | `plugins/XaliFriends/language/<language>.yml` | Every message, written with the defaults on the first start (used locally, or as fallback when proxy message sync is enabled). |
 | `plugins/XaliFriends/proxy-messages.yml` | Last language file synced from the Velocity proxy (kept across restarts while `proxy.sync-messages` is enabled). |
+| `plugins/XaliFriends/xalifriends.db` | SQLite database (when `database.type` is `sqlite`). |
 | `plugins/XaliFriends/packs/` | Marker of the installed resource pack. |
 | `plugins/XaliFriends/menus/*.conf` | The [menus](#the-menus), written when missing and never changed after. |
-| `plugins/xalifriends/config.yml` (Velocity) | Proxy settings: `sync-messages` and `language`. |
+| `plugins/xalifriends/config.yml` (Velocity) | Proxy settings: `sync-messages`, `language`, and `blocked-servers`. |
 | `plugins/xalifriends/language/<language>.yml` (Velocity) | Master network language file pushed to Paper servers when `sync-messages` is enabled. |
 
 A YAML file the plugin writes (the configuration, the language) is written with its defaults when it is missing and
@@ -115,7 +120,7 @@ any file on parse error, keeping the previous configuration active until you fix
 | `cache.refresh-seconds` | `30` | How often each online player's friends are read again. |
 | `database` | SQLite | `type` (`sqlite`, `mysql` or `mariadb`), `table-prefix` and the connection settings. `mariadb` uses MariaDB's driver and `mysql` MySQL's; the MySQL driver cannot read MariaDB 11's metadata. |
 | `proxy` | on | `enabled`, `jump`, `sync-messages` (use the language file pushed by Velocity, cached in `proxy-messages.yml`) and `server-names` (how a server is called to players), see [Behind Velocity](#behind-velocity). |
-| `redis` | off | Optional `util/redis` section (`enable`, `host`, `port`, `password`, `ssl`, `prefix`, `timeout-ms`, `reconnect-seconds`) for instant cross-server cache invalidation and shared locales, see [Redis sync](#redis-sync). |
+| `redis` | off | Optional `util/redis` section (`enable`, `host`, `port`, `username`, `password`, `ssl`, `prefix`) for instant cross-server cache updates and shared language files, see [Redis sync](#redis-sync). |
 | `webhooks` | off | `outgoing` (authenticated JSON / Discord webhooks) and `incoming` (authenticated HTTP query/action server), see [Webhooks](#webhooks). |
 | `migration` | on | The one-time import, see [Moving the original's data in](#moving-the-originals-data-in). |
 
@@ -127,44 +132,43 @@ any file on parse error, keeping the previous configuration active until you fix
 
 | Command | Description |
 |---|---|
-| `/friend` | Open the friend menu (the help, when there is no menu or from console). |
+| `/friend` (or `/friend menu`) | Open the friend menu (or print help when there is no menu or from console). |
+| `/friend help` | Show the list of friend commands. |
 | `/friend add <player>` | Ask a player to be friends. They need friend requests switched on. |
 | `/friend accept <player\|all>`, `deny <player\|all>` | Answer a request. |
-| `/friend remove <player>`, `favorite <player> [true\|false]` | End a friendship; flip or explicitly set a favorite (favorites are listed first). |
-| `/friend list [page]`, `requests [page]` | The friends, and the requests waiting. |
-| `/friend status <text>`, `removestatus` | Say what the player is up to (64 characters). |
-| `/friend jump <friend>` | Go to the server a friend is on (behind Velocity). |
-| `/friend toggle <invites\|notifications\|messages\|lastseen\|jump\|server\|alert> [value]` | Change a setting (or set it explicitly: `true`/`false`/`on`/`off` for booleans; `none`/`friends`/`all` for `messages`). Shorthands are also accepted: `invs`/`inv`, `notifs`/`notify`, `msgs`/`msg`, `alerts`. |
+| `/friend remove <player>`, `favorite <player> [true\|false]` | End a friendship, or flip/set a favorite (favorites appear first). |
+| `/friend list [page]`, `requests [page]` | Show your friends or waiting requests. |
+| `/friend status <text>`, `removestatus` | Set or clear your status line (up to 64 characters). |
+| `/friend jump <friend>` | Move to the server a friend is on (behind Velocity). |
+| `/friend toggle <invites\|notifications\|messages\|lastseen\|jump\|server\|alert> [value]` | Change a setting (or set it directly: `true`/`false`/`on`/`off` for booleans; `none`/`friends`/`all` for `messages`). Shorthands work too: `invs`/`inv`, `notifs`/`notify`, `msgs`/`msg`, `alerts`. |
 | `/friend admin reload` | Reload the config and messages. Permission `xalifriends.reload`. |
-| `/friend admin menus reset [auto\|vanilla\|nexo] [menu]` | Put the shipped menus, or one (`reset profile`, `reset nexo profile`), back into `plugins/XaliFriends/menus`, keeping each file it replaces as `<name>.conf.bak`, and have XaliMenu read them. Permission `xalifriends.reload`. |
-| `/friend admin pack update` | Install the menu resource pack into Nexo or ItemsAdder again, see [The resource pack](#the-resource-pack). Permission `xalifriends.pack`. |
-| `/xalifriendsv reload` (Velocity; aliases `/friendsv`, `/xfriendsv`) | Reload Velocity's `config.yml` and master language file, and push updated messages to every online Paper server immediately. Permission `xalifriendsv.reload`. |
+| `/friend admin menus reset [auto\|vanilla\|nexo] [menu]` | Restore the shipped menus (or one, like `reset profile` or `reset nexo profile`) into `plugins/XaliFriends/menus`, backing up replaced files as `<name>.conf.bak`, and reload them in XaliMenu. Permission `xalifriends.reload`. |
+| `/friend admin pack update` | Re-download and install the menu resource pack into Nexo or ItemsAdder, see [The resource pack](#the-resource-pack). Permission `xalifriends.pack`. |
+| `/xalifriendsv reload` (Velocity; aliases `/friendsv`, `/xfriendsv`) | Reload Velocity's `config.yml` and master language file, and push updated messages to every online Paper server right away. Permission `xalifriendsv.reload`. |
 
-Everyone may use the friend commands (`xalifriends.friend`, default on; `xalifriends.jump`, default on, for `jump`) and
-change each setting (`xalifriends.toggle.invites`, `xalifriends.toggle.notifications`, `xalifriends.toggle.messages`,
-`xalifriends.toggle.lastseen`, `xalifriends.toggle.jump`, `xalifriends.toggle.server`, and `xalifriends.toggle.alert`, all default on). If a player
-lacks `xalifriends.toggle.<setting>`, that setting automatically resets to its `defaults` value in `config.yml` (on
-join, reload, cache refresh, toggle attempt, or menu view), `/friend toggle` refuses and hides it from tab-completion,
-and the shipped settings menus show a non-clickable locked icon (`nexo:friend_toggle_gray` in `nexo` style, `gray_dye`
-in `vanilla` style) displaying the default value. Players with `xalifriends.alert.silent` (default off) do not trigger
-join/leave alerts for their friends (checked on Velocity when behind the proxy, and on Paper standalone or locally),
-while remaining visible as online in friends lists, menus, and `/friend jump`. Staff with `xalifriends.vanish.bypass` (default op) can still see
-vanished friends on Paper when no vanish plugin's layered permission applies. A player is named by name or UUID and
-found by the last name they were seen under, so a request can go to someone who is offline.
+For `messages`, commands accept `all` (same as `everyone`), `friends`, or `none` (same as `nobody`). Menus and `_state` placeholders always use `everyone`, `friends`, and `nobody`.
 
-Messages in `language/<language>.yml` support legacy `&` codes, hex (`&#RRGGBB`, `&x&R&R&G&G&B&B`), named colors
-(`{#gold}`), CMI gradients (`{#15803D>}text{#4ADE80<}`) and MiniMessage tags (such as
-`<click:run_command:"/friend accept {player}">&a&l[ACCEPT]</click>`), rendered through `util/color` the same way XaliChat
-does. Multi-line entries use YAML literal blocks (`|-`), and structured entries use `com.xalitoria.util.serial.message`:
+Players can be targeted by username or UUID (resolved from the last seen name, so you can add offline players too).
 
-- `Recipient` (`to-sender` / `to-target`, either nullable to silence a side) for `friend.request`, `friend.accepted`,
-  `friend.denied`, and `friend.removed` — supports `{player}` (the other player) plus relational `{sender_name}` / `{target_name}` (and Paper
-  `{sender_*}` / `{target_*}` placeholders when both players are on the same server).
-- `State` (`true` green / `false` red, either nullable to silence) for `friend.favorite`, the boolean `friend.toggle-*`
-  settings, `notifications.presence`, and `words.toggle`.
-- `StringList` (`header`, `element`, optional `footer`) paired with `Pager` for `friend.list` and `friend.requests` —
-  headers/footers support `{current_page}`, `{last_page}`, `{per_page}`, `{elements}`, and elements support `{line}`,
-  `{marker}`, `{name}`, `{detail}`, `{date}`.
+### Permissions
+
+| Permission | Default | Meaning |
+|---|---|---|
+| `xalifriends.friend` | `true` | Use all player friend commands and menu actions. |
+| `xalifriends.jump` | `true` | Use `/friend jump <friend>`. |
+| `xalifriends.toggle.<setting>` | `true` | Change that personal setting (`invites`, `notifications`, `messages`, `lastseen`, `jump`, `server`, `alert`). Without it, the setting resets to `defaults` in `config.yml`, hides from `/friend toggle`, and shows a locked icon in menus. |
+| `xalifriends.alert.silent` | `false` | Join and leave silently without sending friend alerts (still visible in lists and `/friend jump`). |
+| `xalifriends.vanish.bypass` | `op` | See vanished friends on Paper when no vanish plugin's layered permission applies. |
+| `xalifriends.jump.bypass` | `op` | Jump to servers listed in Velocity's `blocked-servers`. |
+| `xalifriends.group.<group>` | `false` | Grants that friend-limit tier when `friends.limit.enabled` is `true` (highest tier wins). |
+| `xalifriends.reload`, `xalifriends.pack` | `op` | Run `/friend admin reload` / `menus reset` (`reload`) and `/friend admin pack update` (`pack`). |
+| `xalifriendsv.reload` | `op` | Run `/xalifriendsv reload` on Velocity. |
+
+Messages in `language/<language>.yml` support legacy `&` codes, hex (`&#RRGGBB`, `&x&R&R&G&G&B&B`), named colors (`{#gold}`), CMI gradients (`{#15803D>}text{#4ADE80<}`), and MiniMessage tags (like `<click:run_command:"/friend accept {player}">&a&l[ACCEPT]</click>`). Multi-line messages use YAML literal blocks (`|-`), and structured message entries come in three simple shapes:
+
+- **Two-sided notices** (`to-sender` / `to-target`, either set to `null` to silence one side): used for requests, accepts, denies, and removals (`{player}`, `{sender_name}`, `{target_name}`).
+- **On/off states** (`true` / `false`, either nullable): used for favorites, boolean toggles, and presence messages.
+- **Paged lists** (`header`, `element`, optional `footer`): used for `/friend list` and `/friend requests` (`{current_page}`, `{last_page}`, `{line}`, `{name}`, `{detail}`, `{date}`).
 
 A message names its values, and the comment above it in the language file lists the names it takes: `You are already friends with
 {player}.` A translation can use them in any order. `{count|number}` writes a number in the language's digits and
@@ -192,16 +196,16 @@ messages to them are let through rather than blocked.
 
 ### The menus
 
-With XaliMenu and PlaceholderAPI, the default friend menus are kept in `plugins/XaliFriends/menus`, which XaliMenu reads as the [namespace](../menu/README.md#namespaces) `xalifriends`:
-`xalifriends:friends`, `requests`, `profile`, `remove` (confirms a removal), `settings-1` and, in the
-`nexo` style, `settings-2` (the second settings page matching the resource pack). `/friend` opens the first (`gui.menu`). A menu is written only when its file is missing (`gui.write-menus`): **a file that is there is yours and is never changed**, so edit it and run `/xmenu reload`. An update of the plugin therefore does not change a menu you already have; `/friend admin menus reset` puts the shipped version back, keeping your file beside it as `<name>.conf.bak` (one backup per menu, replaced by the next reset or by a save in the web editor), and has XaliMenu read it. XaliMenu's web editor (0.10.0 or newer) edits and saves them too, keeping the comment at the head of each file. This needs XaliMenu 0.8.0 or newer. An earlier XaliFriends wrote `friends.conf`, `friends-requests.conf`, `friend-profile.conf` and the others into XaliMenu's folder: they are no longer used and the log says so at the start; an old config with `gui.menu: friends` still opens that file until you set `xalifriends:friends` and delete it.
-`gui.style` picks the written look: `vanilla` (plain items), `nexo` (the friend GUI pack's backgrounds, `nexo:friend_*`
-buttons and scaled heads, with clean `bedrock` titles/forms) or `auto` (the default: `nexo` when `packs.handler` is
-`nexo`, otherwise `vanilla`). After switching styles, run `/friend admin menus reset [vanilla|nexo]` to rewrite the menus in the new one.
+With XaliMenu (0.8.0 or newer) and PlaceholderAPI, XaliFriends ships ready-to-use friend menus:
 
-They are ordinary XaliMenu files: edit them directly. They use XaliMenu's paged
-**catalogs**, **conditions**, **actions** and native `input` prompts (for adding a friend and editing status, using
-dialogs on Java 1.21.6+, anvils on older Java clients and forms on Bedrock).
+- **Where files live:** Default menus are saved in `plugins/XaliFriends/menus` under XaliMenu's `xalifriends` [namespace](../menu/README.md#namespaces): `xalifriends:friends`, `requests`, `profile`, `remove` (removal confirmation), `settings-1`, and (in `nexo` style) `settings-2`. `/friend` opens `gui.menu`.
+- **Never overwritten:** Missing files are written when `gui.write-menus` is `true`. Once a file exists, it is yours and plugin updates never change it — edit freely and run `/xmenu reload`.
+- **Reset command:** Run `/friend admin menus reset [auto|vanilla|nexo] [menu]` to restore the shipped version. Your previous file is backed up beside it as `<name>.conf.bak` (one backup per menu, replaced by the next reset or web editor save), and XaliMenu reloads it.
+- **Styles:** `gui.style` picks `vanilla` (plain items), `nexo` (custom GUI backgrounds, `nexo:friend_*` buttons, scaled heads, and Bedrock forms), or `auto` (default: `nexo` when `packs.handler` is `nexo`, otherwise `vanilla`). Switch styles and run `/friend admin menus reset [vanilla|nexo]` to apply.
+- **Web editor:** XaliMenu's web editor (0.10.0+) edits and saves these files while keeping their header comments.
+- **Old files:** Earlier XaliFriends versions wrote `friends.conf`, `friends-requests.conf`, and `friend-profile.conf` into XaliMenu's own folder. Those files are no longer used (logged on startup). If an old config still has `gui.menu: friends`, switch it to `xalifriends:friends` and delete the old files.
+
+These are ordinary XaliMenu files that you can customize freely. They use XaliMenu's paged **catalogs**, **conditions**, **actions**, and native `input` prompts (dialogs on Java 1.21.6+, anvils on older Java clients, and forms on Bedrock).
 
 **Catalogs** (for `pages.catalog`):
 
@@ -243,18 +247,18 @@ versions (using `%xfriends_friend_<n>_...%`, `xalifriends:page` or `/xfriend` pl
 | Completer | Suggests |
 |---|---|
 | `xalifriends:friends` | The viewer's friends (online first). |
-| `xalifriends:requests` | Players with a pending incoming request to the viewer. |
+| `xalifriends:requests` | Players with a pending incoming request to the viewer (plus `all`). |
 | `xalifriends:settings` | Setting keys (`invites`, `notifications`, `messages`, `lastseen`, `jump`, `server`, `alert`). |
 
 **Activators** (menus that can open automatically on events):
 
 | Activator | Fires when |
 |---|---|
-| `xalifriends:request` | A player receives a new friend request (with `{sender}` and `{sender_uuid}` placeholders available to the menu). |
+| `xalifriends:request` | A player receives a new friend request (optional `from` filter; exposes `{sender}`, `{sender_uuid}`, `{from}`, and `{from_uuid}` placeholders to the menu). |
 
 ```hocon
 click.left.actions = [{ type = "xalifriends:accept", player = "{uuid}" }]
-click.any.actions = [{ type = "xalifriends:remove", player = "%xfriends_selected_uuid%", after = "open:friends" }]
+click.any.actions = [{ type = "xalifriends:remove", player = "%xfriends_selected_uuid%", after = "open:xalifriends:friends" }]
 ```
 
 #### Placeholders
@@ -295,25 +299,14 @@ packs:
   install: [friends-gui]
 ```
 
-On start (after Nexo or ItemsAdder has enabled) and on `/friend admin pack update`, the plugin fetches
-`<url>/friends-gui-nexo.zip.sha256` and, unless that is the checksum it installed last time,
-`<url>/friends-gui-nexo.zip`. It verifies the zip and unpacks it into `plugins/Nexo` (`plugins/ItemsAdder` for
-`itemsadder`), off the main thread. A name that would leave that folder, a zip that does not match its checksum, a `url`
-that is not `https://` and a missing handler plugin are refused with a message. A failed download changes nothing.
-Reload the handler afterwards (`/nexo reload`, `/iazip`).
+On start (after Nexo or ItemsAdder has enabled) and on `/friend admin pack update`, the plugin downloads `<url>/friends-gui-<handler>.zip.sha256` (for example, `friends-gui-nexo.zip.sha256` or `friends-gui-itemsadder.zip.sha256`). If the checksum changed, it downloads `<url>/friends-gui-<handler>.zip`, checks the hash, and unpacks it into `plugins/Nexo` (for `nexo`) or `plugins/ItemsAdder` (for `itemsadder`) off the main thread. Bad filenames, checksum mismatches, non-`https://` URLs, and missing pack plugins are refused safely without changing existing files. Reload the pack plugin afterward (`/nexo reload` or `/iazip`).
 
 > [!NOTE]
-> The default `url` is the repository's release. The repository is private, so a server that is not logged in to it gets
-> a 404. Point `url` at wherever the zips are published.
+> The default `url` points to the public [xali-friends-resourcepack](https://github.com/Xalitoria/xali-friends-resourcepack) releases, so servers can download packs without signing in. You can also host the zips yourself and point `url` at your own `https://` download folder.
 
 ## Behind Velocity
 
-Put `xali-friends-<version>-velocity.jar` on the proxy and the Paper plugin on each server. The two talk over the
-`xalifriends:main` plugin channel, signed with Velocity's forwarding secret (the one XaliChat uses) and with the time each message
-was made: a copy older than a minute is refused. The servers read it
-from `config/paper-global.yml` (`proxies.velocity`), so modern forwarding has to be on. Without a secret, or with
-`proxy.enabled: false`, each server works alone. The proxy trusts the servers
-to have checked that two players are friends.
+Install `xali-friends-<version>-velocity.jar` on the proxy and the Paper plugin on each server. They talk over the `xalifriends:main` plugin channel (a hidden message channel between Paper and Velocity). Every message carries a timestamp and an HMAC-SHA256 signature (a secret tamper-proof stamp) made with Velocity's forwarding secret, so forged or replayed messages older than a minute are dropped. Paper reads the secret from `config/paper-global.yml` (`proxies.velocity`), so Velocity modern forwarding must be on. Without a secret, or with `proxy.enabled: false`, each server works on its own. The proxy trusts backend servers to verify friendships.
 
 - **Shared messages.** With `sync-messages: true` in Velocity's `plugins/xalifriends/config.yml` (the default) and
   `proxy.sync-messages: true` on Paper, Velocity owns the single master language file
@@ -332,7 +325,8 @@ to have checked that two players are friends.
   `server` off. `proxy.server-names` renames servers for players.
 - **Jump.** `/friend jump <friend>` asks the proxy to send the player to their friend's server. The server checks that
   they are friends, that the friend allows it (`jump` setting) and that `proxy.jump` is on. The proxy checks that the
-  player is on the server that asked. The friends menu has a jump button for those who can.
+  player is on the server that asked and refuses servers listed in `blocked-servers` unless the player holds
+  `xalifriends.jump.bypass`. The friends menu has a jump button for those who can.
 - **Across servers.** A request, an acceptance, a refusal or a removal reaches a player on another server at once and
   reloads their friends there, instead of waiting for the cache refresh.
 - **Vanish.** With PremiumVanish on the proxy (and on the servers), a vanished friend is shown as offline, left out of
@@ -351,8 +345,7 @@ to have checked that two players are friends.
 
 ## Redis sync
 
-Set `redis.enable: true` in `config.yml` to share instant friend-cache invalidations and versioned language files across
-servers through `util/redis` (`RedisConfig`, `RedisLink`, `VersionedHash`):
+Redis is an optional fast shared memory server. Set `redis.enable: true` in `config.yml` to share instant friend-cache updates and language files across servers through `util/redis` (`RedisConfig`, `RedisLink`, and `VersionedHash`, a version-checked Redis hash):
 
 **File** `config.yml`
 
@@ -361,27 +354,20 @@ redis:
   enable: true
   host: 127.0.0.1
   port: 6379
+  username: "" # empty when Redis has no ACL users
   password: ""
   ssl: false
   prefix: xalifriends
-  timeout-ms: 3000
-  reconnect-seconds: 5
 ```
 
-- **Pub/sub events** (`<prefix>:events`): when a player adds, accepts, denies, removes, favorites, toggles a setting or
-  changes their status, every other connected Paper server reloads affected online players' caches immediately instead of
-  waiting for `cache.refresh-seconds`.
-- **Shared locales** (`<prefix>:locales` / `<prefix>:locales:updates`): newest-save-wins Redis hash (`VersionedHash`).
-  When Velocity pushes or reloads the master language file (or `/friend admin reload` runs), other servers pick it up
-  when `proxy.sync-messages: true`.
+- **Instant cache updates (`<prefix>:events`):** When a player adds, accepts, denies, removes, favorites, changes a setting, or updates their status, other connected Paper servers refresh that player's cached friends right away instead of waiting for `cache.refresh-seconds`.
+- **Shared language files (`<prefix>:messages` / `<prefix>:messages:changed`):** Stored in a newest-save-wins `VersionedHash`. When Velocity pushes or reloads the master language file (or `/friend admin reload` runs), other servers pick it up when `proxy.sync-messages: true`.
 
 ## Webhooks
 
 ### Outgoing webhooks
 
-`webhooks.outgoing` posts friend lifecycle events (`request_sent`, `request_accepted`, `request_denied`,
-`friend_removed`, `favorite_toggled`, `setting_toggled`, `status_changed`, `friend_jumped`) off-thread through a bounded
-queue with RFC 9110 HTTP 429 `Retry-After` cooldown handling and exponential backoff.
+`webhooks.outgoing` sends friend events (`request_sent`, `request_accepted`, `request_denied`, `friend_removed`, `favorite_toggled`, `setting_toggled`, `status_changed`, `friend_jumped`) to an external URL off the main thread. It uses a bounded background queue, backs off automatically on server errors, and pauses if the receiver asks it to slow down (HTTP 429 `Retry-After` cooldowns).
 
 **File** `config.yml`
 
@@ -416,16 +402,30 @@ Supported `auth.type` values:
 
 ### Incoming webhooks
 
-`webhooks.incoming` starts a lightweight authenticated HTTP server bound to `host:port` (defaults to `127.0.0.1:8193`),
-verified in constant time using the same `auth` types (`bearer`, `header`, `basic`, `hmac-sha256`; `none` is refused).
-For `hmac-sha256`, sign `"<timestamp>.v1\n<METHOD>\n<rawPathAndQuery>\n<body>"` with `X-XaliFriends-Timestamp` and
-`X-XaliFriends-Signature: sha256=<hex>` so method, query parameters, and body are all authenticated.
+`webhooks.incoming` starts a small built-in HTTP server on `host:port` (defaults to `127.0.0.1:8193`). It checks credentials using timing-safe (constant-time) comparison so attackers cannot guess secrets by measuring response speed. Supported `auth` types are `bearer`, `header`, `basic`, and `hmac-sha256` (`none` is refused so an open server is never exposed).
+
+For `hmac-sha256`, compute `HMAC-SHA256(secret, "<timestamp>.v1\n<METHOD>\n<rawPathAndQuery>\n<body>")` and send `X-XaliFriends-Timestamp` plus `X-XaliFriends-Signature: sha256=<hex>`. Signing this full string protects the method, query string, and body against tampering.
+
+Example string to sign for a `GET` request (note the trailing newline for an empty body):
+
+```text
+1735689600000.v1
+GET
+/friends/profile?player=Steve
+
+```
 
 | Endpoint | Auth | Purpose |
 |---|---|---|
 | `GET /health` | No | Returns `{"ok":true,"status":"ok"}` for readiness probes. |
 | `GET /friends/profile?player=<name\|uuid>` | Yes | Returns the player's profile, settings, and counts as JSON. |
 | `POST /friends/action` | Yes | Runs a remote action (`{"action":"toggle"\|"status"\|"remove","actor":"...","target":"...","setting":"...","value":"..."}`). |
+
+Example `curl` request (bearer auth):
+
+```console
+user $ curl -H "Authorization: Bearer my-secret-token" "http://127.0.0.1:8193/friends/profile?player=Steve"
+```
 
 ## API and ConditionalEvents
 
@@ -438,7 +438,7 @@ XaliFriendsApi api = Bukkit.getServicesManager().load(XaliFriendsApi.class);
 
 ### Events
 
-Every action fires an asynchronous, cancellable Bukkit event in `net.xalitoria.friends.event.*` before committing to the
+Every action fires an asynchronous, cancelable Bukkit event in `net.xalitoria.friends.event.*` before committing to the
 database. All events extend `CancellableFriendEvent` with `getPlayer()`, `getActorUuid()`, `getActorName()`,
 `isCancelled()`, `setCancelled(boolean)`, `getCancelReason()`, and `setCancelReason(String)`:
 
@@ -544,7 +544,7 @@ and the next start tries again.
 
 ### The pack download gives a 404
 
-The default `packs.url` points at a private repository. Point it at where the zips are published.
+A `404` happens if `packs.url` points at a private repository, a misspelled URL, or a release missing the `.zip` and `.sha256` files. Use the public default URL (`https://github.com/Xalitoria/xali-friends-resourcepack/releases/latest/download`), or check that your custom `https://` release folder contains both files.
 
 ## Development
 
@@ -555,7 +555,7 @@ Sources are under `friends/<submodule>/kotlin`, tests under `friends/<submodule>
 
 | Where | Holds |
 |---|---|
-| `friends/api` (`net.xalitoria.friends`) | `XaliFriendsApi`, `FriendProfile`, and `event/FriendEvents.kt` (9 cancellable Bukkit events). Pure Java/Bukkit surface. |
+| `friends/api` (`net.xalitoria.friends`) | `XaliFriendsApi`, `FriendProfile`, and `event/FriendEvents.kt` (9 cancelable Bukkit events). Pure Java/Bukkit surface. |
 | `friends/common` (`com.xalitoria.friends`) | `model/Settings.kt` (`SettingKey` with aliases, `MessagePrivacy`, `Settings`), `config/MessageConfig.kt`, and `protocol/` (`Message.kt`, `Protocol.kt`: channel name, encodings, gzipped locale sync, signing). No platform API; targets Java 17. |
 | `friends/velocity` | `XaliFriends.kt`, `ProxyConfig.kt`, `ProxyMessages.kt`, `Vanish.kt`: tracks who is where, relays requests/answers/jumps, and pushes the master language file to Paper servers. |
 | `friends/paper` `XaliFriends.kt`, `FriendsRuntime.kt` | The composition root (`XaliFriends`) and testable runtime contract (`FriendsRuntime`). |
@@ -576,11 +576,11 @@ Sources are under `friends/<submodule>/kotlin`, tests under `friends/<submodule>
 |---|---|
 | `friends/api` `AddonSurface` | Pure Java/Bukkit API surface: no Kotlin types in signatures, no `$DefaultImpls`, static `getHandlerList()` and `getPlayer()` on all 9 events. |
 | `friends/common` `Protocol` | The proxy messages (including compressed locale sync and size guard) and their signing. |
-| `friends/velocity` `ProxySyncTest` | Proxy config/language loading, `|-` literal YAML defaults, no backslash wrapping, syntax validation, and path-traversal protection. |
+| `friends/velocity` `ProxySyncTest` | Proxy config/language loading, `\|-` literal YAML defaults, no backslash wrapping, syntax validation, and path-traversal protection. |
 | `friends/paper` `CommandAndServiceTest` | Every `/xalifriends` command, subcommand, alias, permission check, tab-completion, Bukkit event cancellation, vanish respect, batch snapshots, reactive `SharedFlow<CacheEvent>`, MiniMessage injection escaping, and `FriendsApiImpl`. |
 | `friends/paper` `WebhookTest` | Outgoing auth schemes (`none`, `bearer`, `header`, `basic`, `hmac-sha256`), Discord embeds, 429 retry backoff, and incoming HTTP authentication/endpoints. |
 | `friends/paper` `FriendRepository`, `MessageRule`, `SettingsTest`, `Upgrade` | Storage, the friends-only message rule, `SettingKey` aliases, `MessageConfig` literal block YAML & XaliChat-style color/click rendering, and columns added to older databases. |
-| `friends/paper` `MenuActions` | The menu actions' `after` forms, the keys checked when a menu is read, and the written menus clicking through registered actions. |
+| `friends/paper` `MenuActions`, `ShippedMenusTest` | Menu action `after` forms, key validation, shipped menu writing without overwriting admin edits, `.conf.bak` resets, and legacy file warnings. |
 | `friends/paper` `Migration` | The import on SQLite: favorites on either side, one-sided friendships, rows that cannot be carried, time zones, doing it twice, a stopped lock, and the original's tables dropped only after a good copy. |
 | `friends/paper` `MysqlMigration` | The same on MariaDB, plus the column types and the cascades. Runs only when `XALI_TEST_MYSQL` is set. |
 | `friends/paper` `Messages` | The language file: values filled by name, plurals, the page footer, player text made harmless. |
@@ -641,4 +641,4 @@ commands in `commands`, the GUIs (`gui`, `config/GuiConfig`) in the Spigot jar, 
 
 ## License
 
-Copyright (C) 2026 Xalitoria. Licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`), see [`LICENSE`](LICENSE). The `api` module is licensed under the **GNU Lesser General Public License v3.0 or later** (`LGPL-3.0-or-later`), see [`api/LICENSE`](api/LICENSE).
+Copyright (C) 2026 Xalitoria. Licensed under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`), see [`LICENSE`](LICENSE). The `api` module is licensed under the **Mozilla Public License Version 2.0** (`MPL-2.0`), see [`api/LICENSE`](api/LICENSE).
