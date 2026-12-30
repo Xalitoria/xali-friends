@@ -3,6 +3,7 @@ package mc.xalitoria.friends.paper.service
 import com.xalitoria.util.cache.OfflineCache
 import com.xalitoria.util.kotlin.ticks
 import com.xalitoria.util.message.fail
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -168,11 +169,20 @@ class FriendCache(private val plugin: FriendsRuntime) {
                         if (plugin.service.effectiveSettings(snapshot.settings, allowed) != snapshot.settings) plugin.service.scheduleLockedSync(online, allowed)
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 plugin.log.fail("Failed to batch-refresh friends for ${tokens.size} online players", e)
             }
         }
-        plugin.requestCutoff()?.let { try { FriendRepository.purgeExpiredRequests(it) } catch (_: Exception) {} }
+        plugin.requestCutoff()?.let {
+            try {
+                FriendRepository.purgeExpiredRequests(it)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
         offline.sweep()
         debug("Refreshed the friends of {0} players", tokens.size)
     }

@@ -76,7 +76,7 @@ database:
   # Always use "mariadb" for MariaDB (especially MariaDB 11+), or "mysql" for MySQL
   type: mariadb
   table-prefix: xalifriends_
-  mysql:
+  remote:
     # Use your shared private DB hostname or LAN IP (127.0.0.1 only works on the same machine)
     host: db.internal
     port: 3306

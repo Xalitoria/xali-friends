@@ -1,5 +1,6 @@
 package mc.xalitoria.friends.paper.pack
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import mc.xalitoria.friends.paper.data.config.MainConfig.Packs.Handler
@@ -63,6 +64,8 @@ class PackInstaller(private val downloader: Downloader, private val plugins: Pat
             try {
                 require(NAME.matches(pack)) { "'$pack' is not a pack name" }
                 install(url.trimEnd('/'), "$pack-${handler.id}.zip", plugins.resolve(folder))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Result(pack, FAILED, e.message ?: e::class.simpleName.orEmpty())
             }

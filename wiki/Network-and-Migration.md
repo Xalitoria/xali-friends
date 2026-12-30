@@ -107,7 +107,7 @@ Use this when the legacy tables live in the same MariaDB or MySQL database (`mig
 database:
   type: mariadb
   table-prefix: xalifriends_
-  mysql:
+  remote:
     host: db.internal
     port: 3306
     database: friends

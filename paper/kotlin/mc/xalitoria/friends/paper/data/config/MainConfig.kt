@@ -35,7 +35,7 @@ data class MainConfig(
     val database: DatabaseConfig = DatabaseConfig(
         tablePrefix = "xalifriends_",
         sqlite = DatabaseConfig.Sqlite("xalifriends.db"),
-        mysql = DatabaseConfig.Mysql(database = "friends"),
+        remote = DatabaseConfig.Remote(database = "friends"),
     ),
     @YamlComment(
         "Optional Redis pub/sub for instant cross-server cache invalidations, notifications without a Velocity carrier,",

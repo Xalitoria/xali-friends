@@ -83,7 +83,7 @@ language: en-us
 database:
   type: mariadb
   table-prefix: xalifriends_
-  mysql:
+  remote:
     host: 10.0.0.10
     port: 3306
     database: network_friends
@@ -212,16 +212,16 @@ See [Menus and Resource Packs](Menus-and-Resource-Packs#resource-packs) for full
 
 | Key | Default | Description |
 |---|---|---|
-| `database.type` | `sqlite` | Storage engine: `sqlite`, `mariadb`, or `mysql`. Use `mariadb` for MariaDB servers. |
+| `database.type` | `sqlite` | Storage engine: `sqlite`, `mariadb`, `mysql`, or `postgresql` (`postgres`). Use `mariadb` for MariaDB servers. |
 | `database.table-prefix` | `xalifriends_` | Table prefix (letters, digits, and underscores only). Restart the server after changing it. |
 | `database.sqlite.filename` | `xalifriends.db` | SQLite file name inside `plugins/XaliFriends/`. |
-| `database.mysql.host` | `localhost` | Remote MariaDB or MySQL host. |
-| `database.mysql.port` | `3306` | Remote MariaDB or MySQL port. |
-| `database.mysql.database` | `friends` | Database name. |
-| `database.mysql.username` | `root` | Database username. |
-| `database.mysql.password` | `""` | Database password. |
-| `database.mysql.use-ssl` | `false` | Enables SSL/TLS encryption. |
-| `database.mysql.pool-size` | `10` | Maximum pooled database connections open at once. |
+| `database.remote.host` | `localhost` | Remote database host. |
+| `database.remote.port` | `3306` | Remote database port (`3306` for MariaDB/MySQL, `5432` for PostgreSQL). |
+| `database.remote.database` | `friends` | Database name. |
+| `database.remote.username` | `root` | Database username (`root` for MariaDB/MySQL, `postgres` for PostgreSQL). |
+| `database.remote.password` | `""` | Database password. |
+| `database.remote.use-ssl` | `false` | Enables SSL/TLS encryption. |
+| `database.remote.pool-size` | `10` | Maximum pooled database connections open at once. |
 
 ### Velocity Proxy (`proxy`)
 

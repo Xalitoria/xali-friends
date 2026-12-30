@@ -1,5 +1,6 @@
 package mc.xalitoria.friends.paper.webhook
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -382,6 +383,8 @@ class WebhookDispatcher(
             }
             val reply = try {
                 transport.post(uri, headers, body, config.timeoutSeconds)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 if (attempt == attempts) {
                     logger.warning("Outgoing webhook failed after $attempts attempts (${payload.event}): ${e.message}")
